@@ -1,35 +1,31 @@
 import { describe, expect, test } from "bun:test";
 import type { Version } from "@repo/core";
-import { AppwriteException } from "appwrite";
-import { createAppwriteRemote } from "../src/appwrite.ts";
 import {
   DocumentStore,
-  LocalContent,
   migrate,
   type RemoteStore,
   Settings,
   SyncEngine,
+  toRequests,
 } from "../src/index.ts";
+import { callApi, createFunctionRemote } from "../src/remote.ts";
 import { createBunDriver } from "./bun-driver.ts";
 
 /** In-memory server with a page size of two, to exercise paging. */
 function fakeServer() {
-  const rows: { version: Version; receivedAt: number }[] = [];
-  let clock = 1_000_000;
+  const rows: Version[] = [];
   const remote: RemoteStore = {
-    async push(version) {
-      if (!rows.some((r) => r.version.id === version.id)) {
-        rows.push({ version, receivedAt: clock++ });
+    async push(versions) {
+      for (const version of versions) {
+        if (!rows.some((r) => r.id === version.id)) rows.push(version);
       }
     },
-    async pull(since, after) {
-      const all = rows.filter((r) => r.receivedAt >= since);
-      const start = after ? all.findIndex((r) => r.version.id === after) + 1 : 0;
-      const page = all.slice(start, start + 2);
+    async pull(cursor) {
+      const page = rows.slice(cursor, cursor + 2);
       return {
-        versions: page.map((r) => r.version),
-        receivedAt: page.at(-1)?.receivedAt ?? 0,
-        next: page.length === 2 ? (page[1]?.version.id ?? null) : null,
+        versions: page,
+        cursor: cursor + page.length,
+        more: cursor + page.length < rows.length,
       };
     },
   };
@@ -65,6 +61,25 @@ describe("documents", () => {
     expect(await documents.history("d1")).toHaveLength(4);
     expect(await documents.restore("missing")).toBeNull();
     await documents.remove("missing");
+  });
+
+  test("lists by creation, newest first, with conflicts and without deleted documents", async () => {
+    const { documents } = await device(fakeServer().remote);
+    await documents.save("old", "note", "1");
+    await documents.save("new", "note", "2");
+    await documents.save("gone", "note", "3");
+    await documents.remove("gone");
+    await documents.save("other", "bookmark", "4");
+    // Editing the older document must not move it up.
+    const base = await documents.save("old", "note", "edited");
+    // A second device built on the same version: both are heads, one of them is a conflict.
+    await documents.receive([
+      { ...base, id: "elsewhere", content: "concurrent", createdAt: base.createdAt + 1 },
+    ]);
+    const list = await documents.list("note");
+    expect(list.map((state) => state.current.documentId)).toEqual(["new", "old"]);
+    expect(list[1]?.current.content).toBe("concurrent");
+    expect(list[1]?.conflicts.map((v) => v.content)).toEqual(["edited"]);
   });
 
   test("migrating twice is harmless", async () => {
@@ -114,6 +129,10 @@ describe("sync", () => {
     expect(await phone.documents.list("note")).toHaveLength(3);
     expect(server.rows).toHaveLength(5);
     expect(await phone.engine.sync()).toEqual({ pushed: 0, pulled: 0 });
+    // Receiving what is already there changes nothing.
+    const changes = phone.changes();
+    expect(await phone.documents.receive(server.rows)).toBe(0);
+    expect(phone.changes()).toBe(changes);
     expect(phone.changes()).toBeGreaterThan(0);
 
     // Saving on top settles the conflict on every device.
@@ -128,8 +147,8 @@ describe("sync", () => {
     let online = false;
     const flaky: RemoteStore = {
       pull: server.remote.pull,
-      async push(version) {
-        await server.remote.push(version);
+      async push(versions) {
+        await server.remote.push(versions);
         if (!online) throw new Error("connection lost after the request");
       },
     };
@@ -150,69 +169,59 @@ describe("sync", () => {
   });
 });
 
-describe("content", () => {
-  const pack = { version: 2, chapters: [{ book: "b", number: 1, title: "T", verses: ["v"] }] };
+describe("push requests", () => {
+  const version = (content: string) => ({ content }) as Version;
 
-  test("installs once and reads back", async () => {
-    const db = createBunDriver();
-    await migrate(db);
-    const content = new LocalContent(db);
-    await content.install(pack);
-    await content.install({ version: 1, chapters: [] });
-    expect(await content.listChapters()).toEqual([{ book: "b", number: 1, title: "T" }]);
-    expect((await content.getChapter("b", 1))?.verses).toEqual(["v"]);
-    expect(await content.getChapter("b", 2)).toBeNull();
+  test("splits by count and by size, and never drops a version", () => {
+    expect(toRequests([])).toEqual([]);
+    expect(toRequests(Array.from({ length: 51 }, () => version("a"))).map((r) => r.length)).toEqual(
+      [50, 1],
+    );
+    const big = version("b".repeat(400_000));
+    expect(toRequests([big, big, version("c")]).map((r) => r.length)).toEqual([1, 2]);
   });
 });
 
-describe("appwrite adapter", () => {
-  const version: Version = {
-    id: "v1",
-    documentId: "d",
-    kind: "note",
-    parentId: null,
-    mergeParentId: null,
-    ownerId: "u1",
-    content: "c",
-    deleted: false,
-    deviceId: "x",
-    createdAt: 5,
-  };
+describe("function remote", () => {
+  // The same files the function's own tests use, so both sides agree on the format.
+  const contract = (name: string) =>
+    Bun.file(new URL(`../../../appwrite/contract/${name}.json`, import.meta.url)).json();
 
-  test("treats an existing row as success and reports other errors", async () => {
-    let code = 409;
-    const remote = createAppwriteRemote({
-      createRow: async () => {
-        throw new AppwriteException("no", code);
+  function fakeFunctions(status: number, body: string) {
+    const calls: { xpath?: string; body?: string }[] = [];
+    const functions = {
+      createExecution: async (params: { xpath?: string; body?: string }) => {
+        calls.push(params);
+        return { responseStatusCode: status, responseBody: body };
       },
-      listRows: async () => ({ total: 0, rows: [] }),
-    } as never);
-    await remote.push(version);
-    code = 500;
-    expect(remote.push(version)).rejects.toThrow("no");
-    expect(await remote.pull(0, null)).toEqual({ versions: [], receivedAt: 0, next: null });
+    } as unknown as Parameters<typeof createFunctionRemote>[0];
+    return { functions, calls };
+  }
+
+  test("sends and reads the agreed format", async () => {
+    const push = await contract("push");
+    const pull = await contract("pull");
+    const sent = fakeFunctions(200, '{"accepted":1}');
+    await createFunctionRemote(sent.functions).push(push.versions);
+    expect(sent.calls[0]?.xpath).toBe("/sync/push");
+    expect(JSON.parse(sent.calls[0]?.body ?? "")).toEqual(push);
+
+    const got = fakeFunctions(200, JSON.stringify(pull));
+    expect(await createFunctionRemote(got.functions).pull(0)).toEqual(pull);
+    expect(got.calls[0]?.body).toBe('{"cursor":0}');
   });
 
-  test("maps rows back to versions", async () => {
-    let sent: Record<string, unknown> = {};
-    const remote = createAppwriteRemote({
-      createRow: async (args: Record<string, unknown>) => {
-        sent = args;
-      },
-      listRows: async () => {
-        const { id: _, createdAt, ...data } = version;
-        const row = { ...data, clientCreatedAt: createdAt, $createdAt: "2026-01-01T00:00:00Z" };
-        return {
-          total: 100,
-          rows: Array.from({ length: 100 }, (_, i) => ({ ...row, $id: `r${i}` })),
-        };
-      },
-    } as never);
-    await remote.push(version);
-    expect(sent.rowId).toBe("v1");
-    expect(sent.permissions).toEqual(['read("user:u1")', 'delete("user:u1")']);
-    const page = await remote.pull(0, "r0");
-    expect(page.next).toBe("r99");
-    expect(page.versions[0]).toEqual({ ...version, id: "r0" });
+  test("turns a refusal or a crash into an error with a code", async () => {
+    const refused = fakeFunctions(400, '{"error":"too_large"}');
+    expect(callApi(refused.functions, "/sync/push", {})).rejects.toMatchObject({
+      status: 400,
+      code: "too_large",
+    });
+    for (const body of ["<html>", "{}"]) {
+      const crashed = fakeFunctions(500, body);
+      expect(callApi(crashed.functions, "/sync/pull", {})).rejects.toMatchObject({
+        code: "unknown",
+      });
+    }
   });
 });

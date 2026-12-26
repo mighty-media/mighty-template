@@ -1,5 +1,6 @@
+import { fontPreloads } from "@repo/ui/fonts";
 import { themeScript } from "@repo/ui/theme";
-import { IconBook, IconNotes, IconSettings } from "@tabler/icons-react";
+import { IconHome, IconSettings } from "@tabler/icons-react";
 import {
   ClientOnly,
   createRootRoute,
@@ -21,6 +22,7 @@ export const Route = createRootRoute({
       { name: "theme-color", content: config.brandColor },
     ],
     links: [
+      ...fontPreloads,
       { rel: "stylesheet", href: styles },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/icon.svg" },
@@ -36,6 +38,8 @@ function Document({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Before the app's modules, which read it. The native app has no server to serve it. */}
+        {!import.meta.env.NATIVE && <script src="/app-config.js" />}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from our own package. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -68,10 +72,7 @@ function Layout() {
       </ClientOnly>
       <nav className="flex gap-1 border-b border-line pb-2 text-sm font-semibold">
         <Link to="/" className={link} activeProps={{ className: "text-text" }}>
-          <IconBook size={18} /> Read
-        </Link>
-        <Link to="/notes" className={link} activeProps={{ className: "text-text" }}>
-          <IconNotes size={18} /> Notes
+          <IconHome size={18} /> Home
         </Link>
         <Link to="/settings" className={link} activeProps={{ className: "text-text" }}>
           <IconSettings size={18} /> Settings

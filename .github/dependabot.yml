@@ -1,14 +1,29 @@
 version: 2
+# Updates wait two weeks after a release, so that a broken or hijacked one is found first. Security
+# updates do not wait.
 updates:
   - package-ecosystem: bun
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
     target-branch: dev
   - package-ecosystem: cargo
-    directories: [/apps/app/src-tauri, /functions/delete-account]
+    directories: [/apps/app/src-tauri, /functions/api]
     schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+    target-branch: dev
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+    target-branch: dev
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
     target-branch: dev
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 14 }
     target-branch: dev

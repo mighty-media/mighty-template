@@ -3,16 +3,18 @@ import { Button, Card, Input } from "@repo/ui";
 import { applyTheme, readTheme, type Theme } from "@repo/ui/theme";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
+import { ProfileSettings } from "../components/profile";
 import { seo } from "../lib/config";
 import { useLocal } from "../lib/hooks";
 import { getRuntime } from "../lib/runtime";
 
 export const Route = createFileRoute("/settings")({
-  head: () => seo("Settings", "Appearance, notifications and account.", "/settings"),
+  head: () => seo("Settings", "Profile, appearance, notifications and account.", "/settings"),
   component: () => (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
       <ClientOnly>
+        <ProfileSettings />
         <Appearance />
         <NotificationSettings />
         <AccountSettings />
@@ -110,7 +112,7 @@ function AccountSettings() {
       <h2 className="font-semibold">Account and storage</h2>
       <p className="text-sm text-muted">
         {info.persistent
-          ? "Your notes are stored on this device."
+          ? "Your data is stored on this device."
           : "This browser keeps data only until you close it."}
       </p>
       {!info.backend ? (

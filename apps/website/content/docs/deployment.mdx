@@ -1,14 +1,27 @@
 ---
 title: Deployment
-description: Publish the website and the app with Appwrite Sites.
+description: Publish the website and the app, and know when each version goes live.
 ---
 
-Create two sites from the same repository, both with install command `bun install`.
+## Appwrite Sites
 
-| Site | Framework | Build command | Output |
-|---|---|---|---|
-| App | TanStack Start | `bun --filter @app/app build` | `apps/app/.output` |
-| Website | Static | `bun --filter @app/website build` | `apps/website/dist/client` |
+One project for testing and one for your users, each with two sites built from the same repository.
+The test project builds the branch `dev`, the other one `main`.
 
-Set the `VITE_APPWRITE_*` variables on the app site. `main` is production; point preview
-deployments at `dev`.
+| Site    | Framework      | Build command                         | Output                       |
+| ------- | -------------- | ------------------------------------- | ---------------------------- |
+| App     | TanStack Start | `bun run --filter @app/app build`     | `./apps/app/.output`         |
+| Website | Other (static) | `bun run --filter @app/website build` | `./apps/website/dist/client` |
+
+Install command for both: `bun install`. Set `APPWRITE_ENDPOINT` and `APPWRITE_PROJECT_ID` as
+variables of the app site; they are read when the app runs.
+
+## Own server
+
+See [self-hosting](/docs/self-hosting).
+
+## From a change to your users
+
+Every merge into `dev` updates the test sites and the server function, and the **Live tests** check
+the running system in the browser, in Docker and in the desktop and phone apps. When they pass, a
+pull request into `main` appears. A person approves it.

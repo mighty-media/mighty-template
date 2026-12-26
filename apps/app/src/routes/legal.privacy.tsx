@@ -8,8 +8,8 @@ export const Route = createFileRoute("/legal/privacy")({
       <h1 className="text-2xl font-semibold">Privacy</h1>
       <p className="text-muted">Template. Complete it and have it checked before you publish.</p>
       <p>Controller: {"{{name, address, contact}}"}</p>
-      <p>Stored on your device: your notes, their history and your settings.</p>
-      <p>Stored on our server after sign-in: email address and your notes. Purpose: sync.</p>
+      <p>Stored on your device: your profile, its history and your settings.</p>
+      <p>Stored on our server after sign-in: email address and your profile. Purpose: sync.</p>
       <p>No tracking, no advertising, no third-party fonts or scripts.</p>
       <p>You can delete your account and all data in the settings.</p>
     </div>

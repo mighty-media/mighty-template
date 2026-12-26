@@ -19,12 +19,16 @@
     "test:e2e": "bun --filter '@app/*' test:e2e",
     "check": "bun run lint && bun run typecheck && bun run test",
     "new-app": "bun scripts/new-app.ts",
-    "appwrite:provision": "bun scripts/provision-appwrite.ts"
+    "bootstrap": "bun scripts/bootstrap.ts",
+    "appwrite:deploy": "bun scripts/appwrite-deploy.ts",
+    "db:migrate": "bun scripts/migrate.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@types/bun": "1.5.0",
     "appwrite": "30.1.0",
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.8.0",
     "node-appwrite": "33.1.0",
     "typescript": "7.1.2"
   }

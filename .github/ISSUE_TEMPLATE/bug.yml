@@ -1,0 +1,29 @@
+name: Bug
+description: Something does not work
+labels: [bug, "status: backlog"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Please remove personal data from texts and screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where
+      multiple: true
+      options: [Web, Windows, macOS, Linux, Android, iOS]
+  - type: input
+    id: version
+    attributes:
+      label: Version

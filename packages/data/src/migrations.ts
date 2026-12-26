@@ -23,14 +23,6 @@ const MIGRATIONS: readonly (readonly string[])[] = [
     "CREATE INDEX IF NOT EXISTS versions_document ON versions (document_id)",
     "CREATE INDEX IF NOT EXISTS versions_outbox ON versions (synced, owner_id)",
     "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-    // Public content, separate from user data so that it can be replaced at any time.
-    `CREATE TABLE IF NOT EXISTS chapters (
-      book TEXT NOT NULL,
-      number INTEGER NOT NULL,
-      title TEXT NOT NULL,
-      verses TEXT NOT NULL,
-      PRIMARY KEY (book, number)
-    )`,
   ],
 ];
 

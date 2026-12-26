@@ -76,22 +76,30 @@ export class DocumentStore {
 
   /**
    * All documents of one kind that are not deleted, most recently created first. Not by last edit:
-   * a note must not jump around in the list while someone is typing in it.
+   * an item must not jump around in the list while someone is typing in it.
    */
   async list(kind: string): Promise<DocumentState[]> {
-    const rows = await this.db.query<Row>(
-      "SELECT * FROM versions WHERE kind = ? AND owner_id = ?",
-      [kind, this.context.ownerId()],
+    const owner = this.context.ownerId();
+    // SQLite picks the heads itself: every save adds a version, and reading the whole history
+    // into JavaScript on each change would grow with every edit ever made.
+    const rows = await this.db.query<Row & { first_created_at: number }>(
+      `SELECT v.*, d.first_created_at FROM versions v
+       JOIN (SELECT document_id, min(created_at) AS first_created_at FROM versions
+             WHERE kind = ? AND owner_id = ? GROUP BY document_id) d USING (document_id)
+       WHERE v.owner_id = ? AND v.id NOT IN (
+         SELECT parent_id FROM versions WHERE owner_id = ? AND parent_id IS NOT NULL
+         UNION ALL
+         SELECT merge_parent_id FROM versions WHERE owner_id = ? AND merge_parent_id IS NOT NULL)
+       ORDER BY d.first_created_at DESC, v.document_id`,
+      [kind, owner, owner, owner, owner],
     );
     const byDocument = new Map<string, Version[]>();
-    for (const version of rows.map(toVersion)) {
-      const list = byDocument.get(version.documentId);
-      if (list) list.push(version);
-      else byDocument.set(version.documentId, [version]);
+    for (const row of rows) {
+      const list = byDocument.get(row.document_id);
+      if (list) list.push(toVersion(row));
+      else byDocument.set(row.document_id, [toVersion(row)]);
     }
-    const createdAt = (versions: Version[]) => Math.min(...versions.map((v) => v.createdAt));
     return [...byDocument.values()]
-      .sort((a, b) => createdAt(b) - createdAt(a))
       .map((versions) => resolveDocument(versions))
       .filter((state): state is DocumentState => state !== null && !state.current.deleted);
   }
@@ -152,14 +160,14 @@ export class DocumentStore {
 
   async receive(versions: readonly Version[]): Promise<number> {
     if (versions.length === 0) return 0;
-    const before = await this.count();
+    const known = await this.countKnown(versions.map((v) => v.id));
     await this.db.batch(versions.map((v) => insert(v, true)));
-    const added = (await this.count()) - before;
+    const added = versions.length - known;
     if (added > 0) this.context.onChange?.();
     return added;
   }
 
-  /** Hands notes written before the first sign-in to the account. */
+  /** Hands data written before the first sign-in to the account. */
   async adoptAnonymous(): Promise<void> {
     const owner = this.context.ownerId();
     if (!owner) return;
@@ -175,8 +183,12 @@ export class DocumentStore {
     this.context.onChange?.();
   }
 
-  private async count(): Promise<number> {
-    const [row] = await this.db.query<{ n: number }>("SELECT count(*) AS n FROM versions");
+  /** Only looks up the incoming ids, so it stays cheap however large the history is. */
+  private async countKnown(ids: readonly string[]): Promise<number> {
+    const [row] = await this.db.query<{ n: number }>(
+      `SELECT count(*) AS n FROM versions WHERE id IN (${ids.map(() => "?").join(", ")})`,
+      ids,
+    );
     return Number(row?.n ?? 0);
   }
 }

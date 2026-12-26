@@ -2,11 +2,13 @@
   "pages": [
     "index",
     "new-app",
+    "planning",
     "architecture",
     "data-and-sync",
     "backend",
     "native",
     "deployment",
+    "self-hosting",
     "privacy"
   ]
 }

@@ -1,0 +1,69 @@
+---
+title: Board and roadmap
+description: Where every idea lives, how the project board moves by itself and how users see it.
+---
+
+Everything that should happen is a GitHub **issue**. Its `status: …` label says where it stands,
+and the **project board** and the **public roadmap** follow that label. There is one place to
+look and nothing to copy by hand.
+
+## The stages
+
+| Column      | Label                 | An issue moves there when …                         |
+| ----------- | --------------------- | --------------------------------------------------- |
+| Backlog     | `status: backlog`     | it is opened                                        |
+| Design      | `status: design`      | someone starts drawing it in OpenPencil             |
+| Spec        | `status: spec`        | the design is approved, or a spec is up for review  |
+| Ready       | `status: ready`       | its approved spec is merged                         |
+| In progress | `status: in progress` | a draft pull request works on it                    |
+| In review   | `status: review`      | that pull request is ready for review               |
+| On dev      | `status: on dev`      | it is merged into `dev` and being tested            |
+| Done        | (closed)              | `dev` is released to `main`                         |
+
+A pull request names its issue with a line `Issue: #12`. A spec names it in its file name,
+`specs/0012-….md`. You can also drag a card on the board: the label follows. Whatever changed last
+wins.
+
+## Set up the board
+
+Once per repository, after [the setup](/docs/new-app) created the labels and environments.
+
+1. Create a token that may manage projects.
+   - In an organisation:
+     [new fine-grained token](https://github.com/settings/personal-access-tokens/new?name=project-board&expires_in=366&organization_projects=write&issues=read).
+     Choose your organisation as resource owner and this repository under repository access.
+   - In a personal account:
+     [new classic token](https://github.com/settings/tokens/new?scopes=project&description=project-board)
+     (add `repo` for a private repository).
+2. In the repository: **Settings → Environments → roadmap → Add environment secret**, name it
+   `PROJECT_TOKEN`.
+3. **Actions → Board → Run workflow.**
+
+It creates the project "`<repository>` board" with all columns, adds every issue and from then on
+keeps both in step. Organisations get a board view; in a personal account add it once with
+**+ New view → Board**.
+
+## Public roadmap
+
+[Quackback](https://github.com/QuackbackIO/quackback) is where users propose and vote on ideas.
+
+- When your team sets a post to **Planned**, it becomes an issue on the board, without the
+  author's name.
+- An issue labelled `roadmap` appears on the public roadmap.
+- The status there follows the issue: **Planned**, **In Progress**, **Complete** (or **Closed**
+  when you close it as not planned). Change the status on GitHub, not in Quackback.
+
+To connect it, run Quackback (self-hosting is free; the free cloud plan works too), create a board
+for requests and an API key, and add to the environment `roadmap`:
+
+| Name                | Kind     | Value                                   |
+| ------------------- | -------- | --------------------------------------- |
+| `QUACKBACK_URL`     | variable | `https://ideas.your-domain.com`         |
+| `QUACKBACK_BOARD`   | variable | the board's short name, e.g. `features` |
+| `QUACKBACK_API_KEY` | secret   | the API key (starts with `qb_`)         |
+
+Do not switch on Quackback's own GitHub integration as well, or every request is created twice.
+
+## Switch it off
+
+The repository variable `BOARD_SYNC=off` stops the sync. The status labels keep moving.

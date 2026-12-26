@@ -9,8 +9,12 @@ const native = !!process.env.TAURI_ENV_PLATFORM;
 
 export default defineConfig({
   envDir: "../..",
+  define: { "import.meta.env.NATIVE": JSON.stringify(native) },
   server: { port: 3000, strictPort: true },
   worker: { format: "es" },
+  // Fonts stay files: inlined, every page would download all alphabets inside its CSS, and the
+  // security policy would have to allow data URLs for fonts.
+  build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"], include: ["json-bigint"] },
   plugins: [
     tailwindcss(),
@@ -20,6 +24,7 @@ export default defineConfig({
       spa: { enabled: true, prerender: { outputPath: native ? "/index" : "/_shell" } },
     }),
     react(),
-    ...(native ? [] : [nitro()]),
+    // Compressed once at build time, so that serving assets costs no CPU.
+    ...(native ? [] : [nitro({ compressPublicAssets: true })]),
   ],
 });

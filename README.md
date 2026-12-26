@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/app/public/icon.svg" width="112" alt="">
+  <img src="apps/app/public/icon.svg" width="96" alt="">
 </p>
 
 <h1 align="center">Mighty Template</h1>
@@ -7,90 +7,104 @@
 <p align="center"><b>{{One sentence that says what the app does}}</b></p>
 
 <p align="center">
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-web%20%7C%20desktop%20%7C%20iOS%20%7C%20Android-blue">
-  <img alt="Offline first" src="https://img.shields.io/badge/offline-first-success">
+  <img alt="Platforms" src="https://img.shields.io/badge/runs%20on-web%20%7C%20desktop%20%7C%20iOS%20%7C%20Android-blue">
+  <img alt="Licence" src="https://img.shields.io/badge/licence-EUPL--1.2-green">
   <img alt="Status" src="https://img.shields.io/badge/status-early%20alpha-orange">
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" width="760" alt="{{What the screenshot shows}}">
-  <br><i>{{Caption}}</i>
+  <a href="SETUP.md"><b>Set up your app</b></a> ·
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a> ·
+  <a href="../../issues"><b>Ideas and bugs</b></a> ·
+  <a href="../../projects"><b>What is being built</b></a>
 </p>
 
-<p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#getting-started">Getting started</a> ·
-  <a href="#platforms">Platforms</a> ·
-  <a href="#stack">Stack</a> ·
-  <a href="#use-as-a-template">Use as a template</a> ·
-  <a href="#status">Status</a>
-</p>
+## What is this?
 
-### 📖 {{First highlight}}
+{{Two or three sentences: who the app is for and what it helps them with.}}
 
-{{One or two sentences.}}
+This repository starts from a **template**: an app without features yet, with accounts, sync,
+offline use and a website already working. You add the features; the plumbing is done.
 
-### ✈️ Works offline
+## Start in five minutes
 
-Your data lives on your device and syncs when you are online again.
-
-### 🕓 Nothing gets lost
-
-Every change is kept. Any earlier state can be restored.
-
-## Features
-
-|                                     |                                     |
-| ----------------------------------- | ----------------------------------- |
-| **{{Feature}}**<br>{{What it does}} | **{{Feature}}**<br>{{What it does}} |
-| **{{Feature}}**<br>{{What it does}} | **{{Feature}}**<br>{{What it does}} |
-
-## Getting started
+You only need [Bun](https://bun.sh).
 
 ```bash
 bun install
-bun run dev          # app on http://localhost:3000
-bun run dev:website  # website and docs on http://localhost:3001
-bun run desktop      # native window, needs Rust
-bun run check        # lint, types, tests
+bun run dev            # the app:  http://localhost:3000
+bun run dev:website    # website and docs: http://localhost:3001
 ```
 
-Without a backend everything works locally. To add accounts and sync, see the
-[backend guide](apps/website/content/docs/backend.mdx).
+No account or server is needed to try it: everything is saved on your computer. To add accounts
+and sync, publish it or ship it to phones, follow **[SETUP.md](SETUP.md)** step by step.
 
-## Platforms
+## Where everything is
 
-| Platform       | How                                   | State              |
-| -------------- | ------------------------------------- | ------------------ |
-| Web            | Server rendered, installable, offline | tested in Chromium |
-| Linux          | Tauri                                 | built and run      |
-| Windows, macOS | Tauri                                 | not tested yet     |
-| iOS, Android   | Tauri mobile                          | not tested yet     |
+| Folder                                   | What you find there                                      |
+| ---------------------------------------- | -------------------------------------------------------- |
+| [`apps/app`](apps/app)                   | The app itself: web, Windows, macOS, Linux, iOS, Android |
+| [`apps/website`](apps/website)           | The public website and the documentation                 |
+| [`packages/core`](packages/core)         | The rules of the app, with no dependencies               |
+| [`packages/data`](packages/data)         | Saving on the device and syncing                         |
+| [`packages/ui`](packages/ui)             | Buttons, inputs, cards, colours and fonts                |
+| [`packages/platform`](packages/platform) | What differs between web, desktop and phones             |
+| [`packages/three`](packages/three)       | The 3D scene of the website                              |
+| [`functions/api`](functions/api)         | The small part that runs on the server (Rust)            |
+| [`appwrite`](appwrite)                   | Changes to the database, and the server's messages       |
+| [`specs`](specs)                         | Features thought through before they are built           |
+| [`deploy`](deploy)                       | Running it on your own server with Docker                |
+| [`scripts`](scripts)                     | Automation: setup, checks, board and releases            |
+| [`.github`](.github)                     | What GitHub does by itself after every change            |
 
-## Stack
+New words? _Spec_ is the written plan of a feature, _CI_ are the automatic checks, _dev_ is the
+branch where work comes together and _main_ is what users get.
 
-TanStack Start · React · Fumadocs · Tailwind CSS · Tauri 2 · SQLite · Appwrite · Rust · Bun.
-Reasons and folder layout: [architecture](apps/website/content/docs/architecture.mdx).
+## How a change reaches your users
 
-## Use as a template
-
-Click **Use this template**, then:
-
-```bash
-bun run new-app --name "My App" --identifier com.company.myapp --domain myapp.com --color "#2f6fed"
+```mermaid
+flowchart LR
+  idea[Idea or bug] --> issue[Issue]
+  issue --> spec[Design and spec]
+  spec --> pr[Pull request]
+  pr --> review[Checks and two AI reviews]
+  review --> dev[dev]
+  dev --> live[Live tests: web, Docker, desktop, phones]
+  live --> person[A person approves]
+  person --> main[main = released]
 ```
 
-Fill the placeholders (`git grep "{{"`). Details: [start a new app](apps/website/content/docs/new-app.mdx).
+Every idea starts as an [issue](../../issues/new/choose) and shows up on the
+[project board](../../projects), which moves by itself as the work goes on. AI agents may merge into
+`dev` when every check passes. Nothing reaches `main` without a person.
 
-## Status
+## Everyday commands
 
-{{What works, what is missing, what comes next.}}
+| I want to …                    | Command                             |
+| ------------------------------ | ----------------------------------- |
+| run the app                    | `bun run dev`                       |
+| run the desktop app            | `bun run desktop` (needs Rust)      |
+| check everything before a push | `bun run check`                     |
+| fix the formatting             | `bun run format`                    |
+| test in a real browser         | `bun run build && bun run test:e2e` |
+| give the template your name    | `bun run new-app` (see SETUP.md)    |
+| set up the GitHub repository   | `bun run bootstrap` (see SETUP.md)  |
 
-## Contributing and security
+## Learn more
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CLAUDE.md](CLAUDE.md)
+- [SETUP.md](SETUP.md): from "Use this template" to a running app.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to help, also without writing code.
+- [specs/README.md](specs/README.md): think first, then build.
+- [Documentation](apps/website/content/docs): architecture, data and sync, deployment and more.
+- [VALUES.md](VALUES.md) and [CLAUDE.md](CLAUDE.md): what we stand for and how code is written.
+- [SECURITY.md](SECURITY.md): report a vulnerability privately.
 
-## License
+## Values
 
-{{License}}. Third-party notices: React, TanStack, Fumadocs, Tauri, Tabler Icons, three.js (MIT or
-Apache-2.0) and IBM Plex (SIL OFL 1.1).
+**Love, faith and hope.** Using Media For Go(o)d: apps serve people and glorify God. See
+[VALUES.md](VALUES.md).
+
+## Licence
+
+[EUPL-1.2](LICENSE). Third-party software keeps its own licences: React, TanStack, Fumadocs, Tauri,
+Tabler Icons and three.js (MIT or Apache-2.0), IBM Plex (SIL OFL 1.1).

@@ -1,0 +1,8 @@
+# HTTPS for the app and the website. Certificates are fetched and renewed automatically.
+{$APP_DOMAIN} {
+	reverse_proxy app:3000
+}
+
+{$WEBSITE_DOMAIN} {
+	reverse_proxy website:8080
+}

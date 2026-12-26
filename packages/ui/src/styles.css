@@ -9,10 +9,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens. `brand` is rewritten by `bun run new-app`. */
+/* Design tokens. The two brand shades are rewritten by `bun run new-app`. */
 @theme inline {
   --font-sans: "IBM Plex Sans Hebrew", "IBM Plex Sans", system-ui, sans-serif;
-  --color-brand: #e4386b;
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-text: var(--text);
@@ -22,6 +23,11 @@
 
 :root {
   color-scheme: light;
+  /* Shades of the brand color with a contrast of at least 4.5:1 on the backgrounds (WCAG AA). */
+  --brand-on-light: #b62d56;
+  --brand-on-dark: #ea688f;
+  --brand: var(--brand-on-light);
+  --on-brand: #ffffff;
   --surface: #fafafb;
   --raised: #ffffff;
   --text: #19191c;
@@ -31,6 +37,8 @@
 
 .dark {
   color-scheme: dark;
+  --brand: var(--brand-on-dark);
+  --on-brand: #19191c;
   --surface: #19191c;
   --raised: #222226;
   --text: #ededf0;

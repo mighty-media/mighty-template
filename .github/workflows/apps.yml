@@ -1,0 +1,460 @@
+name: App builds
+# Every download of the apps: Linux, Windows, macOS and Android, each built and then installed and
+# started on its system (specs/0012). The release calls it; a change to the builds, the native
+# shell or the tests of the files is tried in its pull request; and it can be started by hand to
+# get files without a release. It uses no secrets and may only read.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - .github/workflows/apps.yml
+      - scripts/package-app.ts
+      - scripts/lib/packaging.ts
+      - .github/scripts/start-test.sh
+      - .github/scripts/desktop-test.sh
+      - .github/scripts/android-test.sh
+      - apps/app/live/desktop.ts
+      - apps/app/live/mobile/**
+      - apps/app/src-tauri/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest system with the webview we need, so the files also run on older ones.
+          - { arch: x64, os: ubuntu-22.04 }
+          - { arch: arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+      - name: System libraries of the webview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev \
+            libxdo-dev patchelf xdg-utils
+      - run: bun install --frozen-lockfile
+      - name: Build deb, rpm and AppImage
+        run: |
+          slug="$(jq -r .slug ../../app.config.json)"
+          bun run tauri build --bundles deb,rpm,appimage --config "{\"mainBinaryName\":\"$slug\"}"
+        working-directory: apps/app
+      - run: >-
+          bun scripts/package-app.ts collect linux "$ARCH"
+          apps/app/src-tauri/target/release/bundle dist
+        env:
+          ARCH: ${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-${{ matrix.arch }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-sandboxed:
+    name: Flatpak and Snap ${{ matrix.arch }}
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-24.04 }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-linux-${{ matrix.arch }}
+          path: downloads
+      - name: Describe both packages from the Debian package
+        run: |
+          mkdir -p work
+          dpkg-deb -x downloads/*.deb work/root
+          bun scripts/package-app.ts linux work
+      - name: Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # The sandbox of the builder needs user namespaces, which Ubuntu 24.04 restricts.
+          # Only ever on this throwaway runner.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flathub=https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak remote-add --user --if-not-exists flathub "$flathub"
+          id="$(jq -r .id work/manifest.json)"
+          name="$(jq -r .slug app.config.json)-$(jq -r .version apps/app/src-tauri/tauri.conf.json)"
+          cd work
+          flatpak-builder --user --install-deps-from=flathub --repo=repo build manifest.json
+          mkdir -p ../dist
+          flatpak build-bundle --runtime-repo="$flathub" repo "../dist/$name-linux-$ARCH.flatpak" "$id"
+      - name: Snap
+        run: |
+          sudo snap install snapcraft --classic --channel=8.x/stable
+          name="$(jq -r .slug app.config.json)-$(jq -r .version apps/app/src-tauri/tauri.conf.json)"
+          cd work
+          sudo snapcraft pack --destructive-mode --output "../dist/$name-linux-$ARCH.snap"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-sandboxed-${{ matrix.arch }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, target: x86_64-pc-windows-msvc }
+          - { arch: x86, target: i686-pc-windows-msvc }
+          - { arch: arm64, target: aarch64-pc-windows-msvc }
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          targets: ${{ matrix.target }}
+      - run: bun install --frozen-lockfile
+      - name: Build the installers
+        run: |
+          slug="$(jq -r .slug ../../app.config.json)"
+          bun run tauri build --target "$TARGET" --bundles nsis,msi \
+            --config "{\"mainBinaryName\":\"$slug\"}"
+        working-directory: apps/app
+      - run: >-
+          bun scripts/package-app.ts collect windows "$ARCH"
+          "apps/app/src-tauri/target/$TARGET/release/bundle" dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-windows-${{ matrix.arch }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: macOS (Intel and Apple chips)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: bun install --frozen-lockfile
+      - name: Build one disk image for every Mac
+        run: |
+          slug="$(jq -r .slug ../../app.config.json)"
+          bun run tauri build --target universal-apple-darwin --bundles dmg \
+            --config "{\"mainBinaryName\":\"$slug\"}"
+        working-directory: apps/app
+        env:
+          # Without a certificate the app is signed ad hoc: macOS then asks once instead of
+          # calling it damaged.
+          APPLE_SIGNING_IDENTITY: "-"
+      - run: >-
+          bun scripts/package-app.ts collect macos universal
+          apps/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-macos
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android (all processors)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - run: bun install --frozen-lockfile
+      # Signed only in the release (release.yml), so that the key never meets the build.
+      - name: Build APK and app bundle
+        run: |
+          export NDK_HOME="$ANDROID_NDK_ROOT"
+          bun run tauri android init --ci
+          bun run tauri icon src-tauri/icons/icon.png
+          bun run tauri android build --apk --aab
+        working-directory: apps/app
+      - run: >-
+          bun scripts/package-app.ts collect android universal
+          apps/app/src-tauri/gen/android/app/build/outputs dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-android
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # From here on the finished files are tested, as a person would use them.
+  test-linux:
+    name: Test on Linux ${{ matrix.arch }}
+    needs: [linux, linux-sandboxed]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-24.04 }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-linux-${{ matrix.arch }}
+          path: downloads
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-linux-sandboxed-${{ matrix.arch }}
+          path: downloads
+      - name: WebDriver and display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb dbus-x11 flatpak
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cargo install tauri-driver --version 2.2.0 --locked
+      - name: deb, installed, clicked through and restarted
+        run: |
+          slug="$(jq -r .slug app.config.json)"
+          # The package is named after the product, which may differ from the slug.
+          package="$(dpkg-deb -f downloads/*.deb Package)"
+          sudo apt-get install -y ./downloads/*.deb
+          xvfb-run -a .github/scripts/desktop-test.sh "/usr/bin/$slug"
+          sudo apt-get remove -y "$package"
+      - name: AppImage, clicked through and restarted
+        run: |
+          chmod +x downloads/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a .github/scripts/desktop-test.sh downloads/*.AppImage
+      - name: rpm, installed and started on Fedora
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -e HOME=/tmp fedora:45 bash -euc '
+            dnf install -y /repo/downloads/*.rpm xorg-x11-server-Xvfb findutils dbus-daemon
+            Xvfb :99 >/dev/null 2>&1 &
+            sleep 2
+            slug="$(basename "$(rpm -qlp /repo/downloads/*.rpm | grep /usr/bin/)")"
+            DISPLAY=:99 dbus-run-session /repo/.github/scripts/start-test.sh "$slug"'
+      - name: Flatpak, installed and started
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y downloads/*.flatpak
+          id="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)"
+          xvfb-run -a dbus-run-session .github/scripts/start-test.sh flatpak run "$id"
+      - name: Snap, installed and started
+        run: |
+          sudo snap install --dangerous downloads/*.snap
+          Xvfb :99 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 .github/scripts/start-test.sh snap run "$(jq -r .slug app.config.json)"
+
+  test-windows:
+    name: Test on Windows ${{ matrix.arch }}
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-2025 }
+          - { arch: x86, os: windows-2025 }
+          - { arch: arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-windows-${{ matrix.arch }}
+          path: downloads
+      - name: WebDriver of the webview
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool \
+            --rev 8c4b34f51b45f5cf08013366d703de464ab871d1 --locked
+          msedgedriver-tool.exe
+          cygpath -w "$PWD" >>"$GITHUB_PATH"
+          cargo install tauri-driver --version 2.2.0 --locked
+      # As in live.yml: elevated processes need the machine policy to open the debugging port.
+      - name: Let the driver reach the webview
+        shell: pwsh
+        run: |
+          $slug = (Get-Content app.config.json | ConvertFrom-Json).slug
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name "$slug.exe" -Value '--remote-debugging-port=0'
+      - name: Install, click through and uninstall the setup.exe and the msi
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $slug = (Get-Content app.config.json | ConvertFrom-Json).slug
+          $name = (Get-Content apps/app/src-tauri/tauri.conf.json | ConvertFrom-Json).productName
+          $roots = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+          function Invoke-Checked($file, $arguments) {
+            $process = Start-Process $file -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "$file ended with $($process.ExitCode)" }
+          }
+          function Test-Installed {
+            $binary = $roots | ForEach-Object { Join-Path $_ "$name\$slug.exe" } |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $binary) { throw 'The installer put no program in place' }
+            # Git's bash by its path: a bare "bash" may be the one of the Linux subsystem. To the
+            # host, so that the output does not become part of what this function returns.
+            & "$env:ProgramFiles\Git\bin\bash.exe" .github/scripts/desktop-test.sh ($binary -replace '\\', '/') |
+              Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'The installed app failed' }
+            return Split-Path $binary
+          }
+          $setup = (Get-Item downloads/*.exe).FullName
+          Invoke-Checked $setup '/S'
+          $folder = Test-Installed | Select-Object -Last 1
+          Invoke-Checked (Join-Path $folder 'uninstall.exe') '/S'
+          Start-Sleep -Seconds 10
+          $msi = (Get-Item downloads/*.msi).FullName
+          Invoke-Checked msiexec.exe "/i `"$msi`" /qn /norestart"
+          Test-Installed | Out-Null
+          Invoke-Checked msiexec.exe "/x `"$msi`" /qn /norestart"
+
+  test-macos:
+    name: Test on macOS ${{ matrix.chip }}
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: Apple, os: macos-15 }
+          - { chip: Intel, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-macos
+          path: downloads
+      # macOS has no WebDriver for apps, so this one is started, not clicked through.
+      - name: dmg, installed and started
+        run: |
+          slug="$(jq -r .slug app.config.json)"
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg downloads/*.dmg
+          cp -R /tmp/dmg/*.app /Applications/
+          app="$(basename /tmp/dmg/*.app)"
+          hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict "/Applications/$app"
+          .github/scripts/start-test.sh "/Applications/$app/Contents/MacOS/$slug"
+
+  test-android:
+    name: Test on Android
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-android
+          path: downloads
+      - run: .github/scripts/install-tool.sh maestro
+      # The same APK as the download, under a key that lives only as long as this job.
+      - name: Sign with a throwaway key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass throwaway -alias test \
+            -keyalg RSA -keysize 2048 -validity 1 -dname CN=test
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:throwaway \
+            --out "$RUNNER_TEMP/test.apk" downloads/*.apk
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+            -camera-back none -camera-front none
+          script: APK="$RUNNER_TEMP/test.apk" .github/scripts/android-test.sh

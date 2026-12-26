@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { type Answer, github, type Run } from "../lib/github.ts";
 import type { Issue } from "../lib/issues.ts";
-import { publishRelease, type Release, releaseNotes, releaseOutput } from "../lib/release.ts";
+import {
+  draftRelease,
+  publishRelease,
+  type Release,
+  releaseNotes,
+  releaseOutput,
+} from "../lib/release.ts";
 
 const issue = (title: string, over: Partial<Issue> = {}): Issue => ({
   number: 1,
@@ -21,6 +27,8 @@ interface Options {
   broken?: boolean;
   story?: string | null;
   latest?: string;
+  draft?: boolean;
+  closed?: boolean;
 }
 
 function fake({
@@ -30,6 +38,8 @@ function fake({
   broken = false,
   story = null,
   latest,
+  draft = false,
+  closed = false,
 }: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
   const answer = (path: string): Answer => {
@@ -37,8 +47,12 @@ function fake({
     const missing = { code: 1, out: "", err: broken ? "HTTP 500" : "HTTP 404" };
     if (path.includes("releases/tags/")) return released ? ok({}) : missing;
     if (path.includes("releases/latest")) return latest ? ok({ tag_name: latest }) : missing;
-    if (path.includes("/milestones?"))
-      return ok([{ number: 4, title: "0.2.0", open_issues: open, description: story }]);
+    if (path.includes("/releases?"))
+      return ok(draft ? [{ id: 7, tag_name: "v0.2.0", draft: true }] : []);
+    if (path.includes("/milestones?")) {
+      const state = closed ? "closed" : "open";
+      return ok([{ number: 4, title: "0.2.0", state, open_issues: open, description: story }]);
+    }
     return ok(issues);
   };
   const run: Run = async (args, input) => {
@@ -90,6 +104,7 @@ describe("release", () => {
       "[All changes since v0.1.0](https://github.com/owner/app/compare/v0.1.0...v0.2.0)",
     );
     expect(notes).toContain("blob/v0.2.0/apps/website/content/docs/self-hosting.mdx");
+    expect(notes).toContain("blob/v0.2.0/apps/website/content/docs/native.mdx");
     expect(notes).not.toContain("Tidy up");
     expect(notes).not.toContain("hidden");
     expect(notes).not.toContain("team only");
@@ -105,13 +120,13 @@ describe("release", () => {
     expect(notes).not.toContain("![x]");
   });
 
-  test("publishes a release with its notes and closes the finished milestone", async () => {
+  test("drafts a release with its notes and closes nothing yet", async () => {
     const { api, writes } = fake({
       issues: [issue("Dark mode")],
       story: "Night at last.",
       latest: "v0.1.0",
     });
-    expect(await publishRelease(api, "0.2.0", "abc")).toBe("published");
+    expect(await draftRelease(api, "0.2.0", "abc")).toBe("drafted");
     expect(writes).toEqual([
       {
         call: "POST repos/owner/app/releases",
@@ -120,34 +135,64 @@ describe("release", () => {
           target_commitish: "abc",
           name: "Version 0.2.0",
           body: releaseNotes(facts([issue("Dark mode")], { story: "Night at last." })),
+          draft: true,
         },
       },
+    ]);
+  });
+
+  test("brings the draft of a failed run up to date instead of making a second one", async () => {
+    const { api, writes } = fake({ draft: true });
+    await draftRelease(api, "0.2.0", "def");
+    expect(writes.map((write) => write.call)).toEqual(["PATCH repos/owner/app/releases/7"]);
+    // Still a draft: nothing is public before it is tested.
+    expect(writes[0]?.body).toMatchObject({
+      draft: true,
+      tag_name: "v0.2.0",
+      target_commitish: "def",
+    });
+  });
+
+  test("publishes the draft and closes the finished milestone", async () => {
+    const { api, writes } = fake({ draft: true });
+    await publishRelease(api, "0.2.0");
+    expect(writes).toEqual([
+      { call: "PATCH repos/owner/app/releases/7", body: { draft: false, make_latest: "true" } },
+      { call: "PATCH repos/owner/app/milestones/4", body: { state: "closed" } },
+    ]);
+    const unfinished = fake({ draft: true, open: 1 });
+    await publishRelease(unfinished.api, "0.2.0");
+    expect(unfinished.writes).toHaveLength(1);
+    await expect(publishRelease(fake().api, "0.2.0")).rejects.toThrow("no draft");
+  });
+
+  test("writes the notes itself without a milestone", async () => {
+    const bare = fake();
+    await draftRelease(bare.api, "0.3.0", "abc");
+    // GitHub's own notes would list every pull request, hidden work included.
+    expect(bare.writes[0]?.body.generate_release_notes).toBeUndefined();
+    expect(bare.writes[0]?.body.body).toContain("behind the scenes");
+  });
+
+  test("a second try still closes the milestone of a release that is already public", async () => {
+    const { api, writes } = fake({ released: true });
+    await publishRelease(api, "0.2.0");
+    expect(writes).toEqual([
       { call: "PATCH repos/owner/app/milestones/4", body: { state: "closed" } },
     ]);
   });
 
-  test("writes the notes itself without a milestone, and keeps an unfinished one", async () => {
-    const bare = fake();
-    await publishRelease(bare.api, "0.3.0", "abc");
-    // GitHub's own notes would list every pull request, hidden work included.
-    expect(bare.writes[0]?.body.generate_release_notes).toBeUndefined();
-    expect(bare.writes[0]?.body.body).toContain("behind the scenes");
-    expect(bare.writes).toHaveLength(1);
-    const unfinished = fake({ open: 1 });
-    await publishRelease(unfinished.api, "0.2.0", "abc");
-    expect(unfinished.writes).toHaveLength(1);
-  });
-
   test("changes nothing for a released version, and stops on a bad one or a broken API", async () => {
-    const done = fake({ released: true });
-    expect(await publishRelease(done.api, "0.2.0", "abc")).toBe("exists");
+    const done = fake({ released: true, closed: true });
+    expect(await draftRelease(done.api, "0.2.0", "abc")).toBe("exists");
+    await publishRelease(done.api, "0.2.0");
     expect(done.writes).toEqual([]);
-    await expect(publishRelease(done.api, "next", "abc")).rejects.toThrow("not x.y.z");
-    await expect(publishRelease(fake({ broken: true }).api, "0.2.0", "a")).rejects.toThrow("500");
+    await expect(draftRelease(done.api, "next", "abc")).rejects.toThrow("not x.y.z");
+    await expect(draftRelease(fake({ broken: true }).api, "0.2.0", "a")).rejects.toThrow("500");
   });
 });
 
-test("only a new release names its version for the images", () => {
-  expect(releaseOutput("published", "0.2.0")).toBe("version=0.2.0\n");
+test("only a new release names its version for the builds", () => {
+  expect(releaseOutput("drafted", "0.2.0")).toBe("version=0.2.0\n");
   expect(releaseOutput("exists", "0.2.0")).toBe("");
 });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { github, type Run } from "../lib/github.ts";
+import { type Answer, github, type Run } from "../lib/github.ts";
 import type { Issue } from "../lib/issues.ts";
-import { publishRelease, releaseNotes, releaseOutput } from "../lib/release.ts";
+import { publishRelease, type Release, releaseNotes, releaseOutput } from "../lib/release.ts";
 
 const issue = (title: string, over: Partial<Issue> = {}): Issue => ({
   number: 1,
@@ -19,45 +19,89 @@ interface Options {
   issues?: Issue[];
   open?: number;
   broken?: boolean;
+  story?: string | null;
+  latest?: string;
 }
 
-function fake({ released = false, issues = [], open = 0, broken = false }: Options = {}) {
+function fake({
+  released = false,
+  issues = [],
+  open = 0,
+  broken = false,
+  story = null,
+  latest,
+}: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
+  const answer = (path: string): Answer => {
+    const ok = (data: unknown) => ({ code: 0, out: JSON.stringify(data), err: "" });
+    const missing = { code: 1, out: "", err: broken ? "HTTP 500" : "HTTP 404" };
+    if (path.includes("releases/tags/")) return released ? ok({}) : missing;
+    if (path.includes("releases/latest")) return latest ? ok({ tag_name: latest }) : missing;
+    if (path.includes("/milestones?"))
+      return ok([{ number: 4, title: "0.2.0", open_issues: open, description: story }]);
+    return ok(issues);
+  };
   const run: Run = async (args, input) => {
-    if (args[0] === "-X") {
-      writes.push({ call: `${args[1]} ${args[2]}`, body: JSON.parse(input ?? "{}") });
-      return { code: 0, out: "", err: "" };
-    }
-    const path = args[0] as string;
-    if (path.includes("releases/tags/")) {
-      if (released) return { code: 0, out: "{}", err: "" };
-      return { code: 1, out: "", err: broken ? "HTTP 500" : "HTTP 404" };
-    }
-    const answer = path.includes("/milestones?")
-      ? [{ number: 4, title: "0.2.0", open_issues: open }]
-      : issues;
-    return { code: 0, out: JSON.stringify(answer), err: "" };
+    if (args[0] !== "-X") return answer(args[0] as string);
+    writes.push({ call: `${args[1]} ${args[2]}`, body: JSON.parse(input ?? "{}") });
+    return { code: 0, out: "", err: "" };
   };
   return { api: github("owner/app", run), writes };
 }
 
+const facts = (issues: Issue[], over: Partial<Release> = {}): Release => ({
+  repo: "owner/app",
+  version: "0.2.0",
+  story: "",
+  issues,
+  previous: "v0.1.0",
+  ...over,
+});
+
 describe("release", () => {
   test("writes notes for people, without internal work or dropped ideas", () => {
-    const notes = releaseNotes([
-      issue("Dark mode"),
-      issue("Crash when @all offline", { labels: [{ name: "bug" }] }),
-      issue("Tidy up", { labels: [{ name: "internal" }] }),
-      issue("Not now", { state_reason: "not_planned" }),
-      issue("A pull request", { pull_request: {} }),
-    ]);
-    expect(notes).toBe(
-      "## New and better\n\n- Dark mode\n\n## Fixed\n\n- Crash when @\u200ball offline",
+    const notes = releaseNotes(
+      facts(
+        [
+          issue("Dark mode", { number: 2 }),
+          issue("Crash when @all offline", { number: 3, labels: [{ name: "bug" }] }),
+          issue("Explain sync", { number: 4, labels: [{ name: "documentation" }] }),
+          issue("Tidy up", { labels: [{ name: "internal" }] }),
+          issue("Not now", { state_reason: "not_planned" }),
+          issue("A pull request", { pull_request: {} }),
+        ],
+        { story: "A quiet release.<!-- hidden -->" },
+      ),
     );
-    expect(releaseNotes([])).toBe("");
+    expect(notes).toStartWith("🎉 **Version 0.2.0 is here!**\n\n<!-- portal-start -->");
+    expect(notes).toContain(
+      [
+        "A quiet release.",
+        "## ✨ New and better",
+        "- Dark mode (#2)",
+        "## 🐛 Fixed",
+        "- Crash when @\u200ball offline (#3)",
+        "## 📚 Documentation",
+        "- Explain sync (#4)",
+        "<!-- portal-end -->",
+      ].join("\n\n"),
+    );
+    expect(notes).toContain(
+      "[All changes since v0.1.0](https://github.com/owner/app/compare/v0.1.0...v0.2.0)",
+    );
+    expect(notes).toContain("blob/v0.2.0/apps/website/content/docs/self-hosting.mdx");
+    expect(notes).not.toContain("Tidy up");
+    expect(notes).not.toContain("hidden");
+    expect(releaseNotes(facts([issue("Dark mode")], { previous: null }))).not.toContain("compare");
+    expect(releaseNotes(facts([]))).toBe("");
   });
 
   test("publishes a release with its notes and closes the finished milestone", async () => {
-    const { api, writes } = fake({ issues: [issue("Dark mode")] });
+    const { api, writes } = fake({
+      issues: [issue("Dark mode")],
+      story: "Night at last.",
+      latest: "v0.1.0",
+    });
     expect(await publishRelease(api, "0.2.0", "abc")).toBe("published");
     expect(writes).toEqual([
       {
@@ -66,7 +110,7 @@ describe("release", () => {
           tag_name: "v0.2.0",
           target_commitish: "abc",
           name: "Version 0.2.0",
-          body: "## New and better\n\n- Dark mode",
+          body: releaseNotes(facts([issue("Dark mode")], { story: "Night at last." })),
         },
       },
       { call: "PATCH repos/owner/app/milestones/4", body: { state: "closed" } },

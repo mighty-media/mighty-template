@@ -55,9 +55,10 @@ Done and back.
 ## 🚀 Releases
 
 A merge into `main` is a release. The workflow **Release** tags `vX.Y.Z`, the version in
-`apps/app/src-tauri/tauri.conf.json`, writes notes from the closed issues of the
+`apps/app/src-tauri/tauri.conf.json`, writes notes from the
 [milestone](https://docs.github.com/issues/using-labels-and-milestones-to-track-work/about-milestones)
-of the same name and closes that milestone. It then publishes the container images for
+of the same name (its description, then its closed issues) and closes that milestone. The release
+pull request shows the notes beforehand. It then publishes the container images for
 [self-hosting](/docs/self-hosting). Without a new version nothing happens. When to release and which
 number to take is in the repository's `CONTRIBUTING.md`, under "Releases and versions".
 
@@ -72,9 +73,10 @@ report bugs and read what is new. The sync keeps it and GitHub in step:
 - **Planned feedback becomes an issue.** When your team sets a user's post to **Planned**, it
   appears on the board, without the author's name. The post keeps saying Planned while the issue
   waits in the backlog.
-- **Releases are changelog entries.** Each release becomes a draft, linked to the posts of its
-  issues, so that their voters hear about it. Edit and publish it in Quackback; within three hours
-  the published text replaces the notes of the GitHub release.
+- **Releases are changelog entries.** Each release is published there by itself: the story, what
+  is new and what is fixed, without emojis and issue numbers, linked to the posts of its issues, so
+  that their voters hear about it. The portal is the only changelog; the website links to it.
+  You can edit an entry afterwards, the sync never writes over it.
 
 Change stages on GitHub (labels or board), not in Quackback: the sync overwrites them.
 

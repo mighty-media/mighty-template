@@ -42,15 +42,19 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 A release is the pull request from `dev` into `main`. It opens by itself after green live tests
 and a person approves it.
 
-- **Every release has a milestone**, named by its version `x.y.z`. Its description says what the
-  release brings; its issues are its scope. An idea without a planned release has no milestone.
+- **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
+  idea without a planned release has no milestone.
+- **The story of a release** is the milestone's description: a few friendly paragraphs for users,
+  in English, without hidden comments. It opens the release notes and the changelog, so write it
+  before you merge; the release pull request shows the result.
 - **When to release:** every issue of the milestone is closed (merged into `dev`), the live tests
   on `dev` are green and the version in `apps/app/src-tauri/tauri.conf.json` (and `Cargo.toml`)
   matches the milestone. An issue that is not ready moves to the next milestone.
 - **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
   time. `1.0.0` is the first release for real users of an app made from this template; after that,
   `x` changes when something breaks for those users or their data.
-- **What a release does:** a tag and notes on GitHub, and the `app`, `website` and `setup` images
+- **What a release does:** a tag and notes on GitHub (the story, what is new and what is fixed),
+  an entry in the portal's changelog made from them, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.
 - **After the release:** the workflow closes the milestone. Set the next version only when its
   milestone is complete: a new version that reaches `main` is released at once.

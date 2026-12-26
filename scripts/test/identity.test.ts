@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { rewrites, slugify, validate } from "../identity.ts";
 
 const identity = {
@@ -7,7 +8,7 @@ const identity = {
   domain: "myapp.com",
   color: "#2F6FED",
 };
-const root = new URL("../..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../..", import.meta.url));
 
 describe("new-app", () => {
   test("validates every value", () => {

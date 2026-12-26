@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./theme": "./src/theme.ts",
+    "./fonts": "./src/fonts.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

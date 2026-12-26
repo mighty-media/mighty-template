@@ -1,3 +1,4 @@
-export * from "./content.ts";
+export * from "./config.ts";
+export * from "./headers.ts";
 export * from "./history.ts";
-export * from "./note.ts";
+export * from "./profile.ts";

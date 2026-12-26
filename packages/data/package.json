@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./web": "./src/web/driver.ts",
     "./tauri": "./src/tauri.ts",
+    "./remote": "./src/remote.ts",
     "./appwrite": "./src/appwrite.ts"
   },
   "scripts": {

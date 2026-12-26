@@ -1,0 +1,129 @@
+# Self-hosting. Copy .env.example to .env, then:
+#   docker compose -f deploy/compose.yml up -d                     app and website
+#   docker compose -f deploy/compose.yml --profile backend up -d   plus database and setup
+#   add --profile https for certificates and HTTPS on ports 80 and 443
+# The full guide is in apps/website/content/docs/self-hosting.mdx.
+name: ${COMPOSE_PROJECT_NAME:-mighty-template}
+
+# Applied to every service: no privilege escalation, and logs that cannot fill the disk.
+x-defaults: &defaults
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# The app and website only read their files and need no Linux capabilities.
+x-locked-down: &locked-down
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  app:
+    <<: [*defaults, *locked-down]
+    image: ${IMAGE_PREFIX:-ghcr.io/mighty-media/mighty-template}-app:${VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: app
+      args: { COMMIT_SHA: "${COMMIT_SHA:-}" }
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      APPWRITE_ENDPOINT: ${APPWRITE_ENDPOINT:-}
+      APPWRITE_PROJECT_ID: ${APPWRITE_PROJECT_ID:-}
+      ANALYTICS_URL: ${ANALYTICS_URL:-}
+      ANALYTICS_SITE_ID: ${ANALYTICS_SITE_ID:-}
+      FEEDBACK_URL: ${FEEDBACK_URL:-}
+
+  website:
+    <<: [*defaults, *locked-down]
+    image: ${IMAGE_PREFIX:-ghcr.io/mighty-media/mighty-template}-website:${VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: website
+      args: { COMMIT_SHA: "${COMMIT_SHA:-}" }
+    restart: unless-stopped
+    ports:
+      - "${WEBSITE_PORT:-3001}:8080"
+    environment:
+      ANALYTICS_URL: ${ANALYTICS_URL:-}
+      ANALYTICS_SITE_ID: ${ANALYTICS_SITE_ID:-}
+
+  # HTTPS in front of app and website, for servers without a reverse proxy of their own. Needed:
+  # browsers only offer storage, offline use and sign-in on secure addresses.
+  https:
+    <<: *defaults
+    profiles: [https]
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-app.localhost}
+      WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-www.localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+
+  # Self-hosted Appwrite has no managed PostgreSQL, so this stack brings its own.
+  database:
+    <<: *defaults
+    profiles: [backend]
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-}
+      POSTGRES_DB: app
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U app]
+      interval: 5s
+      retries: 20
+    networks:
+      default:
+      appwrite:
+        aliases: ["${COMPOSE_PROJECT_NAME:-mighty-template}-database"]
+
+  setup:
+    <<: *defaults
+    cap_drop: [ALL]
+    profiles: [backend]
+    image: ${IMAGE_PREFIX:-ghcr.io/mighty-media/mighty-template}-setup:${VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: setup
+    restart: "no"
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      APPWRITE_ENDPOINT: ${APPWRITE_ENDPOINT:-}
+      APPWRITE_PROJECT_ID: ${APPWRITE_PROJECT_ID:-}
+      APPWRITE_API_KEY: ${APPWRITE_API_KEY:-}
+      # The function runs in Appwrite's network and reaches the database by the alias.
+      DATABASE_URL: postgres://app:${DATABASE_PASSWORD:-}@${COMPOSE_PROJECT_NAME:-mighty-template}-database:5432/app?sslmode=disable
+    networks:
+      default:
+      appwrite:
+
+volumes:
+  database:
+  certificates:
+
+networks:
+  # The network in which Appwrite runs functions.
+  appwrite:
+    name: ${APPWRITE_NETWORK:-runtimes}
+    external: true

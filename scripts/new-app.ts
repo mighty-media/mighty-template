@@ -2,6 +2,7 @@
  * Renames the template into a new app:
  *   bun run new-app --name "My App" --identifier com.company.myapp --domain myapp.com --color "#2f6fed"
  */
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { rewrites, validate } from "./identity.ts";
 
@@ -14,7 +15,7 @@ const { values } = parseArgs({
   },
 });
 const identity = validate(values);
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const current = await Bun.file(`${root}app.config.json`).json();
 for (const [path, rewrite] of Object.entries(rewrites(identity, current.brandColor))) {
   const file = Bun.file(`${root}${path}`);

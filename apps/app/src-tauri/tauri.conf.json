@@ -12,7 +12,7 @@
   "app": {
     "windows": [{ "label": "main", "title": "Mighty Template", "width": 1000, "height": 760 }],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost https: wss:"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

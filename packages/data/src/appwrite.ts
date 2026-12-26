@@ -1,74 +1,28 @@
-import type { Version } from "@repo/core";
-import { AppwriteException, type Models, Permission, Query, Role, type TablesDB } from "appwrite";
-import type { RemotePage, RemoteStore } from "./sync.ts";
+/** The `Backend` on Appwrite. Loaded on demand, so that apps without one do not ship the SDK. */
+import { Account, Client, Functions, ID } from "appwrite";
+import type { Backend } from "./backend.ts";
+import { callApi, createFunctionRemote } from "./remote.ts";
 
-export const DATABASE_ID = "app";
-export const VERSIONS_TABLE = "versions";
-const PAGE_SIZE = 100;
-
-type VersionRow = Models.Row & {
-  documentId: string;
-  kind: string;
-  parentId: string | null;
-  mergeParentId: string | null;
-  ownerId: string;
-  content: string;
-  deleted: boolean;
-  deviceId: string;
-  clientCreatedAt: number;
-};
-
-/** Row level security does the authorisation: each row is readable by its author only. */
-export function createAppwriteRemote(
-  tables: Pick<TablesDB, "createRow" | "listRows">,
-): RemoteStore {
+export function createAppwriteBackend(endpoint: string, projectId: string): Backend {
+  const client = new Client().setEndpoint(endpoint).setProject(projectId);
+  const account = new Account(client);
+  const functions = new Functions(client);
   return {
-    async push({ id, createdAt, ...version }: Version) {
-      const user = Role.user(version.ownerId);
-      try {
-        await tables.createRow({
-          databaseId: DATABASE_ID,
-          tableId: VERSIONS_TABLE,
-          rowId: id,
-          data: { ...version, clientCreatedAt: createdAt },
-          // No update permission: history is append-only.
-          permissions: [Permission.read(user), Permission.delete(user)],
-        });
-      } catch (error) {
-        // 409: an earlier attempt arrived but its response got lost.
-        if (!(error instanceof AppwriteException && error.code === 409)) throw error;
-      }
+    account: {
+      async signIn(email, password, register = false) {
+        if (register) await account.create({ userId: ID.unique(), email, password });
+        await account.createEmailPasswordSession({ email, password });
+        const me = await account.get();
+        return { id: me.$id, email: me.email };
+      },
+      async signOut() {
+        await account.deleteSession({ sessionId: "current" });
+      },
+      async delete() {
+        // The function removes the data and then the account itself.
+        await callApi(functions, "/account/delete", {});
+      },
     },
-
-    async pull(since: number, after: string | null): Promise<RemotePage> {
-      const queries = [
-        Query.greaterThanEqual("$createdAt", new Date(since).toISOString()),
-        Query.orderAsc("$createdAt"),
-        Query.limit(PAGE_SIZE),
-      ];
-      if (after) queries.push(Query.cursorAfter(after));
-      const { rows } = await tables.listRows<VersionRow>({
-        databaseId: DATABASE_ID,
-        tableId: VERSIONS_TABLE,
-        queries,
-      });
-      const last = rows.at(-1);
-      return {
-        versions: rows.map((row) => ({
-          id: row.$id,
-          documentId: row.documentId,
-          kind: row.kind,
-          parentId: row.parentId,
-          mergeParentId: row.mergeParentId,
-          ownerId: row.ownerId,
-          content: row.content,
-          deleted: row.deleted,
-          deviceId: row.deviceId,
-          createdAt: row.clientCreatedAt,
-        })),
-        receivedAt: last ? Date.parse(last.$createdAt) : 0,
-        next: last && rows.length === PAGE_SIZE ? last.$id : null,
-      };
-    },
+    sync: createFunctionRemote(functions),
   };
 }

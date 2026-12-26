@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   return (
     <HomeLayout nav={{ title: site.name }} links={[{ text: "Docs", url: "/docs" }]}>
-      <main className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-16 text-center">
+      <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-16 text-center">
         <WorkerScene
           createWorker={createShape}
           options={shapeOptions}
@@ -27,7 +27,10 @@ function Home() {
           {"{{One sentence that says what the product does}}"}
         </p>
         <div className="flex gap-3">
-          <a className="rounded-lg bg-brand px-4 py-2 font-semibold text-white" href={site.appUrl}>
+          <a
+            className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand"
+            href={site.appUrl}
+          >
             Open the app
           </a>
           <Link
@@ -38,7 +41,7 @@ function Home() {
             Read the docs
           </Link>
         </div>
-      </main>
+      </div>
     </HomeLayout>
   );
 }

@@ -4,9 +4,11 @@
  * Why twice: the worker must know every hashed file name and the app shell, which only exist after
  * a build, and the server only serves public files that were there when it was built.
  */
+import { fileURLToPath } from "node:url";
 import { $, Glob } from "bun";
 
-const app = new URL("..", import.meta.url).pathname;
+// Not `.pathname`: on Windows that starts with a slash before the drive letter.
+const app = fileURLToPath(new URL("..", import.meta.url));
 const worker = `${app}public/sw.js`;
 const vite = () => $`vite build`.cwd(app);
 
@@ -19,8 +21,13 @@ await vite();
 if (!process.env.TAURI_ENV_PLATFORM) {
   const output = `${app}.output/public/`;
   const files = [...new Glob("**/*").scanSync(output)]
-    .filter((file) => file !== "_shell.html" && file !== "robots.txt" && !file.endsWith(".map"))
-    .map((file) => `/${file}`)
+    .filter((file) => file !== "_shell.html" && file !== "robots.txt")
+    // Source maps are for developers, and compressed copies are picked by the server itself.
+    .filter((file) => !/\.(map|gz|br|zst)$/.test(file))
+    // Fonts of other alphabets load when a page needs them, instead of on every first visit.
+    .filter((file) => !/-(cyrillic(-ext)?|greek(-ext)?|vietnamese)-.*\.woff2$/.test(file))
+    // Windows lists paths with backslashes; the worker compares them with URLs.
+    .map((file) => `/${file.replace(/\\/g, "/")}`)
     .sort();
   const shell = await Bun.file(`${output}_shell.html`).text();
   const hash = new Bun.CryptoHasher("sha256").update(shell);

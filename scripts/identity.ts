@@ -1,4 +1,9 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
+import { accessibleShade } from "./lib/color.ts";
+
+// The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
+const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];
+const DARK = ["#19191c", "#222226"];
 export interface Identity {
   readonly name: string;
   readonly identifier: string;
@@ -12,9 +17,12 @@ export function validate(input: Partial<Identity>): Identity {
     throw new Error("--name: up to 30 letters, digits, spaces or hyphens");
   }
   // Valid for both stores: Android forbids hyphens, iOS forbids underscores.
+  // Neither pattern can backtrack badly: every repeated group starts with a dot.
+  // nosemgrep
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){2,}$/.test(identifier)) {
     throw new Error("--identifier: like com.company.app, lowercase letters and digits");
   }
+  // nosemgrep
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("--domain: like example.com");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("--color: like #2f6fed");
   return { name, identifier, domain, color: color.toLowerCase() };
@@ -77,6 +85,9 @@ export function rewrites(
       }),
     "apps/app/public/icon.svg": recolor,
     "apps/website/public/icon.svg": recolor,
-    "packages/ui/src/styles.css": recolor,
+    "packages/ui/src/styles.css": (text) =>
+      text
+        .replace(/(--brand-on-light: )#[0-9a-f]{6}/, `$1${accessibleShade(to.color, LIGHT)}`)
+        .replace(/(--brand-on-dark: )#[0-9a-f]{6}/, `$1${accessibleShade(to.color, DARK)}`),
   };
 }

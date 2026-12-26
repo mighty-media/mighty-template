@@ -1,20 +1,30 @@
 ---
 title: Backend
-description: Set up Appwrite for accounts and sync.
+description: Accounts, database and the one server function.
 ---
 
-Tested version target: Appwrite 2.8.2, self-hosted.
+Appwrite provides accounts, a PostgreSQL database and a function written in Rust
+(`functions/api`). The function is the only server code of the app: it syncs data and deletes
+accounts.
 
-1. Create a project and copy `.env.example` to `.env`. Fill in the endpoint and project id.
-2. Under **Platforms**, add a web platform for `localhost` and one for your domain. For the native
-   app, also allow `tauri://localhost` and `tauri.localhost` (Windows and Android).
-3. Create an API key with the scopes for databases and tables, set `APPWRITE_API_KEY` in `.env`,
-   and run `bun run appwrite:provision`.
-4. Self-hosted: add `rust-1.100` to `_APP_FUNCTIONS_RUNTIMES` and restart Appwrite.
-5. Create a function `delete-account` from `functions/delete-account` with runtime Rust, entrypoint
-   `main.rs`, execute access `users`, and the scopes `rows.read`, `rows.write` and `users.write`.
+## Who can see what
 
-## Who can read what
+The function takes the user only from the session that Appwrite verified
+(`x-appwrite-user-id`), never from the request, and scopes every query to that user. Clients do not
+reach the database themselves. Appwrite and whoever runs the server can read the data: it is
+encrypted in transit, not end to end.
 
-Row security is on. A client can only create rows that its own user may read and delete. Nobody may
-update a row. Appwrite itself can read the data: this is transport encryption, not end to end.
+## One command keeps it up to date
+
+```bash
+APPWRITE_ENDPOINT=… APPWRITE_PROJECT_ID=… APPWRITE_API_KEY=… bun run appwrite:deploy
+```
+
+It applies new migrations from `appwrite/migrations`, creates or updates the function, waits for its
+build and checks that it reaches the database. Add `--create-database` the first time to create a
+managed PostgreSQL database (**paid**). The API key needs the scopes `databases.read`,
+`databases.write`, `functions.read`, `functions.write`, `execution.write`, `users.read` and
+`users.write`.
+
+Migrations only add. Installed apps update late, so the server has to keep working for the previous
+release.

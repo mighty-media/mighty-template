@@ -99,7 +99,7 @@ describe("project board", () => {
     expect(track(after, "P1").stagedAt).toBe("2026-03-01T00:00:00Z");
   });
 
-  test("creates the board once, with columns, visibility and a board view", async () => {
+  test("creates the board when there is none, with columns, visibility and a board view", async () => {
     const { api, calls } = fake({ exists: false, issues: [node({})] });
     await syncBoard(api, api, "owner/app");
     expect(calls.map((call) => call.kind)).toEqual([

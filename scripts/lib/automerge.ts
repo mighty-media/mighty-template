@@ -96,21 +96,26 @@ export function worthALook(files: readonly ChangedFile[]): string[] {
 /** The specs that a `feat:` pull request can name, as the gate reads them. */
 const SPEC = /^specs\/\d{4}-[a-z0-9-]+\.md$/;
 
+/** A spec that cannot be read is not taken for a draft, so that a person looks at it. */
+const isDraft = (text: string | null) => text !== null && parseSpec(text).status !== "approved";
+
 /**
- * Specs that a person merges, because merging one is the approval: every new one, and every one
- * that says `approved` after the change. Only an edit of a draft is left to the agents.
- * `read` returns a file as the pull request leaves it.
+ * Specs that a person merges, because merging one gives or changes an approval. Only a spec that
+ * is a draft before the change, and still a draft or removed after it, is left to the agents.
+ * `before` reads a file as it is on the base branch now, `after` as the pull request leaves it.
  */
 export async function newOrApprovedSpecs(
   files: readonly ChangedFile[],
-  read: (path: string) => Promise<string | null>,
+  before: (path: string) => Promise<string | null>,
+  after: (path: string) => Promise<string | null>,
 ): Promise<string[]> {
   const specs: string[] = [];
-  for (const { filename, status } of files) {
-    if (status === "removed" || !SPEC.test(filename)) continue;
-    // Whatever is not a modification, or cannot be read, goes to a person.
-    const text = status === "modified" ? await read(filename) : null;
-    if (text === null || parseSpec(text).status === "approved") specs.push(filename);
+  for (const { filename, status, previousFilename = filename } of files) {
+    if (!SPEC.test(filename) && !SPEC.test(previousFilename)) continue;
+    const draftBefore = status !== "added" && isDraft(await before(previousFilename));
+    const draftAfter =
+      status === "removed" || (status === "modified" && isDraft(await after(filename)));
+    if (!draftBefore || !draftAfter) specs.push(filename);
   }
   return specs;
 }

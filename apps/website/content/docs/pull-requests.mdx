@@ -104,7 +104,7 @@ A pull request merges automatically only when **all** of this is true:
 - it is not a draft and has no label `hold` or `needs: human`,
 - `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
 - it leaves the [foundation](/docs/architecture) alone (see below),
-- it adds no spec and changes no approved one,
+- it adds no spec, approves none and changes no approved one,
 - the live tests on `dev` are green. While they fail or one did not run (cancelled, or no machine
   took it), only `fix:` and `revert:` merge.
 
@@ -118,7 +118,8 @@ only breaks in combination.
 - `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`,
 - a new library, a new, moved or removed package, a file outside the known folders,
 - a change to an existing database migration (new ones are fine),
-- a new spec, and any change to an approved one (`status: approved`): merging a spec approves it,
+- a new spec, an approval (`status: approved`) and any change to an approved spec, also removing
+  or renaming it: merging a spec approves it,
 - a branch of a person or of Dependabot.
 
 ### Into main

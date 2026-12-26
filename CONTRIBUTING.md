@@ -121,7 +121,7 @@ Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fix
 - new libraries, new packages and files outside the known folders,
 - changes to existing migrations, because the database history only grows.
 
-A person also merges every new [spec](specs/README.md) and every change to an approved one,
-because merging a spec approves it.
+A person also merges every new [spec](specs/README.md), every approval and every change to an
+approved spec, because merging a spec approves it.
 
 Changed tests and new migrations are listed in the release pull request for a closer look.

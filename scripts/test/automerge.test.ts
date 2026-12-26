@@ -35,25 +35,50 @@ describe("auto merge", () => {
     expect(refusals(candidate())).toEqual([]);
   });
 
-  test("leaves a new or approved spec to a person, not an edited draft", async () => {
+  test("leaves a spec to a person unless it is a draft before and after", async () => {
     const spec = (status: string) => `---\n\nissue: 1\nstatus: ${status}\n---\n\n# Spec\n`;
-    const onHead: Record<string, string> = {
-      "specs/0001-approved.md": spec("approved"),
-      "specs/0002-draft.md": spec("draft"),
+    const approved = spec("approved");
+    const draft = spec("draft");
+    const onDev: Record<string, string> = {
+      "specs/0001-edited.md": approved,
+      "specs/0002-approval.md": draft,
+      "specs/0003-downgraded.md": approved,
+      "specs/0004-removed.md": approved,
+      "specs/0006-moved.md": approved,
+      "specs/0007-draft.md": draft,
+      "specs/0008-dropped-draft.md": draft,
+    };
+    const proposed: Record<string, string> = {
+      "specs/0001-edited.md": approved,
+      "specs/0002-approval.md": approved,
+      "specs/0003-downgraded.md": draft,
+      "specs/0005-new-draft.md": draft,
+      "specs/0007-draft.md": draft,
     };
     const specs = await newOrApprovedSpecs(
       [
-        file("specs/0001-approved.md"),
-        file("specs/0002-draft.md"),
-        file("specs/0003-new.md", "added"),
-        file("specs/0004-moved.md", "renamed"),
-        file("specs/0005-gone.md", "removed"),
+        file("specs/0001-edited.md"),
+        file("specs/0002-approval.md"),
+        file("specs/0003-downgraded.md"),
+        file("specs/0004-removed.md", "removed"),
+        file("specs/0005-new-draft.md", "added"),
+        { filename: "docs/0006.md", status: "renamed", previousFilename: "specs/0006-moved.md" },
+        file("specs/0007-draft.md"),
+        file("specs/0008-dropped-draft.md", "removed"),
         file("specs/README.md"),
         file("packages/core/src/note.ts", "added"),
       ],
-      async (path) => onHead[path] ?? null,
+      async (path) => onDev[path] ?? null,
+      async (path) => proposed[path] ?? null,
     );
-    expect(specs).toEqual(["specs/0001-approved.md", "specs/0003-new.md", "specs/0004-moved.md"]);
+    expect(specs).toEqual([
+      "specs/0001-edited.md",
+      "specs/0002-approval.md",
+      "specs/0003-downgraded.md",
+      "specs/0004-removed.md",
+      "specs/0005-new-draft.md",
+      "docs/0006.md",
+    ]);
     expect(refusals(candidate({ newOrApprovedSpecs: specs }))).toEqual([
       `new or approved specs: ${specs.join(", ")}`,
     ]);

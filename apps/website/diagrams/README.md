@@ -13,4 +13,4 @@ done
 ```
 
 Colours say who acts, the same in every diagram: `:::person`, `:::agent`, `:::review`, `:::auto`,
-and `:::stop` for where something waits.
+and `:::stop` for where something waits. The tones are chosen for white text on light and dark pages.

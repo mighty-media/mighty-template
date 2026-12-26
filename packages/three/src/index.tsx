@@ -4,6 +4,8 @@
  */
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 
+export { WorkerScene, type WorkerSceneProps } from "./worker-scene.tsx";
+
 const SceneCanvas = lazy(() => import("./canvas.tsx"));
 
 const canRender = () =>

@@ -30,10 +30,11 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
    code.
 3. Branch from `dev` and keep the change small.
 4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
-5. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
+5. Update what [belongs together](TOGETHER.md) with your change.
+6. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
    and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
-6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
+7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and `ai-consensus` (two AI
    reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
    automatically when everything passes and no [protected file](#protected-files) changes.
 
@@ -100,7 +101,7 @@ and of the apps they build from it. Contribute only what you have the right to l
 Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fixed):
 
 - `.github/`, `scripts/`, `deploy/` and `bunfig.toml`, which run with keys or on servers,
-- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, `biome.json` and `deny.toml`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`, `biome.json` and `deny.toml`,
 - new libraries, new packages and files outside the known folders,
 - changes to existing migrations, because the database history only grows.
 

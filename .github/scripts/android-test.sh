@@ -3,7 +3,8 @@
 # because the emulator action runs every line of its "script" input separately.
 set -euo pipefail
 
-apk="$(find apps/app/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
+# APK names a finished download to test; without it, the debug build of the live tests is taken.
+apk="${APK:-$(find apps/app/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)}"
 app_id="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)"
 results=apps/app/test-results
 mkdir -p "$results"

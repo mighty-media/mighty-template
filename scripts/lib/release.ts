@@ -1,6 +1,7 @@
 /**
  * A merge into `main` is a release: a tag `vX.Y.Z` with notes made from the milestone of the same
- * name (its description, then its issues), which then closes. Running it again changes nothing.
+ * name (its description, then its issues), which then closes. It stays a draft until its files are
+ * built and tested (specs/0012). Running it again changes nothing that is public.
  */
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";
@@ -10,6 +11,7 @@ import { HIDDEN_LABELS } from "./stages.ts";
 interface Milestone {
   readonly number: number;
   readonly title: string;
+  readonly state: "open" | "closed";
   readonly open_issues: number;
   readonly description: string | null;
 }
@@ -79,6 +81,7 @@ export function releaseNotes({ repo, version, story, issues, previous }: Release
     ...(told.length > 0 ? told : [QUIET]),
     PORTAL.end,
     "## 🚀 Get it",
+    `Apps for Linux, Windows, macOS and Android are under **Assets** below. [Which file is mine?](${home}/blob/v${version}/apps/website/content/docs/native.mdx)`,
     `Run it on your own server with Docker: [self-hosting guide](${guide}).`,
     previous ? `[All changes since ${previous}](${home}/compare/${previous}...v${version})` : "",
     "## 💬 Tell us what you think",
@@ -120,29 +123,64 @@ export async function notesFor(github: GitHub, version: string) {
   return { milestone, notes };
 }
 
-/** What the release job tells the image job: the version, but only when it is new. */
-export function releaseOutput(result: "published" | "exists", version: string): string {
-  return result === "published" ? `version=${version}\n` : "";
+/** What the release job tells the build jobs: the version, but only when it is not out yet. */
+export function releaseOutput(result: "drafted" | "exists", version: string): string {
+  return result === "drafted" ? `version=${version}\n` : "";
 }
 
-/** Publishes the release of `version` at `sha`, unless it is already out. */
-export async function publishRelease(
+interface Draft {
+  readonly id: number;
+  readonly tag_name: string;
+  readonly draft: boolean;
+}
+
+/** A draft has no tag yet, so GitHub only finds it in the list. */
+async function findDraft(github: GitHub, tag: string): Promise<Draft | undefined> {
+  const releases = await github.all<Draft>("releases");
+  return releases.find((release) => release.draft && release.tag_name === tag);
+}
+
+function tagOf(version: string): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`The version "${version}" is not x.y.z`);
+  return `v${version}`;
+}
+
+/**
+ * Writes the release of `version` at `sha` as a draft that only the team sees, until everything
+ * is built and tested. A draft of an earlier, failed run is brought up to date.
+ */
+export async function draftRelease(
   github: GitHub,
   version: string,
   sha: string,
-): Promise<"published" | "exists"> {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`The version "${version}" is not x.y.z`);
-  const tag = `v${version}`;
+): Promise<"drafted" | "exists"> {
+  const tag = tagOf(version);
   if (await exists(github, tag)) return "exists";
-  const { milestone, notes } = await notesFor(github, version);
-  await github.send("POST", "releases", {
+  const { notes } = await notesFor(github, version);
+  const release = {
     tag_name: tag,
     target_commitish: sha,
     name: `Version ${version}`,
     body: notes,
-  });
-  if (milestone && milestone.open_issues === 0) {
+    draft: true,
+  };
+  const draft = await findDraft(github, tag);
+  if (draft) await github.send("PATCH", `releases/${draft.id}`, release);
+  else await github.send("POST", "releases", release);
+  return "drafted";
+}
+
+/** Makes the tested draft public and closes its finished milestone. */
+export async function publishRelease(github: GitHub, version: string): Promise<void> {
+  const tag = tagOf(version);
+  if (!(await exists(github, tag))) {
+    const draft = await findDraft(github, tag);
+    if (!draft) throw new Error(`There is no draft of ${tag} to publish`);
+    await github.send("PATCH", `releases/${draft.id}`, { draft: false, make_latest: "true" });
+  }
+  // Also when the release is already public: an earlier run may have stopped in between.
+  const { milestone } = await notesFor(github, version);
+  if (milestone?.state === "open" && milestone.open_issues === 0) {
     await github.send("PATCH", `milestones/${milestone.number}`, { state: "closed" });
   }
-  return "published";
 }

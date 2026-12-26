@@ -66,9 +66,11 @@ if (command === "collect" && args.length === 4) {
     website: String(config.websiteUrl),
     source: `https://github.com/${REPO}`,
   };
-  const write = async (folder: string, files: Record<string, object>) => {
+  // Text is written as it is, everything else as JSON.
+  const write = async (folder: string, files: Record<string, string | object>) => {
     for (const [name, content] of Object.entries(files)) {
-      await Bun.write(join(out, folder, name), JSON.stringify(content, null, 2));
+      const text = typeof content === "string" ? content : JSON.stringify(content, null, 2);
+      await Bun.write(join(out, folder, name), text);
     }
   };
   const published = checksums(await Bun.file(sums).text());

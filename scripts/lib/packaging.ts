@@ -165,8 +165,8 @@ const WINGET_SCHEMA = "1.10.0";
 const idPart = (text: string) => text.replace(/[\s.\\/:*?"<>|]/g, "").slice(0, 32);
 
 /**
- * The three files of a winget package, for the released installers. JSON is valid YAML, so each is
- * written as it is under its name.
+ * The text of the three files of a winget package, for the released installers. JSON is valid YAML.
+ * Each file starts with the address of its schema: `winget validate` fails on a warning without it.
  */
 export function winget(app: App, listing: Listing, sums: ReadonlyMap<string, string>) {
   const id = `${idPart(listing.publisher)}.${idPart(app.slug)}`;
@@ -180,13 +180,17 @@ export function winget(app: App, listing: Listing, sums: ReadonlyMap<string, str
       InstallerSha256: sha.toUpperCase(),
     };
   });
-  const manifest = <T extends object>(type: string, fields: T) => ({
-    PackageIdentifier: id,
-    PackageVersion: app.version,
-    ...fields,
-    ManifestType: type,
-    ManifestVersion: WINGET_SCHEMA,
-  });
+  const manifest = (type: "version" | "installer" | "defaultLocale", fields: object) => {
+    const content = {
+      PackageIdentifier: id,
+      PackageVersion: app.version,
+      ...fields,
+      ManifestType: type,
+      ManifestVersion: WINGET_SCHEMA,
+    };
+    const schema = `https://aka.ms/winget-manifest.${type}.${WINGET_SCHEMA}.schema.json`;
+    return `# yaml-language-server: $schema=${schema}\n${JSON.stringify(content, null, 2)}\n`;
+  };
   return {
     id,
     files: {

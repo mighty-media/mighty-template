@@ -103,13 +103,23 @@ describe("store listings", () => {
       "AcmeApps.my-notes.installer.yaml",
       "AcmeApps.my-notes.locale.en-US.yaml",
     ]);
-    const all = JSON.stringify(files);
+    const all = Object.values(files).join("");
     expect(all).toContain(
       `https://github.com/acme/notes/releases/download/v1.2.0/${installer("arm64")}`,
     );
     expect(all).toContain("1".repeat(64));
-    expect(all).toContain('"PackageVersion":"1.2.0"');
-    expect(all).toContain('"ManifestType":"defaultLocale"');
+    expect(all).toContain('"PackageVersion": "1.2.0"');
+  });
+
+  test("each winget manifest names its schema, or `winget validate` fails", () => {
+    const { files } = winget(app, listing, checksums(sums.join("\n")));
+    for (const text of Object.values(files)) {
+      const [header, ...body] = text.split("\n");
+      const manifest = JSON.parse(body.join("\n"));
+      expect(header).toBe(
+        `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${manifest.ManifestType}.${manifest.ManifestVersion}.schema.json`,
+      );
+    }
   });
 
   test("a winget package without one of the installers is refused", () => {

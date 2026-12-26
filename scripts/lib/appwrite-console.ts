@@ -34,6 +34,8 @@ export const KEY_SCOPES = [
 /** The longest Appwrite allows, and longer than any CI job that uses the key. */
 const KEY_SECONDS = 3600;
 const PROJECT_ID = "live";
+/** A server that answers at all signs in within seconds; without a limit a stall hangs the job. */
+const SIGN_IN_TIMEOUT_MS = 30_000;
 
 const connect = (endpoint: string, project: string) =>
   new Client().setEndpoint(endpoint).setProject(project);
@@ -49,11 +51,17 @@ export const isUp = (endpoint: string): Promise<boolean> =>
  * The one call without the SDK: `node-appwrite` hands back the body of an answer, but the console
  * signs its user in with a cookie, which only the headers carry.
  */
-async function signIn(endpoint: string, email: string, password: string): Promise<string> {
+async function signIn(
+  endpoint: string,
+  email: string,
+  password: string,
+  timeout: number,
+): Promise<string> {
   const response = await fetch(`${endpoint}/account/sessions/email`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-appwrite-project": "console" },
     body: JSON.stringify({ email, password }),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) throw new Error(`Sign-in: ${response.status} ${await response.text()}`);
   return response.headers
@@ -62,12 +70,12 @@ async function signIn(endpoint: string, email: string, password: string): Promis
     .join("; ");
 }
 
-export async function prepareProject(endpoint: string) {
+export async function prepareProject(endpoint: string, signInTimeout = SIGN_IN_TIMEOUT_MS) {
   // Throwaway credentials: the server lives only as long as the runner.
   const email = `ci-${crypto.randomUUID()}@example.com`;
   const password = crypto.randomUUID();
   await new Account(connect(endpoint, "console")).create({ userId: ID.unique(), email, password });
-  const cookie = await signIn(endpoint, email, password);
+  const cookie = await signIn(endpoint, email, password, signInTimeout);
   const owner = connect(endpoint, "console").addHeader("cookie", cookie);
 
   const team = await new Teams(owner).create({ teamId: ID.unique(), name: "CI" });

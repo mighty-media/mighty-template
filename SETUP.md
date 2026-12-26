@@ -11,7 +11,8 @@ money, it says so.
 - For accounts and sync: [Appwrite Cloud](https://cloud.appwrite.io), where the managed
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](apps/website/content/docs/self-hosting.mdx)).
-- For the AI review: a free [Groq](https://console.groq.com/keys) key; optionally Claude.
+- For the AI review: free [Groq](https://console.groq.com/keys) and
+  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally Claude.
 
 ## 1. Make your copy
 
@@ -102,8 +103,15 @@ In your repository: **Settings → Environments**.
 | Environment   | Add                                                                                                                                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
-| `ai`          | secret `GROQ_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                                             |
+| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                   |
 | `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
+
+Groq and a free model on OpenRouter review every pull request, and Claude reads only the ones they
+may not settle alone ([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
+free models need no credits (about 50 requests a day). If a review says `OpenRouter answered 404`,
+allow free models that may train on your inputs under
+[openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy); for a public repository
+that is fine.
 
 After adding a reviewer key or the support portal, run `bun run bootstrap` again: the branch rules
 then require the AI review, and GitHub issues close to the public, so that users write to the

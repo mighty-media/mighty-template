@@ -52,7 +52,7 @@ const HOLD_LABELS = ["hold", "needs: human"];
  * The foundation (AGENTS.md), which only a person merges: what runs with keys or on servers
  * (`bunfig.toml` can preload code in jobs with keys), the rules and the settings of the checks.
  */
-const PROTECTED =
+export const PROTECTED =
   /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|TOGETHER\.md$|LICENSE$)/;
 /** The folders of the foundation: a file added anywhere else changes the structure. */
 const FOLDERS =

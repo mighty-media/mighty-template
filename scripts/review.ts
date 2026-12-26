@@ -1,20 +1,27 @@
 /**
- * CI entry of the AI review. Two free reviewers read the diff, discuss when they disagree, post one
- * comment and set the status "ai-consensus". It runs from the default branch, so that a pull request
- * cannot change its own reviewers or rules.
+ * CI entry of the AI review. Two free reviewers, Groq and a free model on OpenRouter, read the diff
+ * and discuss when they disagree. Claude reads only what they may not settle alone (a release, a
+ * sensitive change, a disagreement, a missing answer), and then it decides. One comment and the
+ * status "ai-consensus". It runs from the default branch, so that a pull request cannot change its
+ * own reviewers or rules.
  *
  * Needs `REPO`, `GH_TOKEN` and `PR_NUMBER`, or `HEAD_SHA` to review every open pull request at that
- * commit. A review needs `GROQ_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`.
+ * commit. A review needs `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` or
+ * `ANTHROPIC_API_KEY`.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { github } from "./lib/github.ts";
 import {
-  consensus,
+  changedFiles,
+  decide,
   discussionPrompt,
+  escalation,
   fitDiff,
-  isSensitive,
+  freeModels,
+  isCritical,
+  judgePrompt,
   type LabelEvent,
   MARKER,
   needsDiscussion,
@@ -25,7 +32,6 @@ import {
   parseVerdict,
   type Review,
   renderComment,
-  splitDiff,
   systemPrompt,
   userPrompt,
   VERDICT_SCHEMA,
@@ -40,9 +46,14 @@ const api = github(repo);
 /** The free Groq tier allows 8,000 tokens a minute, which includes the answer. */
 const GROQ_DIFF_CHARS = 14_000;
 const GROQ_RULES_CHARS = 3_000;
-const CLAUDE_DIFF_CHARS = 300_000;
-const GROQ_ATTEMPTS = 3;
-const GROQ_MAX_WAIT_S = 90;
+/** For the models that can read a whole pull request. */
+const LONG_DIFF_CHARS = 300_000;
+const ATTEMPTS = 3;
+const MAX_WAIT_S = 90;
+/** Free models can be slow to think through a large diff. */
+const ANSWER_MS = 8 * 60_000;
+/** Reasoning counts into the answer, so it gets room to think. */
+const OPENROUTER_TOKENS = 16_000;
 const BODY_CHARS = 4000;
 
 interface Pull {
@@ -55,37 +66,69 @@ interface Pull {
 
 const read = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : "");
 
-async function groq(system: string, prompt: string): Promise<Verdict> {
+interface Completion {
+  model?: string;
+  choices?: { message?: { content?: string } }[];
+  error?: { message?: string };
+}
+
+/** A chat completion of an OpenAI-compatible service; waits out its per-minute limit. */
+async function chat(service: string, url: string, key: string, body: object): Promise<Completion> {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await fetch(url, {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${env.GROQ_API_KEY}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: env.GROQ_MODEL || "openai/gpt-oss-120b",
-        temperature: 0,
-        max_completion_tokens: 2000,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: prompt },
-        ],
-      }),
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      signal: AbortSignal.timeout(ANSWER_MS),
+      body: JSON.stringify(body),
     });
     if (response.ok) {
-      const data = await response.json();
-      // The rule follows the request body into the answer; no key is built from it.
-      return parseVerdict(data.choices?.[0]?.message?.content ?? ""); // nosemgrep
+      const data = (await response.json()) as Completion;
+      // A provider can fail after the status line was sent.
+      if (data.error) throw new Error(`${service} answered an error`);
+      return data;
     }
     // The per-minute limit resets quickly, so waiting is enough.
-    if (response.status !== 429 || attempt === GROQ_ATTEMPTS) {
-      throw new Error(`Groq answered ${response.status}`);
+    if (response.status !== 429 || attempt === ATTEMPTS) {
+      throw new Error(`${service} answered ${response.status}`);
     }
     const wait = Number(response.headers.get("retry-after") || 60);
-    await Bun.sleep(Math.min(wait, GROQ_MAX_WAIT_S) * 1000);
+    await Bun.sleep(Math.min(wait, MAX_WAIT_S) * 1000);
   }
+}
+
+const messages = (system: string, prompt: string) => [
+  { role: "system", content: system },
+  { role: "user", content: prompt },
+];
+
+async function groq(system: string, prompt: string): Promise<Verdict> {
+  const url = "https://api.groq.com/openai/v1/chat/completions";
+  const data = await chat("Groq", url, env.GROQ_API_KEY as string, {
+    model: env.GROQ_MODEL || "openai/gpt-oss-120b",
+    temperature: 0,
+    max_completion_tokens: 2000,
+    response_format: { type: "json_object" },
+    messages: messages(system, prompt),
+  });
+  // The rule follows the request body into the answer; no key is built from it.
+  return parseVerdict(data.choices?.[0]?.message?.content ?? ""); // nosemgrep
+}
+
+/** A free model on OpenRouter; its summary names the one that answered. */
+async function openRouter(system: string, prompt: string): Promise<Verdict> {
+  const models = freeModels(env.OPENROUTER_MODELS);
+  if (!models.length) throw new Error("OPENROUTER_MODELS names no free model (ending in :free)");
+  const url = "https://openrouter.ai/api/v1/chat/completions";
+  const data = await chat("OpenRouter", url, env.OPENROUTER_API_KEY as string, {
+    models,
+    temperature: 0,
+    max_tokens: OPENROUTER_TOKENS,
+    reasoning: { effort: "high" },
+    response_format: { type: "json_object" },
+    messages: messages(system, prompt),
+  });
+  const verdict = parseVerdict(data.choices?.[0]?.message?.content ?? ""); // nosemgrep
+  return { ...verdict, summary: `(${data.model ?? models[0]}) ${verdict.summary}` };
 }
 
 /** Claude Code in print mode without any tool, in an empty directory: it can only answer. */
@@ -130,30 +173,33 @@ interface Reviewer {
   ask: (system: string, prompt: string) => Promise<Verdict>;
 }
 
-async function reviewersFor(base: string, changed: readonly string[]): Promise<Reviewer[]> {
-  const rules = await read(".github/review/rules.md");
+/** Everything a reviewer with room to read is told. */
+const allRules = async () =>
+  [
+    await read(".github/review/rules.md"),
+    await read("VALUES.md"),
+    await read("AGENTS.md"),
+    await read("TOGETHER.md"),
+  ].join("\n\n");
+
+/** The reviewers of every pull request, as far as their keys are set. */
+async function freeReviewers(): Promise<Reviewer[]> {
   const reviewers: Reviewer[] = [];
   if (env.GROQ_API_KEY) {
-    const short = rules.slice(0, GROQ_RULES_CHARS);
+    const short = (await read(".github/review/rules.md")).slice(0, GROQ_RULES_CHARS);
     reviewers.push({ name: "Groq", chars: GROQ_DIFF_CHARS, rules: short, ask: groq });
   }
-  const claudeConfigured = !!(env.CLAUDE_CODE_OAUTH_TOKEN || env.ANTHROPIC_API_KEY);
-  // "sensitive" saves subscription quota: Claude then only reads risky changes and releases.
-  const claudeNeeded =
-    env.REVIEW_CLAUDE !== "sensitive" ||
-    base === "main" ||
-    !env.GROQ_API_KEY ||
-    isSensitive(changed);
-  if (claudeConfigured && claudeNeeded) {
-    const all = [
-      rules,
-      await read("VALUES.md"),
-      await read("AGENTS.md"),
-      await read("TOGETHER.md"),
-    ].join("\n\n");
-    reviewers.push({ name: "Claude", chars: CLAUDE_DIFF_CHARS, rules: all, ask: claude });
+  if (env.OPENROUTER_API_KEY) {
+    const rules = await allRules();
+    reviewers.push({ name: "OpenRouter", chars: LONG_DIFF_CHARS, rules, ask: openRouter });
   }
   return reviewers;
+}
+
+/** Claude, which saves its subscription quota for what the free reviewers may not settle alone. */
+async function judge(): Promise<Reviewer | undefined> {
+  if (!env.CLAUDE_CODE_OAUTH_TOKEN && !env.ANTHROPIC_API_KEY) return undefined;
+  return { name: "Claude", chars: LONG_DIFF_CHARS, rules: await allRules(), ask: claude };
 }
 
 /** Only a person with admin or maintain rights may overrule the reviewers. */
@@ -182,8 +228,10 @@ async function postComment(number: number, body: string) {
 async function reviewPull(number: number): Promise<boolean> {
   const pull = await api.get<Pull>(`pulls/${number}`);
   const diff = await api.diff(number);
-  const changed = splitDiff(diff).map((part) => part.file);
-  const reviewers = await reviewersFor(pull.base.ref, changed);
+  const base = pull.base.ref;
+  const files = changedFiles(diff);
+  const free = await freeReviewers();
+  const claudeReviewer = await judge();
   // Looked up first, so that a failed lookup stops before any quota is spent.
   const overruled = await overruledBy(number, pull);
 
@@ -192,7 +240,7 @@ async function reviewPull(number: number): Promise<boolean> {
     return {
       title: pull.title,
       body: (pull.body ?? "").slice(0, BODY_CHARS),
-      base: pull.base.ref,
+      base,
       diff: fitted.text,
       omitted: fitted.omitted,
     };
@@ -213,11 +261,11 @@ async function reviewPull(number: number): Promise<boolean> {
     }
   };
 
-  const first = await Promise.all(reviewers.map((reviewer) => review(reviewer, userPrompt)));
+  const first = await Promise.all(free.map((reviewer) => review(reviewer, userPrompt)));
   let final = first;
   if (needsDiscussion(first)) {
     final = await Promise.all(
-      reviewers.map(async (reviewer, index) => {
+      free.map(async (reviewer, index) => {
         const own = first[index]?.verdict;
         if (!own) return first[index] as Review;
         const others = first.filter((_, other) => other !== index);
@@ -228,6 +276,17 @@ async function reviewPull(number: number): Promise<boolean> {
     );
   }
 
+  // Asked only now, so that its quota is spent only where it is needed.
+  const always = env.REVIEW_CLAUDE === "always";
+  const reasons = escalation({ base, files, free: final, always });
+  const claudeReview =
+    claudeReviewer && reasons.length
+      ? await review(claudeReviewer, (context) => judgePrompt(context, final))
+      : undefined;
+  const critical = isCritical(base, files);
+  const silentClaude = !!claudeReview && !claudeReview.verdict;
+
+  const configured = free.length + (claudeReviewer ? 1 : 0);
   const stale = !overruled && pull.labels.some((label) => label.name === OVERRIDE_LABEL);
   const notes = [
     ...(overruled ? [`Overruled by a maintainer (${overruled}) with \`${OVERRIDE_LABEL}\`.`] : []),
@@ -236,32 +295,40 @@ async function reviewPull(number: number): Promise<boolean> {
           `\`${OVERRIDE_LABEL}\` does not count here: a maintainer has to add it after the last push.`,
         ]
       : []),
-    ...(reviewers.length
+    ...(claudeReview ? [`Claude was asked, because ${reasons.join("; ")}.`] : []),
+    ...(silentClaude && critical
+      ? ["Claude has to read this change and did not answer: run the check again."]
+      : []),
+    ...(claudeReviewer && !claudeReview
+      ? ["Claude was not needed: the free reviewers agree and nothing sensitive changed."]
+      : []),
+    ...(configured
       ? []
       : [
-          "No reviewer is configured. Add the secret `GROQ_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
+          "No reviewer is configured. Add the secret `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
         ]),
   ];
-  await postComment(number, renderComment(first, final, notes));
+  const result = overruled ? "pass" : decide(final, claudeReview, critical);
+  await postComment(number, renderComment(result, first, final, notes, claudeReview));
 
-  const result = overruled ? "pass" : consensus(final);
   const state = { pass: "success", block: "failure", none: "error" }[result];
-  if (reviewers.length || overruled) {
+  if (configured || overruled) {
+    const silent = silentClaude ? "Claude" : "No reviewer";
     await api.send("POST", `statuses/${pull.head.sha}`, {
       state,
       context: "ai-consensus",
       description: overruled
         ? "Overruled by a maintainer"
         : result === "none"
-          ? "No reviewer answered: run the check again"
-          : `AI reviewers: ${result}`,
+          ? `${silent} did not answer: run the check again`
+          : `AI reviewers: ${result}${claudeReview?.verdict ? " (Claude decided)" : ""}`,
       target_url: env.RUN_URL,
     });
   } else {
     console.log("::warning::No AI reviewer configured");
   }
   // A configured reviewer that never answered fails the check, so that it can be run again.
-  return state === "success" || !reviewers.length;
+  return state === "success" || !configured;
 }
 
 /** The pull request named, or every open one whose newest commit was tested. */

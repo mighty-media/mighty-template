@@ -1,6 +1,6 @@
 name: Sync dev
 # A release merge commit exists only on main. Bringing it into dev right away keeps both branches
-# level without anyone merging back by hand (specs/0057). It may only push to dev: the deploy key
+# level without anyone merging back by hand (specs/0058). It may only push to dev: the deploy key
 # lives in the environment "sync", which only runs on main can use, and nothing can push to main.
 on:
   push:

@@ -26,7 +26,7 @@ export const ENVIRONMENTS = [
   { name: "sync", branch: "main" },
 ] as const;
 
-/** How bootstrap makes and stores the key that brings releases back into dev (specs/0057). */
+/** How bootstrap makes and stores the key that brings releases back into dev (specs/0058). */
 export interface Keys {
   /** A new SSH key pair without a passphrase. */
   create(): Promise<{ publicKey: string; privateKey: string }>;

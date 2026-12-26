@@ -1,5 +1,5 @@
 /**
- * Keeps `dev` level with `main` (specs/0057). A release merge makes a commit that only `main`
+ * Keeps `dev` level with `main` (specs/0058). A release merge makes a commit that only `main`
  * has; bringing it into `dev` right away means that nobody ever merges back by hand. Only `dev`
  * is written, `main` stays as the release left it.
  */

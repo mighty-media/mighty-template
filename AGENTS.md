@@ -156,8 +156,8 @@ Code is read far more often than it is written. These principles apply to every 
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - AI agents may merge into `dev` when every check passes and the foundation stays as it is. A
   human merges `.github/`, `scripts/`, `deploy/`, the rules files, check settings, new libraries,
-  new packages, new top-level files and changes to existing migrations, and reviews everything
-  before `main`.
+  new packages, new top-level files, changes to existing migrations, new specs and changes to
+  approved specs, and reviews everything before `main`.
 - Never force push shared branches.
 
 ## Saving tokens

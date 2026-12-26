@@ -8,6 +8,7 @@ import {
   type ChangedFile,
   changesRequested,
   MANIFEST,
+  newOrApprovedSpecs,
   type ReviewState,
   refusals,
 } from "./lib/automerge.ts";
@@ -88,6 +89,7 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
     labels: pull.labels.map((label) => label.name),
     files: changed,
     newDependencies: await addedLibraries(pull, changed),
+    newOrApprovedSpecs: await newOrApprovedSpecs(changed, (path) => api.file(path, pull.head.sha)),
     checks: new Map(runs.map((run) => [run.name, run.conclusion])),
     statuses: await statusesOf(pull.head.sha),
     changesRequested: changesRequested(reviews),

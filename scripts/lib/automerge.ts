@@ -1,4 +1,5 @@
 /** Decides whether AI agents may merge a pull request into `dev` without a person. */
+import { parseSpec } from "./gate.ts";
 
 export interface ChangedFile {
   readonly filename: string;
@@ -24,6 +25,8 @@ export interface Candidate {
   readonly devIsRed: boolean;
   /** Libraries that the pull request brings in, as `name (manifest)`. */
   readonly newDependencies: readonly string[];
+  /** See `newOrApprovedSpecs`. */
+  readonly newOrApprovedSpecs: readonly string[];
 }
 
 export interface ReviewState {
@@ -90,6 +93,28 @@ export function worthALook(files: readonly ChangedFile[]): string[] {
     .map((file) => file.filename);
 }
 
+/** The specs that a `feat:` pull request can name, as the gate reads them. */
+const SPEC = /^specs\/\d{4}-[a-z0-9-]+\.md$/;
+
+/**
+ * Specs that a person merges, because merging one is the approval: every new one, and every one
+ * that says `approved` after the change. Only an edit of a draft is left to the agents.
+ * `read` returns a file as the pull request leaves it.
+ */
+export async function newOrApprovedSpecs(
+  files: readonly ChangedFile[],
+  read: (path: string) => Promise<string | null>,
+): Promise<string[]> {
+  const specs: string[] = [];
+  for (const { filename, status } of files) {
+    if (status === "removed" || !SPEC.test(filename)) continue;
+    // Whatever is not a modification, or cannot be read, goes to a person.
+    const text = status === "modified" ? await read(filename) : null;
+    if (text === null || parseSpec(text).status === "approved") specs.push(filename);
+  }
+  return specs;
+}
+
 /** The reasons against an automatic merge; an empty list allows it. */
 export function refusals(pull: Candidate): string[] {
   const reasons: string[] = [];
@@ -103,6 +128,9 @@ export function refusals(pull: Candidate): string[] {
   if (guarded.length) reasons.push(`changes the foundation: ${guarded.join(", ")}`);
   if (pull.newDependencies.length) {
     reasons.push(`new libraries: ${pull.newDependencies.join(", ")}`);
+  }
+  if (pull.newOrApprovedSpecs.length) {
+    reasons.push(`new or approved specs: ${pull.newOrApprovedSpecs.join(", ")}`);
   }
   const rewritten = pull.files.filter(
     (file) => file.status !== "added" && matches(MIGRATION, file),

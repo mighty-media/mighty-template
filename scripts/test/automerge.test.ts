@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type Candidate,
   changesRequested,
+  newOrApprovedSpecs,
   protectedFiles,
   refusals,
   worthALook,
@@ -25,12 +26,37 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   changesRequested: false,
   devIsRed: false,
   newDependencies: [],
+  newOrApprovedSpecs: [],
   ...change,
 });
 
 describe("auto merge", () => {
   test("lets a clean agent pull request through", () => {
     expect(refusals(candidate())).toEqual([]);
+  });
+
+  test("leaves a new or approved spec to a person, not an edited draft", async () => {
+    const spec = (status: string) => `---\n\nissue: 1\nstatus: ${status}\n---\n\n# Spec\n`;
+    const onHead: Record<string, string> = {
+      "specs/0001-approved.md": spec("approved"),
+      "specs/0002-draft.md": spec("draft"),
+    };
+    const specs = await newOrApprovedSpecs(
+      [
+        file("specs/0001-approved.md"),
+        file("specs/0002-draft.md"),
+        file("specs/0003-new.md", "added"),
+        file("specs/0004-moved.md", "renamed"),
+        file("specs/0005-gone.md", "removed"),
+        file("specs/README.md"),
+        file("packages/core/src/note.ts", "added"),
+      ],
+      async (path) => onHead[path] ?? null,
+    );
+    expect(specs).toEqual(["specs/0001-approved.md", "specs/0003-new.md", "specs/0004-moved.md"]);
+    expect(refusals(candidate({ newOrApprovedSpecs: specs }))).toEqual([
+      `new or approved specs: ${specs.join(", ")}`,
+    ]);
   });
 
   test("keeps the foundation for people", () => {

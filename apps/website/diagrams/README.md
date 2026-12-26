@@ -1,7 +1,8 @@
 # Diagrams of the documentation
 
 The sources are Mermaid files; the docs show the pictures in `public/diagrams`. After a change,
-render them again from this folder (needs Chrome):
+render them again from this folder (needs Chrome). This is a manual step; the tool is fetched for it and
+is not a dependency of the project:
 
 ```bash
 for file in *.mmd; do

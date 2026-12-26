@@ -1,3 +1,4 @@
+import { fontPreloads } from "@repo/ui/fonts";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ export const Route = createRootRoute({
       ...(import.meta.env.COMMIT ? [{ name: "commit", content: import.meta.env.COMMIT }] : []),
     ],
     links: [
+      ...fontPreloads,
       { rel: "stylesheet", href: styles },
       { rel: "icon", href: "/icon.svg" },
     ],

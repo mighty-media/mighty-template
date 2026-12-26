@@ -1,3 +1,4 @@
+import { fontPreloads } from "@repo/ui/fonts";
 import { themeScript } from "@repo/ui/theme";
 import { IconHome, IconSettings } from "@tabler/icons-react";
 import {
@@ -21,6 +22,7 @@ export const Route = createRootRoute({
       { name: "theme-color", content: config.brandColor },
     ],
     links: [
+      ...fontPreloads,
       { rel: "stylesheet", href: styles },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/icon.svg" },

@@ -5,7 +5,11 @@
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";
 
-export type JobResult = "success" | "failure" | "cancelled" | "skipped";
+/** `abandoned`: no runner took the job. GitHub reports it, though its docs do not list it. */
+export type JobResult = "success" | "failure" | "cancelled" | "skipped" | "abandoned";
+
+/** A part is fine only when its tests passed, or when nothing in it changed. */
+const PASSED: readonly string[] = ["success", "skipped"];
 
 export interface Run {
   readonly sha: string;
@@ -16,22 +20,31 @@ export interface Run {
 
 const ISSUE_LABEL = "live-failure";
 
-export const failedJobs = (run: Run): string[] =>
+const jobsWhere = (run: Run, match: (result: JobResult) => boolean): string[] =>
   Object.entries(run.jobs)
-    .filter(([, job]) => job.result === "failure")
+    .filter(([, job]) => match(job.result))
     .map(([name]) => name);
 
-/** A cancelled run says nothing about the code, so it is an error, not a failure. */
+export const failedJobs = (run: Run): string[] => jobsWhere(run, (result) => result === "failure");
+
+/** Cancelled, abandoned or anything GitHub may add: none of them says the part works. */
+const untestedJobs = (run: Run): string[] =>
+  jobsWhere(run, (result) => result !== "failure" && !PASSED.includes(result));
+
+/** A job that did not run to its end says nothing about the code: an error, not a failure. */
 export function status(run: Run): "success" | "failure" | "error" {
   if (failedJobs(run).length > 0) return "failure";
-  return Object.values(run.jobs).some((job) => job.result === "cancelled") ? "error" : "success";
+  return untestedJobs(run).length > 0 ? "error" : "success";
 }
 
 export async function report(github: GitHub, run: Run): Promise<void> {
   const state = status(run);
   const failed = failedJobs(run);
-  const description =
-    state === "success" ? "All live tests passed" : `Failed: ${failed.join(", ") || "cancelled"}`;
+  const description = {
+    success: "All live tests passed",
+    failure: `Failed: ${failed.join(", ")}`,
+    error: `Not tested: ${untestedJobs(run).join(", ")}`,
+  }[state];
   await github.send("POST", `statuses/${run.sha}`, {
     state,
     context: "live-tests",

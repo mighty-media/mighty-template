@@ -104,8 +104,8 @@ A pull request merges automatically only when **all** of this is true:
 - it is not a draft and has no label `hold` or `needs: human`,
 - `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
 - it leaves the [foundation](/docs/architecture) alone (see below),
-- the live tests on `dev` are green. While they fail or were cancelled, only `fix:` and `revert:`
-  merge.
+- the live tests on `dev` are green. While they fail or one did not run (cancelled, or no machine
+  took it), only `fix:` and `revert:` merge.
 
 It looks after every finished check and once an hour, and merges one pull request per run.
 The checks of the next one do not run again against the newer `dev`; the live tests catch what

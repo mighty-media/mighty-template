@@ -1,6 +1,6 @@
 /**
  * Sets up the GitHub side of a repository made from the template: branches, merge settings,
- * labels, environments, branch rules and security features. Every step can run again, and a step
+ * labels, environments, the sync key, branch rules and security features. Every step can run again, and a step
  * that the plan or account does not allow is reported instead of stopping the rest.
  */
 import type { GitHub } from "./github.ts";
@@ -23,7 +23,16 @@ export const ENVIRONMENTS = [
   { name: "development", branch: "dev" },
   { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
+  { name: "sync", branch: "main" },
 ] as const;
+
+/** How bootstrap makes and stores the key that brings releases back into dev (specs/0058). */
+export interface Keys {
+  /** A new SSH key pair without a passphrase. */
+  create(): Promise<{ publicKey: string; privateKey: string }>;
+  /** Stores a secret of an environment; its value never reaches a log or an argument. */
+  store(environment: string, name: string, value: string): Promise<void>;
+}
 
 /** The reviewer keys, without which the status "ai-consensus" can never appear. */
 const REVIEWER_SECRETS = ["GROQ_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
@@ -65,6 +74,17 @@ async function ensureEnvironment(github: GitHub, name: string, branch: string): 
   if (!branch_policies.some((policy) => policy.name === branch)) {
     await github.send("POST", path, { name: branch, type: "branch" });
   }
+}
+
+/** The deploy key of `sync.yml`: it may write to the repository, and only main's runs see it. */
+async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
+  const { secrets } = await github.get<{ secrets: { name: string }[] }>(
+    "environments/sync/secrets",
+  );
+  if (secrets.some((secret) => secret.name === "SYNC_KEY")) return;
+  const { publicKey, privateKey } = await keys.create();
+  await github.send("POST", "keys", { title: "sync dev", key: publicKey, read_only: false });
+  await keys.store("sync", "SYNC_KEY", privateKey);
 }
 
 async function hasReviewer(github: GitHub): Promise<boolean> {
@@ -129,7 +149,11 @@ const SECURITY: readonly [string, (github: GitHub) => Promise<unknown>][] = [
 ];
 
 /** Returns what a person still has to do by hand. */
-export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): Promise<string[]> {
+export async function bootstrap(
+  github: GitHub,
+  rulesets: readonly Ruleset[],
+  keys: Keys,
+): Promise<string[]> {
   const manual: string[] = [];
   const step = async (what: string, task: () => Promise<unknown>) => {
     try {
@@ -148,6 +172,7 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
   for (const { name, branch } of ENVIRONMENTS) {
     await step(`Environment ${name}`, () => ensureEnvironment(github, name, branch));
   }
+  await step("Key that brings releases back into dev", () => ensureSyncKey(github, keys));
   const review = await hasReviewer(github).catch(() => false);
   if (!review) manual.push("Add a reviewer key to the environment ai, then run this again");
   let protectedBranches = true;

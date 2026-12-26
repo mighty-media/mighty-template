@@ -40,8 +40,17 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 
 ## Releases and versions
 
-A release is the pull request from `dev` into `main`. It opens by itself after green live tests
-and a person approves it.
+A release is the pull request from `dev` into `main`. It opens by itself after green live tests,
+and an owner merges it with a merge commit.
+
+Nothing is created on `main` directly, not even by an owner: its checks have no bypass, and only a
+pull request from `dev` passes them. Who may merge is a rule set of its own, which owners skip with
+the bypass box. Right after a release the workflow **Sync dev** brings the merge commit into `dev`,
+so `dev` is never behind and nobody merges back by hand.
+
+Never turn pull requests into a stack when GitHub offers it: the release pull request comes from
+`dev`, so a stacked change would be judged by the rules of `main` and merged there. If it happened,
+choose **Unstack** in the stack menu at the top of the pull request.
 
 - **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
   idea without a planned release has no milestone.
@@ -86,6 +95,8 @@ version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
 and leaves the rest to a person.
+A maintainer can overrule it with the label `override: ai-review`, which counts for the version
+they saw: after a new push it has to be added again.
 
 ## Licence of contributions
 

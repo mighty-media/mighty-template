@@ -15,9 +15,13 @@ import {
   discussionPrompt,
   fitDiff,
   isSensitive,
+  type LabelEvent,
   MARKER,
   needsDiscussion,
+  OVERRIDE_LABEL,
+  overruler,
   type PullRequest,
+  type Push,
   parseVerdict,
   type Review,
   renderComment,
@@ -33,7 +37,6 @@ const repo = env.REPO;
 if (!repo) throw new Error("REPO is required");
 const api = github(repo);
 
-const OVERRIDE_LABEL = "override: ai-review";
 /** The free Groq tier allows 8,000 tokens a minute, which includes the answer. */
 const GROQ_DIFF_CHARS = 14_000;
 const GROQ_RULES_CHARS = 3_000;
@@ -46,7 +49,7 @@ interface Pull {
   title: string;
   body: string | null;
   base: { ref: string };
-  head: { sha: string };
+  head: { sha: string; ref: string; repo: { full_name: string } | null };
   labels: { name: string }[];
 }
 
@@ -156,19 +159,16 @@ async function reviewersFor(base: string, changed: readonly string[]): Promise<R
 /** Only a person with admin or maintain rights may overrule the reviewers. */
 async function overruledBy(number: number, pull: Pull): Promise<string | null> {
   if (!pull.labels.some((label) => label.name === OVERRIDE_LABEL)) return null;
-  const events = await api.all<{
-    event: string;
-    label?: { name: string };
-    actor: { login: string; type: string };
-  }>(`issues/${number}/events`);
-  const added = events.findLast(
-    (event) => event.event === "labeled" && event.label?.name === OVERRIDE_LABEL,
+  const { repo: home, ref, sha } = pull.head;
+  if (!home) return null;
+  const events = await api.all<LabelEvent>(`issues/${number}/events`);
+  const pushes = await api.get<Push[]>(
+    `/repos/${home.full_name}/activity?ref=${encodeURIComponent(ref)}&per_page=100`,
   );
-  if (added?.actor.type !== "User") return null;
-  const { role_name } = await api.get<{ role_name: string }>(
-    `collaborators/${added.actor.login}/permission`,
-  );
-  return role_name === "admin" || role_name === "maintain" ? added.actor.login : null;
+  const login = overruler(events, pushes, sha);
+  if (!login) return null;
+  const { role_name } = await api.get<{ role_name: string }>(`collaborators/${login}/permission`);
+  return role_name === "admin" || role_name === "maintain" ? login : null;
 }
 
 async function postComment(number: number, body: string) {
@@ -184,6 +184,8 @@ async function reviewPull(number: number): Promise<boolean> {
   const diff = await api.diff(number);
   const changed = splitDiff(diff).map((part) => part.file);
   const reviewers = await reviewersFor(pull.base.ref, changed);
+  // Looked up first, so that a failed lookup stops before any quota is spent.
+  const overruled = await overruledBy(number, pull);
 
   const request = (diffChars: number): PullRequest => {
     const fitted = fitDiff(diff, diffChars);
@@ -226,9 +228,14 @@ async function reviewPull(number: number): Promise<boolean> {
     );
   }
 
-  const overruled = await overruledBy(number, pull);
+  const stale = !overruled && pull.labels.some((label) => label.name === OVERRIDE_LABEL);
   const notes = [
     ...(overruled ? [`Overruled by a maintainer (${overruled}) with \`${OVERRIDE_LABEL}\`.`] : []),
+    ...(stale
+      ? [
+          `\`${OVERRIDE_LABEL}\` does not count here: a maintainer has to add it after the last push.`,
+        ]
+      : []),
     ...(reviewers.length
       ? []
       : [

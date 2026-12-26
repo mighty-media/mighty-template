@@ -26,6 +26,7 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
 | Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
 | Release | a merge into `main` | tag, notes, container images |
+| Sync dev | a merge into `main` | brings it back into `dev`, so both branches stay level |
 
 Dependabot proposes updates into `dev`, two weeks after they appeared. Security updates do not
 wait. A person merges them. Codecov reports test coverage and blocks nothing.
@@ -38,11 +39,11 @@ wait. A person merges them. Codecov reports test coverage and blocks nothing.
 | Stop all automatic merges | set the repository variable `AUTO_MERGE=off` |
 | Stop the board and roadmap sync | set `BOARD_SYNC=off`; status labels keep moving |
 | Save Claude quota | set `REVIEW_CLAUDE=sensitive`: Claude then reads only risky changes and releases |
-| Overrule the AI review once | a maintainer adds the label `override: ai-review` |
+| Overrule the AI review once | a maintainer adds the label `override: ai-review` after the last push |
 
 ## Keys
 
-Reviewer keys live in the environment `ai`, the roadmap keys in `roadmap`; only workflows of `main`
-can use them. CI uses no secrets, so it is safe for pull requests from forks.
+Reviewer keys live in the environment `ai`, the roadmap keys in `roadmap`, the key of Sync dev in
+`sync`; only workflows of `main` can use them. CI uses no secrets, so it is safe for pull requests from forks.
 
 _This page was written with AI help._

@@ -28,8 +28,8 @@ const NOTHING = [
   /^\.github\/[^/]+\.yml$/,
   /^\.github\/workflows\/(?!(ci|live)\.yml$)/,
   /^scripts\/test\//,
-  /^scripts\/(auto-merge|board|bootstrap|license-check|live-report|release|release-pr|review|spec-gate)\.ts$/,
-  /^scripts\/lib\/(automerge|board|bootstrap|changelog|dependencies|gate|github|issues|license|live|project|release|release-pr|review|roadmap|stage|stages|together)\.ts$/,
+  /^scripts\/(auto-merge|board|bootstrap|license-check|live-report|release|release-pr|review|spec-gate|sync)\.ts$/,
+  /^scripts\/lib\/(automerge|board|bootstrap|changelog|dependencies|gate|github|issues|license|live|project|release|release-pr|review|roadmap|stage|stages|sync|together)\.ts$/,
 ];
 
 const NOT_IN_CONTAINERS = [

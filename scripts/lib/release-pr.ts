@@ -30,7 +30,10 @@ export async function releasePreview(github: GitHub, version: string): Promise<s
     return `Version ${version} is already released, so merging this releases nothing new.`;
   }
   const { notes } = await notesFor(github, version);
-  const text = notes.slice(0, MAX_PREVIEW) || "GitHub writes the notes from the pull requests.";
+  const text =
+    notes.length > MAX_PREVIEW
+      ? `${notes.slice(0, MAX_PREVIEW)}\n\n… shortened here, the release gets all of it.`
+      : notes;
   return `Merging releases version ${version} with these notes (change the milestone description to change the text):\n\n${text}`;
 }
 

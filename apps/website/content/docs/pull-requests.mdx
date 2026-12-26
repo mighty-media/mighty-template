@@ -75,8 +75,8 @@ something that can be verified in the change; anything else is a hint for a pers
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.
 - If no reviewer answers, the status is an error and nothing merges. Run the check again.
-- A maintainer or admin can overrule it with the label `override: ai-review`. The label also counts
-  for every later push, so remove it once that pull request no longer needs it.
+- A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when
+  added after the last push: after a new push, remove the label and add it again.
 - With the repository variable `REVIEW_CLAUDE=sensitive`, Claude reads only risky changes and
   releases. A reviewer without a key is left out.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
@@ -109,12 +109,17 @@ only breaks in combination.
 
 ### Into main
 
-Only an owner merges into `main`, only from `dev`, with a merge commit. It needs one
-approving review, and `approval`, `ai-consensus` and `live-tests` must be green. The release pull request lists changed rules,
-checks, tests and migrations for a closer look.
+Only an owner merges into `main`, only from `dev`, with a merge commit. `approval`, `ai-consensus`
+and `live-tests` must be green, and nobody can skip them. Nothing is committed on `main` directly,
+not even by an owner. The release pull request lists changed rules, checks, tests and migrations for
+a closer look; merging it is the owner's review.
 
-The branch rules of both branches are in
+Right after the release, the workflow **Sync dev** brings the merge back into `dev`, so the branches
+stay level and nobody opens a pull request from `main` into `dev`.
+
+The branch rules are in
 [`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
-Repository admins can bypass them on a pull request.
+On `dev`, repository admins can bypass them on a pull request, and the key of Sync dev may push.
+On `main`, only the rule about who may merge has an exception, for admins.
 
 _This page was written with AI help._

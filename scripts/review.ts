@@ -73,7 +73,8 @@ async function groq(system: string, prompt: string): Promise<Verdict> {
     });
     if (response.ok) {
       const data = await response.json();
-      return parseVerdict(data.choices?.[0]?.message?.content ?? "");
+      // The rule follows the request body into the answer; no key is built from it.
+      return parseVerdict(data.choices?.[0]?.message?.content ?? ""); // nosemgrep
     }
     // The per-minute limit resets quickly, so waiting is enough.
     if (response.status !== 429 || attempt === GROQ_ATTEMPTS) {

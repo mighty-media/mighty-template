@@ -98,9 +98,11 @@ export type Quackback = ReturnType<typeof quackback>;
 const progressLine = (url: string) => `Progress on GitHub: ${url}`;
 
 const linkedNumber = (content: string, repo: string): number | undefined => {
-  const pattern = new RegExp(`Progress on GitHub:[^\\n]*github\\.com/${repo}/issues/(\\d+)`, "i");
-  const found = pattern.exec(content)?.[1];
-  return found === undefined ? undefined : Number(found);
+  const links = content.matchAll(
+    /Progress on GitHub:[^\n]*github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)/gi,
+  );
+  const own = [...links].find(([, linked]) => linked?.toLowerCase() === repo.toLowerCase());
+  return own === undefined ? undefined : Number(own[2]);
 };
 
 /** Text from the public board is data: no hidden comments, no mentions that ping people. */

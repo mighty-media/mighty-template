@@ -17,9 +17,12 @@ export function validate(input: Partial<Identity>): Identity {
     throw new Error("--name: up to 30 letters, digits, spaces or hyphens");
   }
   // Valid for both stores: Android forbids hyphens, iOS forbids underscores.
+  // Neither pattern can backtrack badly: every repeated group starts with a dot.
+  // nosemgrep
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){2,}$/.test(identifier)) {
     throw new Error("--identifier: like com.company.app, lowercase letters and digits");
   }
+  // nosemgrep
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("--domain: like example.com");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("--color: like #2f6fed");
   return { name, identifier, domain, color: color.toLowerCase() };

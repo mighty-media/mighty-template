@@ -102,6 +102,13 @@ describe("roadmap", () => {
     expect(world.writes.map(([kind]) => kind)).toEqual(["PATCH"]);
   });
 
+  test("adopts no post that links to another repository", async () => {
+    const other = post({ content: "Progress on GitHub: https://github.com/owner/apps/issues/1" });
+    const world = fake([issue({})], [other]);
+    await sync(world);
+    expect(world.writes[0]?.[0]).toBe("create");
+  });
+
   test("moves the post along with its issue", async () => {
     const marked = issue({
       body: "x\n<!-- roadmap-post: post_a -->",

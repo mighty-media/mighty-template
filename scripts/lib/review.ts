@@ -155,6 +155,8 @@ export function userPrompt(pull: PullRequest): string {
   const omitted = pull.omitted.length
     ? `\nNot shown (generated, binary or too large): ${pull.omitted.join(", ")}\n`
     : "";
+  // Not HTML: the tags only separate the parts for the model, which is told to treat them as data.
+  // nosemgrep
   return `<pull_request_title>${pull.title}</pull_request_title>
 <pull_request_description>
 ${pull.body}

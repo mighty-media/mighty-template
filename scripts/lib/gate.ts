@@ -31,18 +31,24 @@ const isFeature = (title: string) => /^feat(\([^)]*\))?!?:/.test(title);
 
 export function parseSpec(text: string) {
   const header = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
-  const field = (name: string) => new RegExp(`^${name}:\\s*(.+)$`, "m").exec(header)?.[1]?.trim();
-  const empty = SECTIONS.filter((section) => {
-    const content = new RegExp(`^## ${section}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m")
-      .exec(text)?.[1]
-      ?.trim();
-    return !content;
-  });
+  const fields = new Map(
+    [...header.matchAll(/^(\w+):[ \t]*(.+)$/gm)].map(([, name, value]) => [name, value?.trim()]),
+  );
+  // Everything below a `## Heading` up to the next one.
+  const sections = new Map(
+    text
+      .split(/^## /m)
+      .slice(1)
+      .map((part) => {
+        const [heading, ...content] = part.split("\n");
+        return [heading?.trim(), content.join("\n").trim()];
+      }),
+  );
   return {
-    issue: Number(field("issue") ?? 0),
-    status: field("status") ?? "draft",
-    design: field("design") ?? "none",
-    empty,
+    issue: Number(fields.get("issue") ?? 0),
+    status: fields.get("status") ?? "draft",
+    design: fields.get("design") ?? "none",
+    empty: SECTIONS.filter((section) => !sections.get(section)),
   };
 }
 

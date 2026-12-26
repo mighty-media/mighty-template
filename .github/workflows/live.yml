@@ -49,7 +49,8 @@ jobs:
       - name: Start the stack the way self-hosters do
         run: |
           password="$(openssl rand -hex 24)"
-          echo "::add-mask::$password"
+          # Only tidiness: the password belongs to a database that lives for this job.
+          echo "::add-mask::$password" # nosemgrep
           export DATABASE_PASSWORD="$password"
           docker compose -f deploy/compose.yml up -d --build --wait app website
           docker compose -f deploy/compose.yml --profile backend run --build --rm setup

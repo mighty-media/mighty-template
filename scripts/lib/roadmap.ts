@@ -143,12 +143,9 @@ const linkedNumber = (content: string, repo: string): number | undefined => {
   return own === undefined ? undefined : Number(own[2]);
 };
 
-/** Comments are hidden text, and one could pose as a marker of this repository. */
-export const stripComments = (text: string): string => text.replace(/<!--[\s\S]*?(-->|$)/g, "");
-
 /** Text from the public board is data: no hidden comments, no mentions that ping people. */
 export const defuse = (text: string): string =>
-  stripComments(text).replace(/@(?=[\w-])/g, "@\u200b");
+  text.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/@(?=[\w-])/g, "@\u200b");
 
 function issueFrom(post: Post, settings: RoadmapSettings) {
   const quote = defuse(post.content)

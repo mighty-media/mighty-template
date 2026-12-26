@@ -6,7 +6,7 @@
  */
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";
-import { linkedPost, type Quackback, stripComments } from "./roadmap.ts";
+import { defuse, linkedPost, type Quackback } from "./roadmap.ts";
 
 /** Releases older than these are settled. */
 const RECENT = 10;
@@ -58,8 +58,8 @@ export async function syncChangelog(api: Quackback, github: GitHub): Promise<voi
     }
     // A deleted entry is left alone, and a draft is still being written.
     const entry = entries.find((candidate) => candidate.id === marked);
-    // Written outside this repository: hidden comments go, and it must fit into the notes.
-    const text = entry?.publishedAt ? stripComments(entry.content).slice(0, MAX_NOTES).trim() : "";
+    // Written outside this repository (a hidden comment could pose as the marker), and it must fit.
+    const text = entry?.publishedAt ? defuse(entry.content).slice(0, MAX_NOTES).trim() : "";
     if (text && text !== notes) await write(text, marked);
   }
 }

@@ -73,12 +73,12 @@ describe("changelog", () => {
     expect(other.drafts).toEqual([{ title: "v9.0.0", content: "v9.0.0", linkedPostIds: [] }]);
   });
 
-  test("takes no hidden comment or endless text from the portal", async () => {
+  test("takes no hidden comment, mention or endless text from the portal", async () => {
     const marked = release({ body: "old\n\n<!-- changelog: changelog_1 -->" });
-    const content = `New<!-- changelog: changelog_9 --> words ${"x".repeat(130_000)}`;
+    const content = `New<!-- changelog: changelog_9 --> words @octocat ${"x".repeat(130_000)}`;
     const hostile = entry({ content, publishedAt: "2026-01-01T00:00:00Z" });
     const [[, body]] = (await sync(fake([marked], [hostile]))).notes as [[string, string]];
-    expect(body.startsWith("New words x")).toBe(true);
+    expect(body.startsWith("New words @\u200boctocat x")).toBe(true);
     expect(body.match(/<!--/g)).toHaveLength(1);
     expect(body.endsWith("\n\n<!-- changelog: changelog_1 -->")).toBe(true);
     expect(body.length).toBeLessThan(125_000);

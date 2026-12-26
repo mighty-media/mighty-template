@@ -3,7 +3,7 @@ title: Architecture
 description: The stack, the folders and why each choice was made.
 ---
 
-## Stack
+## 🧱 Stack
 
 | Area | Choice | Why |
 |---|---|---|
@@ -16,7 +16,7 @@ description: The stack, the folders and why each choice was made.
 | Styling | Tailwind, shadcn-style components, Tabler Icons | Code you own |
 | Tooling | Bun, Biome, Playwright | Few tools |
 
-## Folders
+## 📁 Folders
 
 ```text
 apps/website        marketing pages and docs, prerendered
@@ -35,19 +35,19 @@ scripts             automation: setup, checks, board and releases
 .github             what GitHub does by itself after every change
 ```
 
-## Rules
+## 📏 Rules
 
 - `core`, `data` and `platform` never import React. The UI could be replaced without touching them.
 - Only `data` talks to SQLite or the server. Only `platform` asks which shell it runs in.
 - No TanStack Start server functions for app logic: the native app has no server.
 
-## Public and private
+## 🔒 Public and private
 
 Public pages are rendered on the server, so search engines and first visits get finished HTML.
 Private data lives on the device and is wrapped in `ClientOnly`, so a server never renders it. A
 route that needs public content both on the server and offline can pick its source with
 `createIsomorphicFn`.
 
-## Not included on purpose
+## 🚫 Not included on purpose
 
 Next.js, Expo, Ionic, TanStack DB, peer to peer, video hosting and end-to-end encryption.

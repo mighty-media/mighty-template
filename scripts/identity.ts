@@ -1,6 +1,8 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
 import { accessibleShade } from "./lib/color.ts";
 
+/** The template's own address on GitHub, in the badges of the README. */
+const REPOSITORY = /mighty-media\/mighty-template/g;
 /** The template's container images; a new app publishes and runs its own. */
 const IMAGES = /ghcr\.io\/mighty-media\/mighty-template/g;
 /** The compose project name, which also names the database on Appwrite's network. */
@@ -74,9 +76,11 @@ export function rewrites(
   const resupport = (text: string) => text.replace(SUPPORT, `https://support.${to.domain}`);
   const reimage = (text: string) => text.replace(IMAGES, `ghcr.io/${to.repository}`);
   // A new app must not collect money for the template's author by accident.
-  const unfund = (text: string) => text.replace(/## Support the project\n[\s\S]*?\n(?=## )/, "");
+  const unfund = (text: string) =>
+    text.replace(/## [^\n]*Support the project\n[\s\S]*?\n(?=## )/, "");
+  const rehome = (text: string) => text.replace(REPOSITORY, to.repository);
   return {
-    "README.md": (text) => unfund(resupport(text)),
+    "README.md": (text) => unfund(resupport(rehome(text))),
     ".github/FUNDING.yml": () => "# Your donation page, e.g. ko_fi: your-name\n",
     "CONTRIBUTING.md": resupport,
     // Two apps on one server must not share a project name or a database address.

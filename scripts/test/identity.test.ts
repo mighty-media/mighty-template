@@ -62,7 +62,9 @@ describe("new-app", () => {
       expect(text).toContain("https://support.myapp.com");
       expect(text).not.toContain("support.mighty-media.org");
     }
-    expect(await after("README.md")).not.toContain("## Support the project");
+    expect(await after("README.md")).not.toContain("Support the project");
+    expect(await after("README.md")).not.toContain("mighty-media/mighty-template");
+    expect(await after("README.md")).toContain("github.com/{{github-owner}}/my-app/");
     expect(await after("README.md")).not.toContain("ko-fi");
     expect(await after(".github/FUNDING.yml")).not.toContain("blessed49");
   });

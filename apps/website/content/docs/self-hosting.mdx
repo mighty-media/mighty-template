@@ -5,7 +5,7 @@ description: Run everything on your own server with Docker.
 
 You need a server with Docker and two domain names pointing at it (app and website).
 
-## 1. Appwrite
+## 🧩 1. Appwrite
 
 ```bash
 docker run -it --rm \
@@ -19,7 +19,7 @@ Rust, which is off by default), then run `docker compose up -d` in the `appwrite
 console, create a project, add web platforms for your app's domain and create an API key with the
 scopes `functions.read`, `functions.write`, `execution.write`, `users.read` and `users.write`.
 
-## 2. The app
+## 📦 2. The app
 
 ```bash
 cp deploy/.env.example deploy/.env    # then fill it in
@@ -38,6 +38,6 @@ first release make all three public (**Packages → Package settings → Change 
 `APPWRITE_ENDPOINT` must be the public address of Appwrite, not `localhost`: the server function
 uses it too. Without the `backend` profile the app runs without accounts and sync.
 
-## 3. Keep it safe
+## 🔐 3. Keep it safe
 
 Back up the database volume and Appwrite, install updates, and never commit `deploy/.env`.

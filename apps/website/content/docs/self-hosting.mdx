@@ -29,6 +29,12 @@ docker compose -f deploy/compose.yml --profile backend --profile https up -d --b
 This starts the app, the website, HTTPS certificates, a PostgreSQL database and a one-off `setup`
 container that creates the tables and deploys the server function. Run it again after an update.
 
+Every release also publishes the images for x86 and ARM servers to the GitHub container registry.
+To run those instead of building them yourself, set `IMAGE_PREFIX` and `VERSION` in `deploy/.env`,
+replace `up -d --build` with `pull` and then `up -d`. GitHub keeps new packages private: after the
+first release make all three public (**Packages → Package settings → Change visibility**), or run
+`docker login ghcr.io` on the server.
+
 `APPWRITE_ENDPOINT` must be the public address of Appwrite, not `localhost`: the server function
 uses it too. Without the `backend` profile the app runs without accounts and sync.
 

@@ -1,6 +1,10 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
 import { accessibleShade } from "./lib/color.ts";
 
+/** The template's container images; a new app publishes and runs its own. */
+const IMAGES = /ghcr\.io\/mighty-media\/mighty-template/g;
+/** The compose project name, which also names the database on Appwrite's network. */
+const PROJECT = /:-mighty-template\}/g;
 /** The template's support portal; a new app gets `support.<its domain>`. */
 const SUPPORT = /https:\/\/support\.mighty-media\.org/g;
 
@@ -12,6 +16,8 @@ export interface Identity {
   readonly identifier: string;
   readonly domain: string;
   readonly color: string;
+  /** `owner/name` on GitHub, where the app's images are published. */
+  readonly repository: string;
 }
 
 export function validate(input: Partial<Identity>): Identity {
@@ -28,7 +34,14 @@ export function validate(input: Partial<Identity>): Identity {
   // nosemgrep
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("--domain: like example.com");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("--color: like #2f6fed");
-  return { name, identifier, domain, color: color.toLowerCase() };
+  // Without a GitHub remote the images keep a placeholder, so that nothing pulls another app's.
+  const repository = input.repository?.toLowerCase() || `{{github-owner}}/${slugify(name)}`;
+  return { name, identifier, domain, color: color.toLowerCase(), repository };
+}
+
+/** `owner/name` of a GitHub remote, or nothing for any other address. */
+export function repositoryFromRemote(url: string): string | undefined {
+  return /github\.com[/:]([\w.-]+\/[\w.-]+?)(\.git)?\/?$/.exec(url.trim())?.[1];
 }
 
 export const slugify = (name: string) =>
@@ -59,12 +72,16 @@ export function rewrites(
 ): Record<string, (text: string) => string> {
   const recolor = (text: string) => text.replaceAll(previousColor, to.color);
   const resupport = (text: string) => text.replace(SUPPORT, `https://support.${to.domain}`);
+  const reimage = (text: string) => text.replace(IMAGES, `ghcr.io/${to.repository}`);
   // A new app must not collect money for the template's author by accident.
   const unfund = (text: string) => text.replace(/## Support the project\n[\s\S]*?\n(?=## )/, "");
   return {
     "README.md": (text) => unfund(resupport(text)),
     ".github/FUNDING.yml": () => "# Your donation page, e.g. ko_fi: your-name\n",
     "CONTRIBUTING.md": resupport,
+    // Two apps on one server must not share a project name or a database address.
+    "deploy/compose.yml": (text) => reimage(text).replace(PROJECT, `:-${slugify(to.name)}}`),
+    "deploy/.env.example": reimage,
     ".github/ISSUE_TEMPLATE/config.yml": resupport,
     "app.config.json": (text) =>
       json(text, (v) => {

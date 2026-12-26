@@ -2,10 +2,11 @@
  * CI entry of `release.yml`, after a merge into `main`. Needs `REPO`, `GH_TOKEN` and `SHA`. The
  * version of the app decides the name of the release (see CONTRIBUTING.md).
  */
+import { appendFile } from "node:fs/promises";
 import { github } from "./lib/github.ts";
-import { publishRelease } from "./lib/release.ts";
+import { publishRelease, releaseOutput } from "./lib/release.ts";
 
-const { REPO, SHA } = process.env;
+const { REPO, SHA, GITHUB_OUTPUT } = process.env;
 if (!REPO || !SHA) throw new Error("REPO and SHA are required");
 
 const app = await Bun.file(
@@ -17,3 +18,4 @@ console.log(
     ? `Released version ${app.version}.`
     : `::notice::Version ${app.version} is already released; set the next one for the next release.`,
 );
+if (GITHUB_OUTPUT) await appendFile(GITHUB_OUTPUT, releaseOutput(result, String(app.version)));

@@ -43,6 +43,8 @@ and a person approves it.
 - **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
   time. `1.0.0` is the first release for real users of an app made from this template; after that,
   `x` changes when something breaks for those users or their data.
+- **What a release does:** a tag and notes on GitHub, and the `app`, `website` and `setup` images
+  with the version and `latest` on the GitHub container registry.
 - **After the release:** close the milestone and set the next version in the first pull request of
   the next one.
 

@@ -3,7 +3,10 @@
 # Keep the Bun version in step with "packageManager" in package.json. The digests fix the exact
 # images; Dependabot raises them together with the tags.
 
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS source
+# The build output is the same for every CPU, so it is built once, on the builder's own CPU
+# instead of emulating the others. That is what $BUILDPLATFORM is for, which the rule misses.
+# nosemgrep: rules.dockerfile.best-practice.avoid-platform-with-from
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS source
 WORKDIR /repo
 COPY . .
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile

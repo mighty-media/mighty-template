@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { github, type Run } from "../lib/github.ts";
 import type { Issue } from "../lib/issues.ts";
-import { publishRelease, releaseNotes } from "../lib/release.ts";
+import { publishRelease, releaseNotes, releaseOutput } from "../lib/release.ts";
 
 const issue = (title: string, over: Partial<Issue> = {}): Issue => ({
   number: 1,
@@ -90,4 +90,9 @@ describe("release", () => {
     await expect(publishRelease(done.api, "next", "abc")).rejects.toThrow("not x.y.z");
     await expect(publishRelease(fake({ broken: true }).api, "0.2.0", "a")).rejects.toThrow("500");
   });
+});
+
+test("only a new release names its version for the images", () => {
+  expect(releaseOutput("published", "0.2.0")).toBe("version=0.2.0\n");
+  expect(releaseOutput("exists", "0.2.0")).toBe("");
 });

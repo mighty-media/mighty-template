@@ -4,7 +4,8 @@
  */
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { rewrites, validate } from "./identity.ts";
+import { $ } from "bun";
+import { repositoryFromRemote, rewrites, validate } from "./identity.ts";
 
 const { values } = parseArgs({
   options: {
@@ -14,8 +15,9 @@ const { values } = parseArgs({
     color: { type: "string" },
   },
 });
-const identity = validate(values);
 const root = fileURLToPath(new URL("..", import.meta.url));
+const remote = await $`git -C ${root} remote get-url origin`.nothrow().quiet().text();
+const identity = validate({ ...values, repository: repositoryFromRemote(remote) });
 const current = await Bun.file(`${root}app.config.json`).json();
 for (const [path, rewrite] of Object.entries(rewrites(identity, current.brandColor))) {
   const file = Bun.file(`${root}${path}`);

@@ -50,6 +50,11 @@ export async function exists(github: GitHub, tag: string): Promise<boolean> {
   }
 }
 
+/** What the release job tells the image job: the version, but only when it is new. */
+export function releaseOutput(result: "published" | "exists", version: string): string {
+  return result === "published" ? `version=${version}\n` : "";
+}
+
 /** Publishes the release of `version` at `sha`, unless it is already out. */
 export async function publishRelease(
   github: GitHub,

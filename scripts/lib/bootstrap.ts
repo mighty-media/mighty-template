@@ -14,11 +14,14 @@ export interface Ruleset {
   }[];
 }
 
-/** Each environment may only be used by workflows that run on this branch. */
+/**
+ * Each environment may only be used by workflows that run on this branch. The review and the board
+ * start from the default branch `main`, so that their code and keys are only used as released.
+ */
 export const ENVIRONMENTS = [
-  { name: "ai", branch: "dev" },
+  { name: "ai", branch: "main" },
   { name: "development", branch: "dev" },
-  { name: "roadmap", branch: "dev" },
+  { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
 ] as const;
 
@@ -153,9 +156,9 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
     const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));
     protectedBranches &&= done;
   }
-  await step("Merge settings and default branch dev", () =>
+  await step("Merge settings and default branch main", () =>
     github.send("PATCH", "", {
-      default_branch: "dev",
+      default_branch: "main",
       allow_squash_merge: true,
       allow_merge_commit: true,
       allow_rebase_merge: false,

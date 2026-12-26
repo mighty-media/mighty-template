@@ -3,7 +3,8 @@
  * that satisfies all rules. One per run, so that the next one is judged against a tested dev.
  * Needs `REPO` and `GH_TOKEN`.
  */
-import { type Candidate, type ChangedFile, refusals } from "./lib/automerge.ts";
+import { type Candidate, type ChangedFile, MANIFEST, refusals } from "./lib/automerge.ts";
+import { newLibraries } from "./lib/dependencies.ts";
 import { github } from "./lib/github.ts";
 
 const repo = process.env.REPO;
@@ -18,7 +19,7 @@ interface Pull {
   number: number;
   title: string;
   draft: boolean;
-  base: { ref: string };
+  base: { ref: string; sha: string };
   head: { ref: string; sha: string; repo: { full_name: string } | null };
   labels: { name: string }[];
 }
@@ -41,6 +42,19 @@ async function devIsRed(): Promise<boolean> {
   return false;
 }
 
+/** Libraries that the changed manifests bring in. */
+async function addedLibraries(pull: Pull, files: readonly ChangedFile[]): Promise<string[]> {
+  const added: string[] = [];
+  for (const { filename, status } of files) {
+    // Added and removed manifests are refused as a change of structure anyway.
+    if (status !== "modified" || !MANIFEST.test(filename)) continue;
+    const before = (await api.file(filename, pull.base.sha)) ?? "";
+    const after = (await api.file(filename, pull.head.sha)) ?? "";
+    added.push(...newLibraries(filename, before, after).map((name) => `${name} (${filename})`));
+  }
+  return added;
+}
+
 async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
   const files = await api.all<{ filename: string; status: string; previous_filename?: string }>(
     `pulls/${pull.number}/files`,
@@ -58,6 +72,13 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
   for (const review of reviews) {
     if (review.state !== "COMMENTED") verdicts.set(review.user?.login ?? "", review.state);
   }
+  const changed = files.map(
+    (file): ChangedFile => ({
+      filename: file.filename,
+      status: file.status,
+      previousFilename: file.previous_filename,
+    }),
+  );
   return {
     base: pull.base.ref,
     sameRepository: pull.head.repo?.full_name === repo,
@@ -65,13 +86,8 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
     draft: pull.draft,
     title: pull.title,
     labels: pull.labels.map((label) => label.name),
-    files: files.map(
-      (file): ChangedFile => ({
-        filename: file.filename,
-        status: file.status,
-        previousFilename: file.previous_filename,
-      }),
-    ),
+    files: changed,
+    newDependencies: await addedLibraries(pull, changed),
     checks: new Map(runs.map((run) => [run.name, run.conclusion])),
     statuses: await statusesOf(pull.head.sha),
     changesRequested: [...verdicts.values()].includes("CHANGES_REQUESTED"),

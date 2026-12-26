@@ -77,7 +77,7 @@ export function onIssue(event: IssueEvent): Move[] {
   if (event.action === "opened" || event.action === "reopened") {
     return statuses.length === 0 ? move("Backlog") : [];
   }
-  // With dev as the default branch, GitHub itself closes what a pull request names with "Closes".
+  // GitHub itself closes what a merge into the default branch names with "Closes".
   // Closed while being built means merged: it waits on dev like the work this pipeline closes.
   if (event.action === "closed") {
     const stage = columnOf(event.labels, true);

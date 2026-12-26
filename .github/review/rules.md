@@ -28,3 +28,6 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
     is skipped or weakened.
 12. Docs change together with behaviour.
 13. Accessibility: keyboard and screen readers, contrast, no layout jumps.
+14. Foundation (AGENTS.md): BLOCK a change that adds a tool, library, service or package, or
+    changes the structure, the process or the rules in substance, without an issue and an
+    approved spec that justify it. Fixes of what is there are fine.

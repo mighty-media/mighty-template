@@ -22,6 +22,8 @@ export interface Candidate {
   readonly changesRequested: boolean;
   /** The live tests of the newest tested commit on `dev` failed. */
   readonly devIsRed: boolean;
+  /** Libraries that the pull request brings in, as `name (manifest)`. */
+  readonly newDependencies: readonly string[];
 }
 
 /** The job names of CI and of the spec gate. */
@@ -30,13 +32,18 @@ const REQUIRED_CHECKS = ["approval", "gate"];
 const AGENT_BRANCH = /^(claude|agent|translations|docs-snapshot)([/-]|$)/;
 const HOLD_LABELS = ["hold", "needs: human"];
 /**
- * These run in jobs that hold keys (`bunfig.toml` can preload code there), so only a person merges
- * them. Everything else reaches `main` through a person anyway.
+ * The foundation (AGENTS.md), which only a person merges: what runs with keys or on servers
+ * (`bunfig.toml` can preload code in jobs with keys), the rules and the settings of the checks.
  */
-const PROTECTED = /^(\.github\/|scripts\/|bunfig\.toml$)/;
-/** The rules, the database history and the checks' settings. */
-const RULES =
-  /^(AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|biome\.json$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
+const PROTECTED =
+  /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$)/;
+/** The folders of the foundation: a file added anywhere else changes the structure. */
+const FOLDERS =
+  /^(apps\/(app|website)|packages\/(core|data|platform|three|ui)|functions\/api|appwrite|specs|messages)\//;
+/** Adding, moving or removing one adds, moves or removes a package. */
+export const MANIFEST = /(^|\/)(package\.json|Cargo\.toml)$/;
+/** The database history and the live test settings. */
+const RULES = /^(appwrite\/migrations\/|.*playwright[^/]*\.config\.ts$)/;
 const TEST_FILE = /(\.(test|spec)\.tsx?$|(^|\/)tests?(\.rs$|\/)|(^|\/)(e2e|live)\/)/;
 
 /** Changing or deleting existing tests could hide a problem; adding tests cannot. */
@@ -47,8 +54,14 @@ const weakensTests = (file: ChangedFile) =>
 const matches = (pattern: RegExp, file: ChangedFile) =>
   pattern.test(file.filename) || pattern.test(file.previousFilename ?? "");
 
+const changesStructure = (file: ChangedFile) =>
+  (file.status !== "modified" && matches(MANIFEST, file)) ||
+  (["added", "renamed", "copied"].includes(file.status) && !FOLDERS.test(file.filename));
+
 export function protectedFiles(files: readonly ChangedFile[]): string[] {
-  return files.filter((file) => matches(PROTECTED, file)).map((file) => file.filename);
+  return files
+    .filter((file) => matches(PROTECTED, file) || changesStructure(file))
+    .map((file) => file.filename);
 }
 
 /** What a person should look at closely before it reaches production. */
@@ -68,7 +81,10 @@ export function refusals(pull: Candidate): string[] {
   const hold = pull.labels.filter((label) => HOLD_LABELS.includes(label));
   if (hold.length) reasons.push(`label ${hold.join(", ")}`);
   const guarded = protectedFiles(pull.files);
-  if (guarded.length) reasons.push(`protected files: ${guarded.join(", ")}`);
+  if (guarded.length) reasons.push(`changes the foundation: ${guarded.join(", ")}`);
+  if (pull.newDependencies.length) {
+    reasons.push(`new libraries: ${pull.newDependencies.join(", ")}`);
+  }
   if (/^translations([/-]|$)/.test(pull.branch)) {
     const other = pull.files.filter((file) => !file.filename.startsWith("messages/"));
     if (other.length) reasons.push("translations may only change messages/");

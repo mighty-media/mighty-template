@@ -79,7 +79,7 @@ describe("bootstrap", () => {
     }
     const rules = writes.find((write) => write.call === "POST rulesets")?.body;
     expect(JSON.stringify(rules)).toContain("ai-consensus");
-    const settings = writes.find((write) => write.body.default_branch === "dev")?.body;
+    const settings = writes.find((write) => write.body.default_branch === "main")?.body;
     expect(settings?.delete_branch_on_merge).toBe(true);
     const restriction = writes.find((write) => write.call === "graphql")?.body;
     expect(JSON.stringify(restriction)).toContain("COLLABORATORS_ONLY");
@@ -111,7 +111,7 @@ describe("bootstrap", () => {
     const { api, writes } = fake({ refused: "rulesets", secrets: ["ANTHROPIC_API_KEY"] });
     const manual = await bootstrap(api, rulesets);
     expect(manual).toEqual(["Branch rules of dev"]);
-    const settings = writes.find((write) => write.body.default_branch === "dev")?.body;
+    const settings = writes.find((write) => write.body.default_branch === "main")?.body;
     expect(settings?.delete_branch_on_merge).toBe(false);
   });
 

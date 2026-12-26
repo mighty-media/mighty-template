@@ -24,7 +24,8 @@ Thank you! You can help in several ways, not only with code.
    code.
 3. Branch from `dev` and keep the change small.
 4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
-5. Open a pull request into `dev`, fill in the template and name the issue (`Issue: #12`).
+5. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
+   and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
 6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
    reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
@@ -58,6 +59,10 @@ bun run build && bun run test:e2e
 
 ## Protected files
 
-`.github/`, `scripts/` and `bunfig.toml` run in jobs with keys, so only a person merges changes to
-them. Changes to the rules, tests, migrations or check settings are listed in the release pull
-request for a closer look.
+Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fixed):
+
+- `.github/`, `scripts/`, `deploy/` and `bunfig.toml`, which run with keys or on servers,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, `biome.json` and `deny.toml`,
+- new libraries, new packages and files outside the known folders.
+
+Changes to tests and migrations are listed in the release pull request for a closer look.

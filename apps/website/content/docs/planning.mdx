@@ -33,8 +33,9 @@ Once per repository, after [the setup](/docs/new-app) created the labels and env
 1. Create a token that may manage projects.
    - In an organisation:
      [new fine-grained token](https://github.com/settings/personal-access-tokens/new?name=project-board&expires_in=366&organization_projects=write&issues=read&contents=read).
-     Choose your organisation as resource owner and this repository under repository access. It
-     needs Projects read and write, Issues and Contents read; some organisations must approve it.
+     Set **Resource owner** to your organisation (GitHub preselects your own account, and such a
+     token cannot create the board) and pick this repository under repository access. It needs
+     Projects read and write, Issues and Contents read; some organisations must approve it.
    - In a personal account:
      [new classic token](https://github.com/settings/tokens/new?scopes=project&description=project-board)
      (add `repo` for a private repository).

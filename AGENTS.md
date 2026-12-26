@@ -9,6 +9,28 @@ Explanations for people live in `apps/website/content/docs`.
 TanStack Start app and website, Tauri 2 native shell, SQLite on every device, own sync into
 Appwrite's managed PostgreSQL through one Rust function. Bun workspaces.
 
+## The foundation is fixed
+
+Every app made from this template stands on it, so it changes rarely and never by the way. The
+foundation is:
+
+- **the stack:** TanStack Start and React, Fumadocs, Tauri 2, Bun, Rust for server code, SQLite
+  with our own sync, Appwrite with PostgreSQL, GitHub, Quackback, Fink and Betterlytics,
+- **the structure:** the folders and packages in the [README](README.md#where-everything-is) and
+  the boundaries between them,
+- **the way of working:** spec first, checks and reviews, branches and releases,
+- **the rules:** this file, [VALUES.md](VALUES.md) and the licence.
+
+Changing it (a new tool, library, service or framework, a new or moved package, another
+architecture or process) needs all of this, in this order:
+
+1. an issue that says which problem the foundation cannot solve today,
+2. an approved spec with the alternatives, the cost of running and keeping it and the way back,
+3. the owner's explicit approval, and a merge by a person.
+
+AI agents never change the foundation on their own, not even next to another task: they propose
+it in an issue and wait. If it is unclear whether something belongs to the foundation, it does.
+
 ## Commands
 
 | Task                    | Command                                                 |
@@ -124,8 +146,9 @@ Code is read far more often than it is written. These principles apply to every 
 - A pull request names its issue with `Issue: #12` or `Closes #12`; merging it closes the issue.
   Write `Refs #12` for a part of it, which keeps the issue open.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- AI agents may merge into `dev` when every check passes. A human merges changes to `.github/`,
-  `scripts/` and `bunfig.toml`, which run with keys, and reviews everything before `main`.
+- AI agents may merge into `dev` when every check passes and the foundation stays as it is. A
+  human merges `.github/`, `scripts/`, `deploy/`, the rules files, check settings, new libraries,
+  new packages and new top-level files, and reviews everything before `main`.
 - Never force push shared branches.
 
 ## Saving tokens

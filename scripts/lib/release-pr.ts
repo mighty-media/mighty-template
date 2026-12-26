@@ -63,9 +63,11 @@ export async function openRelease(
  * and answers 404: then there is nothing to start, and that is not a failure.
  */
 export async function startReview(github: GitHub, number: number): Promise<boolean> {
+  // The reviewer keys are only given to runs of the default branch.
+  const { default_branch } = await github.get<{ default_branch: string }>("");
   try {
     await github.send("POST", "actions/workflows/review.yml/dispatches", {
-      ref: "dev",
+      ref: default_branch,
       inputs: { pr: String(number) },
     });
     return true;

@@ -18,6 +18,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   statuses: new Map([["ai-consensus", "success"]]),
   changesRequested: false,
   devIsRed: false,
+  newDependencies: [],
   ...change,
 });
 
@@ -26,18 +27,39 @@ describe("auto merge", () => {
     expect(refusals(candidate())).toEqual([]);
   });
 
-  test("keeps what runs with keys for people", () => {
+  test("keeps the foundation for people", () => {
     const guarded = [
       file(".github/workflows/ci.yml"),
       file("scripts/lib/automerge.ts"),
       file("scripts/appwrite-deploy.ts"),
       file("bunfig.toml"),
+      file("biome.json"),
+      file("deploy/compose.yml"),
+      file("AGENTS.md"),
+      file("VALUES.md"),
       { filename: "docs.md", status: "renamed", previousFilename: ".github/x.yml" },
     ];
     expect(protectedFiles(guarded)).toHaveLength(guarded.length);
-    expect(protectedFiles([file("AGENTS.md"), file("packages/core/test/core.test.ts")])).toEqual(
+    expect(protectedFiles([file("README.md"), file("packages/core/test/core.test.ts")])).toEqual(
       [],
     );
+  });
+
+  test("keeps the structure for people", () => {
+    const moved = [
+      file("packages/search/package.json", "added"),
+      file("services/mail/main.py", "added"),
+      file("vite.config.ts", "added"),
+      file("packages/three/package.json", "removed"),
+    ];
+    expect(protectedFiles(moved)).toHaveLength(moved.length);
+    const work = [
+      file("apps/app/src/features/search.tsx", "added"),
+      file("appwrite/migrations/0002_search.sql", "added"),
+      file("specs/0002-search.md", "added"),
+      file("packages/core/package.json"),
+    ];
+    expect(protectedFiles(work)).toEqual([]);
   });
 
   test("names rules, migrations and changed tests for a closer look", () => {
@@ -69,9 +91,10 @@ describe("auto merge", () => {
         statuses: new Map(),
         changesRequested: true,
         devIsRed: true,
+        newDependencies: ["left-pad (package.json)"],
       }),
     );
-    expect(reasons).toHaveLength(11);
+    expect(reasons).toHaveLength(12);
   });
 
   test("lets only repairs onto a red dev, and translations only change messages", () => {

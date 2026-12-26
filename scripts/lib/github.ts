@@ -50,6 +50,7 @@ export function github(repo: string, run: Run = commandRunner("gh")) {
   const get = async <T>(suffix: string): Promise<T> => JSON.parse(await call([path(suffix)]));
 
   return {
+    repo,
     get,
 
     /** Every page of a list, or of the list under `key` in each answer. */

@@ -3,7 +3,7 @@
  *
  *   bun scripts/board.ts stage   moves status labels after an issue, pull request or release
  *   bun scripts/board.ts sync    mirrors the labels on the project board and the public roadmap
- *   bun scripts/board.ts changelog   keeps the Quackback changelog and the release notes in step
+ *   bun scripts/board.ts changelog   adds each GitHub release to the Quackback changelog
  */
 import { syncChangelog } from "./lib/changelog.ts";
 import { parseSpec } from "./lib/gate.ts";

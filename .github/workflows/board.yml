@@ -97,7 +97,7 @@ jobs:
           QUACKBACK_BOARD: ${{ vars.QUACKBACK_BOARD }}
           QUACKBACK_API_KEY: ${{ secrets.QUACKBACK_API_KEY }}
 
-  # The published Quackback changelog flows back into the notes of the GitHub release, which needs
+  # Adds each release to the Quackback changelog and marks its notes, which needs
   # `contents: write`. So this runs only on the timer and when started, as a release does.
   changelog:
     if: >-

@@ -76,6 +76,7 @@ describe("diff and prompts", () => {
   test("marks releases and untrusted content", () => {
     expect(systemPrompt("rules", "main")).toContain("releases to production");
     expect(systemPrompt("rules", "dev")).not.toContain("releases to production");
+    expect(systemPrompt("rules", "dev")).toContain("verify in the diff itself");
     const pull = { title: "t", body: "b", base: "dev", diff: "d", omitted: ["x.svg"] };
     expect(userPrompt(pull)).toContain("Not shown (generated, binary or too large): x.svg");
     expect(discussionPrompt(pull, ok, [block, failed])).toContain('B: {"verdict":"BLOCK"');

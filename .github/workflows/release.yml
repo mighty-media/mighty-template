@@ -38,8 +38,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-      # A release made by a workflow triggers no event, so the sync is started here; it drafts the
-      # changelog entry in Quackback.
+      # A release made by a workflow triggers no event, so the sync is started here; it publishes
+      # the changelog entry in Quackback.
       - name: Start the sync
         run: |
           if gh api "repos/$REPO/contents/.github/workflows/board.yml?ref=$DEFAULT_BRANCH" --silent; then

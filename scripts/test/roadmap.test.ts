@@ -49,7 +49,7 @@ function fake(issues: Issue[], posts: Post[], slugs = [...BUILT_IN, ...COLUMN_SL
     boards: async () => [{ id: "board-1", slug: "features" }],
     posts: async () => posts,
     changelog: async () => [],
-    draft: async () => ({ id: "changelog_new" }),
+    publish: async () => ({ id: "changelog_new" }),
     create: async (created) => {
       writes.push(["create", created]);
       return { id: "post_new" };
@@ -245,7 +245,13 @@ describe("roadmap", () => {
     });
     await api.create({ boardId: "board-1", title: "t", content: "c", statusId: "s" });
     await api.update("post_a", { statusId: "s" });
-    await api.draft({ title: "t", content: "c", linkedPostIds: [] });
+    await api.publish({
+      title: "t",
+      content: "c",
+      publishedAt: "2026-01-01T00:00:00Z",
+      notify: false,
+      linkedPostIds: [],
+    });
     expect(seen.slice(-5)).toEqual([
       "GET https://ideas.example.com/api/v1/statuses",
       "POST https://ideas.example.com/api/v1/statuses",

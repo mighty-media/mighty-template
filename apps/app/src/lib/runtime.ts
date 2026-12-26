@@ -1,17 +1,10 @@
 /** Client-only wiring of database, account and sync. Nothing here runs on the server. */
-import { DocumentStore, LocalContent, migrate, Settings, SyncEngine } from "@repo/data";
-import { callApi, createFunctionRemote } from "@repo/data/remote";
+import { DocumentStore, LocalContent, migrate, Settings, SyncEngine, type User } from "@repo/data";
 import { createTauriDriver } from "@repo/data/tauri";
 import { createWebDriver } from "@repo/data/web";
 import { isTauri } from "@repo/platform";
-import { Account, Client, Functions, ID } from "appwrite";
 import pack from "../content/pack.json";
 import { config } from "./config";
-
-export interface User {
-  readonly id: string;
-  readonly email: string;
-}
 
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
@@ -49,18 +42,14 @@ async function create() {
     onChange: () => emit(),
   });
 
-  const client = config.appwrite
-    ? new Client().setEndpoint(config.appwrite.endpoint).setProject(config.appwrite.projectId)
+  // The SDK is loaded only for apps with a backend, which keeps the first page light.
+  const backend = config.appwrite
+    ? (await import("@repo/data/appwrite")).createAppwriteBackend(
+        config.appwrite.endpoint,
+        config.appwrite.projectId,
+      )
     : null;
-  const account = client && new Account(client);
-  const engine =
-    client &&
-    new SyncEngine(
-      documents,
-      settings,
-      createFunctionRemote(new Functions(client)),
-      () => user?.id ?? "",
-    );
+  const engine = backend && new SyncEngine(documents, settings, backend.sync, () => user?.id ?? "");
 
   async function setUser(next: User | null) {
     user = next;
@@ -76,8 +65,8 @@ async function create() {
   };
 
   const requireAccount = () => {
-    if (!account || !client) throw new Error("No backend is configured");
-    return { account, client };
+    if (!backend) throw new Error("No backend is configured");
+    return backend.account;
   };
 
   return {
@@ -85,26 +74,20 @@ async function create() {
     documents,
     settings,
     persistent: () => web?.persistent() ?? Promise.resolve(true),
-    backend: !!client,
+    backend: !!backend,
     user: () => user,
     sync,
     async signIn(email: string, password: string, register = false) {
-      const { account } = requireAccount();
-      if (register) await account.create({ userId: ID.unique(), email, password });
-      await account.createEmailPasswordSession({ email, password });
-      const me = await account.get();
-      await setUser({ id: me.$id, email: me.email });
+      await setUser(await requireAccount().signIn(email, password, register));
       await sync();
     },
     /** Notes stay on the device, hidden until the same user signs in again. */
     async signOut() {
-      const { account } = requireAccount();
-      await account.deleteSession({ sessionId: "current" });
+      await requireAccount().signOut();
       await setUser(null);
     },
     async deleteAccount() {
-      const { client } = requireAccount();
-      await callApi(new Functions(client), "/account/delete", {});
+      await requireAccount().delete();
       const id = user?.id;
       await setUser(null);
       if (id) await documents.forget(id);

@@ -112,6 +112,23 @@ async fn stores_versions_per_owner() {
     store::push(&mut client, "big", &large).await.unwrap();
     let page = store::pull(&client, "big", 0).await.unwrap();
     assert_eq!((page.versions.len(), page.more), (1, true));
+    let rest = store::pull(&client, "big", page.cursor).await.unwrap();
+    assert_eq!((rest.versions[0].id.as_str(), rest.more), ("2", false));
+
+    // Optional parents survive the batch insert.
+    let mut child = version("tree", "child", "c");
+    child.parent_id = Some("parent".into());
+    store::push(
+        &mut client,
+        "tree",
+        &[version("tree", "parent", "p"), child],
+    )
+    .await
+    .unwrap();
+    store::push(&mut client, "tree", &[]).await.unwrap();
+    let tree = store::pull(&client, "tree", 0).await.unwrap().versions;
+    let parents: Vec<_> = tree.iter().map(|v| v.parent_id.as_deref()).collect();
+    assert_eq!(parents, [None, Some("parent")]);
 
     let huge = version("big", "3", &"c".repeat(store::MAX_CONTENT_BYTES + 1));
     assert!(matches!(

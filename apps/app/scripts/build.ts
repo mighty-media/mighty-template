@@ -19,7 +19,11 @@ await vite();
 if (!process.env.TAURI_ENV_PLATFORM) {
   const output = `${app}.output/public/`;
   const files = [...new Glob("**/*").scanSync(output)]
-    .filter((file) => file !== "_shell.html" && file !== "robots.txt" && !file.endsWith(".map"))
+    .filter((file) => file !== "_shell.html" && file !== "robots.txt")
+    // Source maps are for developers, and compressed copies are picked by the server itself.
+    .filter((file) => !/\.(map|gz|br|zst)$/.test(file))
+    // Fonts of other alphabets load when a page needs them, instead of on every first visit.
+    .filter((file) => !/-(cyrillic(-ext)?|greek(-ext)?|vietnamese)-.*\.woff2$/.test(file))
     .map((file) => `/${file}`)
     .sort();
   const shell = await Bun.file(`${output}_shell.html`).text();

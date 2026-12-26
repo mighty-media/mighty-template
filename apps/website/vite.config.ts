@@ -7,6 +7,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   server: { port: 3001 },
   worker: { format: "es" },
+  // Fonts stay files: inlined, every page would download all alphabets inside its CSS, and the
+  // security policy would have to allow data URLs for fonts.
+  build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
   resolve: { tsconfigPaths: true },
   plugins: [
     mdx(),

@@ -73,7 +73,9 @@ fn parse<'a, T: Deserialize<'a>>(body: &'a str) -> Result<T, Failure> {
 pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
     // Deploys and monitoring call it without a user. It says nothing about anyone's data.
     if request.path == "/health" {
-        database().await?.simple_query("SELECT 1").await?;
+        let database = database().await?;
+        database.simple_query("SELECT 1").await?;
+        db::release(database);
         return Ok(json!({ "ok": true }));
     }
     if request.user.is_empty() {
@@ -89,30 +91,32 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
         return Err(Failure::client(404, "unknown_path"));
     }
     let mut database = database().await?;
-    match request.path {
+    let answer = match request.path {
         "/sync/push" => {
             let body: PushBody = parse(request.body)?;
             store::push(&mut database, request.user, &body.versions).await?;
-            Ok(json!({ "accepted": body.versions.len() }))
+            json!({ "accepted": body.versions.len() })
         }
         "/sync/pull" => {
             let body: PullBody = parse(request.body)?;
             let page = store::pull(&database, request.user, body.cursor).await?;
-            serde_json::to_value(page).map_err(|error| Failure::internal(error.to_string()))
+            serde_json::to_value(page).map_err(|error| Failure::internal(error.to_string()))?
         }
         _ => {
             store::delete_owner(&database, request.user).await?;
             // The account goes last, so that a failed run can simply be repeated.
             delete_account(request.user, request.api_key).await?;
-            Ok(json!({ "deleted": true }))
+            json!({ "deleted": true })
         }
-    }
+    };
+    db::release(database);
+    Ok(answer)
 }
 
 async fn database() -> Result<tokio_postgres::Client, Failure> {
     let url = env::var("DATABASE_URL")
         .map_err(|_| Failure::internal("DATABASE_URL is not set".into()))?;
-    db::connect(&url).await.map_err(Failure::internal)
+    db::acquire(&url).await.map_err(Failure::internal)
 }
 
 async fn delete_account(user: &str, api_key: &str) -> Result<(), Failure> {

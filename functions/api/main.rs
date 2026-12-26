@@ -13,13 +13,23 @@ mod store;
 mod tests;
 
 use openruntimes::{Context, Response};
+use std::sync::LazyLock;
+use tokio::runtime::Runtime;
+
+/// One async runtime for the life of the instance, so that pooled connections survive between
+/// executions. Its worker thread also notices connections the server closed while idle.
+static RUNTIME: LazyLock<std::io::Result<Runtime>> = LazyLock::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+});
 
 pub fn main(context: Context) -> Response {
     let header = |name: &str| context.req.headers.get(name).cloned().unwrap_or_default();
     let user = header("x-appwrite-user-id");
-    let result = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
+    let result = RUNTIME
+        .as_ref()
         .map_err(|error| routes::Failure::internal(error.to_string()))
         .and_then(|runtime| {
             runtime.block_on(routes::handle(routes::Request {

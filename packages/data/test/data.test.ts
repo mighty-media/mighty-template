@@ -64,6 +64,25 @@ describe("documents", () => {
     await documents.remove("missing");
   });
 
+  test("lists by creation, newest first, with conflicts and without deleted documents", async () => {
+    const { documents } = await device(fakeServer().remote);
+    await documents.save("old", "note", "1");
+    await documents.save("new", "note", "2");
+    await documents.save("gone", "note", "3");
+    await documents.remove("gone");
+    await documents.save("other", "bookmark", "4");
+    // Editing the older document must not move it up.
+    const base = await documents.save("old", "note", "edited");
+    // A second device built on the same version: both are heads, one of them is a conflict.
+    await documents.receive([
+      { ...base, id: "elsewhere", content: "concurrent", createdAt: base.createdAt + 1 },
+    ]);
+    const list = await documents.list("note");
+    expect(list.map((state) => state.current.documentId)).toEqual(["new", "old"]);
+    expect(list[1]?.current.content).toBe("concurrent");
+    expect(list[1]?.conflicts.map((v) => v.content)).toEqual(["edited"]);
+  });
+
   test("migrating twice is harmless", async () => {
     const { db } = await device(fakeServer().remote);
     await migrate(db);
@@ -111,6 +130,10 @@ describe("sync", () => {
     expect(await phone.documents.list("note")).toHaveLength(3);
     expect(server.rows).toHaveLength(5);
     expect(await phone.engine.sync()).toEqual({ pushed: 0, pulled: 0 });
+    // Receiving what is already there changes nothing.
+    const changes = phone.changes();
+    expect(await phone.documents.receive(server.rows)).toBe(0);
+    expect(phone.changes()).toBe(changes);
     expect(phone.changes()).toBeGreaterThan(0);
 
     // Saving on top settles the conflict on every device.

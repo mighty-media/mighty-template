@@ -12,6 +12,10 @@ RUN cd apps/app && bun run build
 
 FROM source AS website-build
 RUN cd apps/website && bun run build
+# Compressed once here, so that nginx spends no CPU on it for every request.
+RUN find apps/website/dist/client -type f -size +1k \
+    \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' -o -name '*.xml' \) \
+    -exec gzip -9 -k {} +
 
 # One bundled script, so that the setup image needs no node_modules.
 FROM source AS setup-build
@@ -31,7 +35,7 @@ CMD ["bun", "server/index.mjs"]
 # The website and docs: static files.
 FROM nginxinc/nginx-unprivileged:1.28-alpine AS website
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=website-build --chown=101:101 /repo/apps/website/dist/client /usr/share/nginx/html
+COPY --from=website-build /repo/apps/website/dist/client /usr/share/nginx/html
 COPY --chmod=755 deploy/website-config.sh /docker-entrypoint.d/40-app-config.sh
 EXPOSE 8080
 

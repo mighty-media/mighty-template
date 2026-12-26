@@ -23,11 +23,30 @@ Appwrite's managed PostgreSQL through one Rust function. Bun workspaces.
 
 1. **Issue first, then build.** Every idea, wish and bug. Status is a `status: …` label.
 2. **Think before code.** A feature needs an approved spec in `specs/` that is already on `dev`:
-   problem, design, behaviour, algorithm, abstraction, verification. See
+   problem, design, behaviour, algorithm, abstraction, security, performance, verification. See
    [specs/README.md](specs/README.md). `fix`, `docs`, `test` and `chore` need none.
 3. **Design first.** Anything visible is drawn in OpenPencil and approved by the owner before it
    is built. Build what was approved.
 4. The roadmap lives only on GitHub (issues, milestones).
+
+## Design principles
+
+Every design starts from these.
+
+1. **Security by design.** Assume hostile input and networks. Grant the least access (scopes,
+   permissions, ports, capabilities), deny by default, keep secrets and personal data out of code
+   and logs. A spec says what could be abused and what prevents it.
+2. **Performance by design.** Choose what costs the least while running: round trips, requests,
+   bytes, memory, battery and function executions. Do once (at build or start) what need not be
+   done per request. Load heavy parts only when needed. A spec estimates the cost for a heavy user.
+3. **Extensible by design.** Every boundary to something outside a package (server, storage,
+   device, analytics) is a small interface, so that a part can be replaced or added without
+   touching its users. Inside a package, no abstraction before the second use.
+4. **Clean and reused.** Small components and functions with clear names; look for an existing one
+   before writing a new one.
+
+When clean code and security or speed pull in different directions, weigh both and write the
+decision and its reason as a comment at the code.
 
 ## Architecture rules
 
@@ -51,7 +70,7 @@ Appwrite's managed PostgreSQL through one Rust function. Bun workspaces.
   that users see go through `messages/` in every language.
 - Strict TypeScript, no `any` in product code. Rust passes `clippy -D warnings`.
 - Errors are values with fixed codes. Check input at the border. No magic numbers.
-- Comments say **why**. Small functions, clear names, no abstraction before the second use.
+- Comments say **why**.
 - Read the docs of the installed version before using a library API.
 - A new library needs a reason: official registry, exact spelling, maintained, licence compatible
   with EUPL 1.2. Pin versions; adopt a release after 14 days unless it closes a security hole.

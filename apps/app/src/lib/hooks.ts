@@ -21,21 +21,34 @@ export function useLocal<T>(query: (runtime: Runtime) => Promise<T>, deps: Depen
   return value;
 }
 
-/** Syncs on start, after changes, when the network returns and once a minute. */
+/**
+ * How often an open app asks for changes from other devices. Every run is a function execution,
+ * so this trades freshness for server load; coming back to the app syncs at once anyway.
+ */
+const POLL_MS = 5 * 60_000;
+/** Waits for a pause in typing before a change is sent. */
+const DEBOUNCE_MS = 2000;
+
+/** Syncs on start, after changes, when the app or the network comes back and now and then. */
 export function useBackgroundSync() {
   useEffect(() => {
     let debounce: ReturnType<typeof setTimeout>;
     const sync = async () => (await getRuntime()).sync();
     const soon = () => {
       clearTimeout(debounce);
-      debounce = setTimeout(sync, 2000);
+      debounce = setTimeout(sync, DEBOUNCE_MS);
+    };
+    const onVisible = () => {
+      if (!document.hidden) soon();
     };
     void sync();
     window.addEventListener("online", soon);
+    document.addEventListener("visibilitychange", onVisible);
     const unsubscribe = subscribe(soon);
-    const timer = setInterval(() => !document.hidden && sync(), 60_000);
+    const timer = setInterval(() => !document.hidden && sync(), POLL_MS);
     return () => {
       window.removeEventListener("online", soon);
+      document.removeEventListener("visibilitychange", onVisible);
       unsubscribe();
       clearInterval(timer);
       clearTimeout(debounce);

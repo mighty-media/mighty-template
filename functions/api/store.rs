@@ -1,8 +1,8 @@
 //! SQL for the version history. Every query is scoped to the signed-in user.
 
 use serde::{Deserialize, Serialize};
-use tokio_postgres::types::{ToSql, Type};
-use tokio_postgres::{Client, Row};
+use tokio_postgres::types::Type;
+use tokio_postgres::{Client, Row, Transaction};
 
 pub const MAX_PUSH: usize = 100;
 /// `MAX_NOTE_LENGTH` in `packages/core` counts characters; four bytes each is the worst case,
@@ -10,7 +10,7 @@ pub const MAX_PUSH: usize = 100;
 pub const MAX_CONTENT_BYTES: usize = 700_000;
 const PAGE_ROWS: i64 = 100;
 /// Keeps a response small enough for a synchronous function execution.
-const PAGE_BYTES: usize = 1_000_000;
+const PAGE_BYTES: i64 = 1_000_000;
 const MAX_ID_BYTES: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +78,9 @@ pub async fn push(client: &mut Client, owner: &str, versions: &[Version]) -> Res
     for version in versions {
         check(owner, version)?;
     }
+    if versions.is_empty() {
+        return Ok(());
+    }
     let transaction = client.transaction().await?;
     // One writer per owner at a time: `seq` then becomes visible in order.
     transaction
@@ -86,29 +89,54 @@ pub async fn push(client: &mut Client, owner: &str, versions: &[Version]) -> Res
             &[(&owner, Type::TEXT)],
         )
         .await?;
-    for v in versions {
-        transaction
-            .query_typed(
-                "INSERT INTO versions (owner_id, id, document_id, kind, parent_id, \
-                 merge_parent_id, content, deleted, device_id, created_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
-                 ON CONFLICT (owner_id, id) DO NOTHING",
-                &[
-                    (&owner, Type::TEXT),
-                    (&v.id, Type::TEXT),
-                    (&v.document_id, Type::TEXT),
-                    (&v.kind, Type::TEXT),
-                    (&v.parent_id as &(dyn ToSql + Sync), Type::TEXT),
-                    (&v.merge_parent_id, Type::TEXT),
-                    (&v.content, Type::TEXT),
-                    (&v.deleted, Type::BOOL),
-                    (&v.device_id, Type::TEXT),
-                    (&v.created_at, Type::INT8),
-                ],
-            )
-            .await?;
-    }
+    insert(&transaction, owner, versions).await?;
     transaction.commit().await?;
+    Ok(())
+}
+
+/// The whole batch in one statement: one round trip instead of one per version. Arrays per
+/// column are a little harder to read than a loop, and worth it for up to 100 rows.
+async fn insert(
+    transaction: &Transaction<'_>,
+    owner: &str,
+    versions: &[Version],
+) -> Result<(), Error> {
+    fn column<'a, T>(versions: &'a [Version], field: impl Fn(&'a Version) -> T) -> Vec<T> {
+        versions.iter().map(field).collect()
+    }
+    transaction
+        .query_typed(
+            "INSERT INTO versions (owner_id, id, document_id, kind, parent_id, \
+             merge_parent_id, content, deleted, device_id, created_at) \
+             SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], \
+             $6::text[], $7::text[], $8::bool[], $9::text[], $10::int8[]) \
+             ON CONFLICT (owner_id, id) DO NOTHING",
+            &[
+                (&owner, Type::TEXT),
+                (&column(versions, |v| v.id.as_str()), Type::TEXT_ARRAY),
+                (
+                    &column(versions, |v| v.document_id.as_str()),
+                    Type::TEXT_ARRAY,
+                ),
+                (&column(versions, |v| v.kind.as_str()), Type::TEXT_ARRAY),
+                (
+                    &column(versions, |v| v.parent_id.as_deref()),
+                    Type::TEXT_ARRAY,
+                ),
+                (
+                    &column(versions, |v| v.merge_parent_id.as_deref()),
+                    Type::TEXT_ARRAY,
+                ),
+                (&column(versions, |v| v.content.as_str()), Type::TEXT_ARRAY),
+                (&column(versions, |v| v.deleted), Type::BOOL_ARRAY),
+                (
+                    &column(versions, |v| v.device_id.as_str()),
+                    Type::TEXT_ARRAY,
+                ),
+                (&column(versions, |v| v.created_at), Type::INT8_ARRAY),
+            ],
+        )
+        .await?;
     Ok(())
 }
 
@@ -127,38 +155,37 @@ fn to_version(row: &Row) -> Version {
     }
 }
 
-/// The next versions after `cursor`, oldest first.
+/// The next versions after `cursor`, oldest first. The page is cut inside the database, so that
+/// rows that do not fit are never sent over the network.
 pub async fn pull(client: &Client, owner: &str, cursor: i64) -> Result<Page, Error> {
     let rows = client
         .query_typed(
-            "SELECT * FROM versions WHERE owner_id = $1 AND seq > $2 ORDER BY seq LIMIT $3",
+            "SELECT * FROM ( \
+               SELECT *, row_number() OVER page AS page_row, \
+                 sum(octet_length(content)) OVER page AS page_bytes, \
+                 count(*) OVER () AS candidates \
+               FROM (SELECT * FROM versions WHERE owner_id = $1 AND seq > $2 \
+                     ORDER BY seq LIMIT $3) AS next \
+               WINDOW page AS (ORDER BY seq) \
+             ) AS sized \
+             WHERE page_row = 1 OR (page_row <= $4 AND page_bytes <= $5) \
+             ORDER BY seq",
             &[
                 (&owner, Type::TEXT),
                 (&cursor, Type::INT8),
                 // One extra row tells whether another page exists.
                 (&(PAGE_ROWS + 1), Type::INT8),
+                (&PAGE_ROWS, Type::INT8),
+                (&PAGE_BYTES, Type::INT8),
             ],
         )
         .await?;
-    let mut page = Page {
-        versions: Vec::new(),
-        cursor,
-        more: false,
-    };
-    let mut bytes = 0;
-    for row in &rows {
-        let version = to_version(row);
-        bytes += version.content.len();
-        let full = page.versions.len() as i64 == PAGE_ROWS
-            || (bytes > PAGE_BYTES && !page.versions.is_empty());
-        if full {
-            page.more = true;
-            break;
-        }
-        page.cursor = row.get("seq");
-        page.versions.push(version);
-    }
-    Ok(page)
+    let candidates: i64 = rows.first().map_or(0, |row| row.get("candidates"));
+    Ok(Page {
+        cursor: rows.last().map_or(cursor, |row| row.get("seq")),
+        more: candidates > rows.len() as i64,
+        versions: rows.iter().map(to_version).collect(),
+    })
 }
 
 pub async fn delete_owner(client: &Client, owner: &str) -> Result<(), Error> {

@@ -1,4 +1,4 @@
-/** Decides whether a pull request respects "think before code". See `specs/README.md`. */
+/** Decides whether a pull request respects "think before code" and its docs. See `specs/README.md`. */
 
 export interface GateInput {
   readonly title: string;
@@ -16,11 +16,16 @@ export const SECTIONS = [
   "Behaviour",
   "Algorithm",
   "Abstraction",
+  "Security",
+  "Performance",
   "Verification",
 ];
 
 /** Files a user can see. A change there needs an approved design. */
 const VISIBLE = /^(apps\/(app|website)\/src\/.*\.(tsx|css)|packages\/(ui|three)\/src\/)/;
+const DOCS = /^apps\/website\/content\/docs\//;
+/** `Docs: none — reason` states on purpose that a feature needs no documentation. */
+const NO_DOCS = /^Docs:\s*none\b\W*\w/im;
 
 const isFeature = (title: string) => /^feat(\([^)]*\))?!?:/.test(title);
 
@@ -41,9 +46,7 @@ export function parseSpec(text: string) {
   };
 }
 
-/** The reasons to refuse; an empty list lets the pull request through. */
-export async function gate(input: GateInput): Promise<string[]> {
-  if (!isFeature(input.title)) return [];
+async function specProblems(input: GateInput): Promise<string[]> {
   const path = /^Spec:\s*`?(specs\/\d{4}-[a-z0-9-]+\.md)/m.exec(input.body)?.[1];
   if (!path) return ["A feature needs a line `Spec: specs/NNNN-name.md` in the description."];
   const text = await input.readBase(path);
@@ -57,6 +60,16 @@ export async function gate(input: GateInput): Promise<string[]> {
     if (!approved) {
       problems.push(`Visible change: issue #${spec.issue} needs the label "design: approved".`);
     }
+  }
+  return problems;
+}
+
+/** The reasons to refuse; an empty list lets the pull request through. */
+export async function gate(input: GateInput): Promise<string[]> {
+  if (!isFeature(input.title)) return [];
+  const problems = await specProblems(input);
+  if (!input.files.some((file) => DOCS.test(file)) && !NO_DOCS.test(input.body)) {
+    problems.push("A feature updates the docs, or says `Docs: none — reason` in the description.");
   }
   return problems;
 }

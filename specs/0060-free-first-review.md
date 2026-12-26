@@ -57,7 +57,7 @@ format. The sensitive files build on the protected files of the auto merge.
 
 ## Security
 
-The keys live in the environment `ai`, which only runs on `main` can use. Models not ending in
+Where the keys live is described in [0079](0079-review-reserves.md). Models not ending in
 `:free` are never used, so it cannot cost money. The diff is public; free models may train on it.
 Free models are easier to talk into passing by text in a diff: whatever touches security, data,
 permissions or the pipeline therefore goes to Claude, and Claude is told to treat the other answers

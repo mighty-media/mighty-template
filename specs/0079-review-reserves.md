@@ -20,7 +20,8 @@ This replaces criteria 1 and 2 of [0060](0060-free-first-review.md) and adds to 
 
 1. The free reviewers have a fixed order: Groq, OpenRouter, NVIDIA, Cloudflare. Their keys are the
    secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, and `CLOUDFLARE_API_TOKEN` with
-   `CLOUDFLARE_ACCOUNT_ID`, all in the environment `ai`. One whose key is not set is left out
+   `CLOUDFLARE_ACCOUNT_ID`, shared by the organisation or set in the environment `ai`. One whose key
+   is not set is left out
    without a note.
 2. The first two are asked at once. For each that gives no verdict, the next one is asked, until two
    have answered or none is left. Those who answered talk it over when one wants to block.
@@ -86,8 +87,9 @@ verdicts is `decide` in `scripts/lib/review.ts`. Both are tested without network
 
 ## Security
 
-The keys live in the environment `ai`, which only runs on `main` can use, and are removed from error
-messages. A reviewer gets the pull request and the rules it judges by (`rules.md`, `VALUES.md`,
+The keys are organisation secrets for selected repositories, or secrets of the environment `ai`.
+The former can be read by a workflow on any branch, so by everyone who may push; the latter only by
+runs on `main`. Keys are removed from error messages. A reviewer gets the pull request and the rules it judges by (`rules.md`, `VALUES.md`,
 `AGENTS.md`, `TOGETHER.md`). Free services may store them and train on them ([NVIDIA's trial
 terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
 say so in section 3.3), so a private repository sets only the keys it accepts that for. The same

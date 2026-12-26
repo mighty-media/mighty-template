@@ -36,6 +36,7 @@ function fakeKeys() {
 
 interface Options {
   secrets?: string[];
+  shared?: string[];
   synced?: boolean;
   refused?: string;
   existing?: boolean;
@@ -45,6 +46,7 @@ interface Options {
 /** A repository that answers like GitHub and records every change. */
 function fake({
   secrets = [],
+  shared = [],
   synced = false,
   refused = "never",
   existing = false,
@@ -60,8 +62,11 @@ function fake({
       return path.endsWith("main") || existing ? { object: { sha: "abc" } } : null;
     }
     if (path.includes("/labels?")) return existing ? [{ name: "bug" }] : [];
-    if (path.endsWith("environments/ai/secrets")) {
+    if (path.includes("environments/ai/secrets")) {
       return { secrets: secrets.map((name) => ({ name })) };
+    }
+    if (path.includes("actions/organization-secrets")) {
+      return { total_count: shared.length, secrets: shared.map((name) => ({ name })) };
     }
     if (path.endsWith("environments/sync/secrets")) {
       return { secrets: synced ? [{ name: "SYNC_KEY" }] : [] };
@@ -169,10 +174,17 @@ describe("bootstrap", () => {
     );
   });
 
+  test("counts reviewer keys that the organisation shares with the repository", async () => {
+    const { api, writes } = fake({ shared: ["OPENROUTER_API_KEY"], secrets: ["GROQ_API_KEY"] });
+    expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([]);
+    const rules = writes.find((write) => write.call === "POST rulesets")?.body;
+    expect(JSON.stringify(rules)).toContain("ai-consensus");
+  });
+
   test("updates what exists, and leaves the review rule out without a key", async () => {
     const { api, writes } = fake({ existing: true });
     const manual = await bootstrap(api, rulesets, fakeKeys().keys);
-    expect(manual).toEqual(["Add two reviewer keys to the environment ai, then run this again"]);
+    expect(manual).toEqual(["Add two reviewer keys as secrets, then run this again"]);
     const calls = writes.map((write) => write.call);
     expect(calls).not.toContain("POST git/refs");
     expect(calls).toContain("PATCH labels/bug");

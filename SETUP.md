@@ -100,13 +100,23 @@ the website. Choose the branch `dev` for the test project and `main` for the oth
 
 ## 7. Tell GitHub where everything is
 
-In your repository: **Settings → Environments**.
+**Reviewer keys** go to your organisation: **Settings → Secrets and variables → Actions → New
+organization secret**. Under **Repository access** choose **Selected repositories** and pick this
+one. Set `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `NVIDIA_API_KEY`,
+`CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` (run
+`claude setup-token`) or `ANTHROPIC_API_KEY`.
 
-| Environment   | Add                                                                                                                                                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                          |
-| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `NVIDIA_API_KEY`, `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY` |
-| `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx)      |
+A workflow on any branch of a selected repository can read these keys, so everyone who may push
+there can. To keep them to `main`, or if the repository belongs to a person or is private on the
+free plan, add them to the environment `ai` instead. A key there takes precedence over the
+organisation's.
+
+Everything else goes to your repository: **Settings → Environments**.
+
+| Environment   | Add                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
+| `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
 
 Groq and a free model on OpenRouter review every pull request, NVIDIA and Cloudflare step in when
 one of them is silent, and Claude reads only the ones they may not settle alone

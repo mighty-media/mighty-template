@@ -45,7 +45,11 @@ wait. A person merges them. Codecov reports test coverage and blocks nothing.
 
 ## Keys
 
-Reviewer keys live in the environment `ai`, the roadmap keys in `roadmap`, the key of Sync dev in
-`sync`; only workflows of `main` can use them. CI uses no secrets, so it is safe for pull requests from forks.
+Reviewer keys are organisation secrets, shared with selected repositories only. A workflow on any
+branch of such a repository can read them, so everyone who may push there can. Pull requests from
+forks get no secrets. To keep the reviewer keys to `main`, put them into the environment `ai` instead.
+
+The roadmap keys live in the environment `roadmap` and the key of Sync dev in `sync`; only
+workflows of `main` can use them. CI uses no secrets.
 
 _This page was written with AI help._

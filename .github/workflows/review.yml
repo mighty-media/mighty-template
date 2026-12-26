@@ -1,6 +1,7 @@
 name: AI review
 # Runs from the default branch, never from the pull request: a change cannot replace its own
-# reviewers, and the reviewer keys stay in the environment "ai", out of reach of other branches.
+# reviewers. The reviewer keys are secrets of the organisation or of the environment "ai"; only the
+# latter are out of reach of other branches.
 # It starts after CI passed, so that no quota is spent on changes that fail anyway. It does not use
 # "pull_request_target", which GitHub blocks in public repositories by default.
 on:

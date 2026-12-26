@@ -35,7 +35,7 @@ export interface Keys {
   store(environment: string, name: string, value: string): Promise<void>;
 }
 
-/** How many reviewers of the AI review these secrets of the environment `ai` set up. */
+/** How many reviewers of the AI review these secrets set up. */
 const reviewers = (names: ReadonlySet<string>): number =>
   [
     names.has("GROQ_API_KEY"),
@@ -95,9 +95,24 @@ async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
   await keys.store("sync", "SYNC_KEY", privateKey);
 }
 
+/** The names of the secrets listed at `path`; 30 is the most GitHub returns per page. */
+async function secretNames(github: GitHub, path: string): Promise<string[]> {
+  const names: string[] = [];
+  for (let page = 1; ; page += 1) {
+    const { secrets } = await github.get<{ secrets: { name: string }[] }>(
+      `${path}?per_page=30&page=${page}`,
+    );
+    names.push(...secrets.map((secret) => secret.name));
+    if (secrets.length < 30) return names;
+  }
+}
+
+/** The review's job sees the secrets of its environment and those the organisation shares. */
 async function hasReviewers(github: GitHub): Promise<boolean> {
-  const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/ai/secrets");
-  return reviewers(new Set(secrets.map((secret) => secret.name))) >= VERDICTS_NEEDED;
+  // A repository of a person has no organisation secrets.
+  const shared = await secretNames(github, "actions/organization-secrets").catch(() => []);
+  const own = await secretNames(github, "environments/ai/secrets").catch(() => []);
+  return reviewers(new Set([...shared, ...own])) >= VERDICTS_NEEDED;
 }
 
 /** Whether the public support portal is set up, which takes over ideas and bugs. */
@@ -181,8 +196,8 @@ export async function bootstrap(
     await step(`Environment ${name}`, () => ensureEnvironment(github, name, branch));
   }
   await step("Key that brings releases back into dev", () => ensureSyncKey(github, keys));
-  const review = await hasReviewers(github).catch(() => false);
-  if (!review) manual.push("Add two reviewer keys to the environment ai, then run this again");
+  const review = await hasReviewers(github);
+  if (!review) manual.push("Add two reviewer keys as secrets, then run this again");
   let protectedBranches = true;
   for (const ruleset of rulesets) {
     const rules = review ? ruleset : withoutReview(ruleset);

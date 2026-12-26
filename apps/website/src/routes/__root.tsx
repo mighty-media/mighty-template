@@ -9,6 +9,8 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      // Lets the live tests wait for the revision they were started for.
+      ...(import.meta.env.COMMIT ? [{ name: "commit", content: import.meta.env.COMMIT }] : []),
     ],
     links: [
       { rel: "stylesheet", href: styles },

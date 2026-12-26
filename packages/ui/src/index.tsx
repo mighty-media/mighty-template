@@ -34,10 +34,6 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(field, className)} {...props} />;
 }
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(field, "min-h-32", className)} {...props} />;
-}
-
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section className={cn("rounded-xl border border-line bg-raised p-5", className)} {...props} />

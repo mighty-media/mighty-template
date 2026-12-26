@@ -11,7 +11,8 @@ FROM source AS app-build
 RUN cd apps/app && bun run build
 
 FROM source AS website-build
-RUN cd apps/website && bun run build
+ARG COMMIT_SHA=""
+RUN cd apps/website && COMMIT_SHA="$COMMIT_SHA" bun run build
 # Compressed once here, so that nginx spends no CPU on it for every request.
 RUN find apps/website/dist/client -type f -size +1k \
     \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' -o -name '*.xml' \) \

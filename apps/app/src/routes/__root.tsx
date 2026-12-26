@@ -1,5 +1,5 @@
 import { themeScript } from "@repo/ui/theme";
-import { IconBook, IconNotes, IconSettings } from "@tabler/icons-react";
+import { IconHome, IconSettings } from "@tabler/icons-react";
 import {
   ClientOnly,
   createRootRoute,
@@ -70,10 +70,7 @@ function Layout() {
       </ClientOnly>
       <nav className="flex gap-1 border-b border-line pb-2 text-sm font-semibold">
         <Link to="/" className={link} activeProps={{ className: "text-text" }}>
-          <IconBook size={18} /> Read
-        </Link>
-        <Link to="/notes" className={link} activeProps={{ className: "text-text" }}>
-          <IconNotes size={18} /> Notes
+          <IconHome size={18} /> Home
         </Link>
         <Link to="/settings" className={link} activeProps={{ className: "text-text" }}>
           <IconSettings size={18} /> Settings

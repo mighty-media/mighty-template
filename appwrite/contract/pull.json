@@ -3,11 +3,11 @@
     {
       "id": "7b0e5c6a-0000-4000-8000-000000000001",
       "documentId": "7b0e5c6a-0000-4000-8000-0000000000d1",
-      "kind": "note",
+      "kind": "profile",
       "parentId": null,
       "mergeParentId": null,
       "ownerId": "user-1",
-      "content": "{\"title\":\"Grace\",\"body\":\"\",\"ref\":null}",
+      "content": "{\"name\":\"Grace\"}",
       "deleted": false,
       "deviceId": "7b0e5c6a-0000-4000-8000-0000000000e1",
       "createdAt": 1798275600000

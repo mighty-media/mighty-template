@@ -1,9 +1,8 @@
 /** Client-only wiring of database, account and sync. Nothing here runs on the server. */
-import { DocumentStore, LocalContent, migrate, Settings, SyncEngine, type User } from "@repo/data";
+import { DocumentStore, migrate, Settings, SyncEngine, type User } from "@repo/data";
 import { createTauriDriver } from "@repo/data/tauri";
 import { createWebDriver } from "@repo/data/web";
 import { isTauri } from "@repo/platform";
-import pack from "../content/pack.json";
 import { config } from "./config";
 
 const listeners = new Set<() => void>();
@@ -28,11 +27,9 @@ async function create() {
   const db = web ?? createTauriDriver();
   await migrate(db);
   const settings = new Settings(db);
-  const content = new LocalContent(db);
-  await content.install(pack);
   if (web) void navigator.storage?.persist?.();
 
-  // Cached so that a signed-in user sees their notes while offline.
+  // Cached so that a signed-in user sees their data while offline.
   const cached = await settings.get("user");
   let user: User | null = cached ? JSON.parse(cached) : null;
 
@@ -70,7 +67,6 @@ async function create() {
   };
 
   return {
-    content,
     documents,
     settings,
     persistent: () => web?.persistent() ?? Promise.resolve(true),
@@ -81,7 +77,7 @@ async function create() {
       await setUser(await requireAccount().signIn(email, password, register));
       await sync();
     },
-    /** Notes stay on the device, hidden until the same user signs in again. */
+    /** Data stays on the device, hidden until the same user signs in again. */
     async signOut() {
       await requireAccount().signOut();
       await setUser(null);

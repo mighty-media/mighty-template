@@ -13,7 +13,7 @@ fn version(owner: &str, id: &str, content: &str) -> Version {
     Version {
         id: id.into(),
         document_id: "d1".into(),
-        kind: "note".into(),
+        kind: "profile".into(),
         parent_id: None,
         merge_parent_id: None,
         owner_id: owner.into(),

@@ -23,7 +23,7 @@ export const config = {
 export function seo(title: string, description: string, path: string) {
   return {
     meta: [
-      { title: `${title} · ${config.name}` },
+      { title: title === config.name ? title : `${title} · ${config.name}` },
       { name: "description", content: description },
       { property: "og:title", content: title },
       { property: "og:description", content: description },

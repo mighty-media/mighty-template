@@ -76,7 +76,7 @@ export class DocumentStore {
 
   /**
    * All documents of one kind that are not deleted, most recently created first. Not by last edit:
-   * a note must not jump around in the list while someone is typing in it.
+   * an item must not jump around in the list while someone is typing in it.
    */
   async list(kind: string): Promise<DocumentState[]> {
     const owner = this.context.ownerId();
@@ -167,7 +167,7 @@ export class DocumentStore {
     return added;
   }
 
-  /** Hands notes written before the first sign-in to the account. */
+  /** Hands data written before the first sign-in to the account. */
   async adoptAnonymous(): Promise<void> {
     const owner = this.context.ownerId();
     if (!owner) return;

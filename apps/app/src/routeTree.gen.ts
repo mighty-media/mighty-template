@@ -11,12 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppConfigDotjsRouteImport } from './routes/app-config[.]js'
-import { Route as NotesRouteImport } from './routes/notes'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as LegalImprintRouteImport } from './routes/legal.imprint'
 import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
-import { Route as ReadBookChapterRouteImport } from './routes/read.$book.$chapter'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,11 +24,6 @@ const IndexRoute = IndexRouteImport.update({
 const AppConfigDotjsRoute = AppConfigDotjsRouteImport.update({
   id: '/app-config.js',
   path: '/app-config.js',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotesRoute = NotesRouteImport.update({
-  id: '/notes',
-  path: '/notes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -53,85 +46,66 @@ const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
   path: '/legal/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ReadBookChapterRoute = ReadBookChapterRouteImport.update({
-  id: '/read/$book/$chapter',
-  path: '/read/$book/$chapter',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app-config.js': typeof AppConfigDotjsRoute
-  '/notes': typeof NotesRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/legal/imprint': typeof LegalImprintRoute
   '/legal/privacy': typeof LegalPrivacyRoute
-  '/read/$book/$chapter': typeof ReadBookChapterRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app-config.js': typeof AppConfigDotjsRoute
-  '/notes': typeof NotesRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/legal/imprint': typeof LegalImprintRoute
   '/legal/privacy': typeof LegalPrivacyRoute
-  '/read/$book/$chapter': typeof ReadBookChapterRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app-config.js': typeof AppConfigDotjsRoute
-  '/notes': typeof NotesRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/legal/imprint': typeof LegalImprintRoute
   '/legal/privacy': typeof LegalPrivacyRoute
-  '/read/$book/$chapter': typeof ReadBookChapterRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/app-config.js'
-    | '/notes'
     | '/settings'
     | '/sitemap.xml'
     | '/legal/imprint'
     | '/legal/privacy'
-    | '/read/$book/$chapter'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/app-config.js'
-    | '/notes'
     | '/settings'
     | '/sitemap.xml'
     | '/legal/imprint'
     | '/legal/privacy'
-    | '/read/$book/$chapter'
   id:
     | '__root__'
     | '/'
     | '/app-config.js'
-    | '/notes'
     | '/settings'
     | '/sitemap.xml'
     | '/legal/imprint'
     | '/legal/privacy'
-    | '/read/$book/$chapter'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppConfigDotjsRoute: typeof AppConfigDotjsRoute
-  NotesRoute: typeof NotesRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   LegalImprintRoute: typeof LegalImprintRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
-  ReadBookChapterRoute: typeof ReadBookChapterRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -148,13 +122,6 @@ declare module '@tanstack/react-router' {
       path: '/app-config.js'
       fullPath: '/app-config.js'
       preLoaderRoute: typeof AppConfigDotjsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notes': {
-      id: '/notes'
-      path: '/notes'
-      fullPath: '/notes'
-      preLoaderRoute: typeof NotesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -185,25 +152,16 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalPrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/read/$book/$chapter': {
-      id: '/read/$book/$chapter'
-      path: '/read/$book/$chapter'
-      fullPath: '/read/$book/$chapter'
-      preLoaderRoute: typeof ReadBookChapterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppConfigDotjsRoute: AppConfigDotjsRoute,
-  NotesRoute: NotesRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   LegalImprintRoute: LegalImprintRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
-  ReadBookChapterRoute: ReadBookChapterRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

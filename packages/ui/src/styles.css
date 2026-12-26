@@ -24,8 +24,8 @@
 :root {
   color-scheme: light;
   /* Shades of the brand color with a contrast of at least 4.5:1 on the backgrounds (WCAG AA). */
-  --brand-on-light: #cf2a5e;
-  --brand-on-dark: #ee5b86;
+  --brand-on-light: #b62d56;
+  --brand-on-dark: #ea688f;
   --brand: var(--brand-on-light);
   --on-brand: #ffffff;
   --surface: #fafafb;

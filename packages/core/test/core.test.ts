@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  decodeNote,
-  encodeNote,
+  decodeProfile,
+  encodeProfile,
   heads,
-  MAX_NOTE_LENGTH,
+  MAX_NAME_LENGTH,
   resolveDocument,
   type Version,
 } from "../src/index.ts";
@@ -12,7 +12,7 @@ const version = (id: string, createdAt: number, extra: Partial<Version> = {}): V
   id,
   createdAt,
   documentId: "d",
-  kind: "note",
+  kind: "profile",
   parentId: null,
   mergeParentId: null,
   ownerId: "",
@@ -52,17 +52,17 @@ describe("history", () => {
   test("no versions, no document", () => expect(resolveDocument([])).toBeNull());
 });
 
-describe("notes", () => {
+describe("profile", () => {
   test("round trip", () => {
-    const note = { title: "T", body: "B", ref: "genesis/1" };
-    expect(decodeNote(encodeNote(note))).toEqual(note);
+    expect(decodeProfile(encodeProfile({ name: "Ada" }))).toEqual({ name: "Ada" });
   });
   test("tolerates broken content", () => {
-    expect(decodeNote("nope")).toEqual({ title: "", body: "", ref: null });
-    expect(decodeNote("null")).toEqual({ title: "", body: "", ref: null });
+    expect(decodeProfile("nope")).toEqual({ name: "" });
+    expect(decodeProfile("null")).toEqual({ name: "" });
+    expect(decodeProfile('{"name":1}')).toEqual({ name: "" });
   });
-  test("rejects oversized notes", () => {
-    const body = "x".repeat(MAX_NOTE_LENGTH + 1);
-    expect(() => encodeNote({ title: "", body, ref: null })).toThrow(RangeError);
+  test("rejects a name that is too long", () => {
+    const name = "x".repeat(MAX_NAME_LENGTH + 1);
+    expect(() => encodeProfile({ name })).toThrow(RangeError);
   });
 });

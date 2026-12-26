@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { Version } from "@repo/core";
 import {
   DocumentStore,
-  LocalContent,
   migrate,
   type RemoteStore,
   Settings,
@@ -167,21 +166,6 @@ describe("sync", () => {
   test("does nothing while signed out", async () => {
     const { engine } = await device(fakeServer().remote, { id: "" });
     expect(await engine.sync()).toEqual({ pushed: 0, pulled: 0 });
-  });
-});
-
-describe("content", () => {
-  const pack = { version: 2, chapters: [{ book: "b", number: 1, title: "T", verses: ["v"] }] };
-
-  test("installs once and reads back", async () => {
-    const db = createBunDriver();
-    await migrate(db);
-    const content = new LocalContent(db);
-    await content.install(pack);
-    await content.install({ version: 1, chapters: [] });
-    expect(await content.listChapters()).toEqual([{ book: "b", number: 1, title: "T" }]);
-    expect((await content.getChapter("b", 1))?.verses).toEqual(["v"]);
-    expect(await content.getChapter("b", 2)).toBeNull();
   });
 });
 

@@ -28,6 +28,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: app
+      args: { COMMIT_SHA: "${COMMIT_SHA:-}" }
     restart: unless-stopped
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -45,6 +46,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: website
+      args: { COMMIT_SHA: "${COMMIT_SHA:-}" }
     restart: unless-stopped
     ports:
       - "${WEBSITE_PORT:-3001}:8080"

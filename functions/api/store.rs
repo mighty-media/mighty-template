@@ -5,8 +5,8 @@ use tokio_postgres::types::Type;
 use tokio_postgres::{Client, Row, Transaction};
 
 pub const MAX_PUSH: usize = 100;
-/// `MAX_NOTE_LENGTH` in `packages/core` counts characters; four bytes each is the worst case,
-/// and JSON escaping of the note body adds some more.
+/// Room for long user texts (100,000 characters of four bytes plus JSON escaping), while a row
+/// stays small enough for one function execution.
 pub const MAX_CONTENT_BYTES: usize = 700_000;
 const PAGE_ROWS: i64 = 100;
 /// Keeps a response small enough for a synchronous function execution.

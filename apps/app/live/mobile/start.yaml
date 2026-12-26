@@ -1,0 +1,26 @@
+# The mobile app starts, saves the profile name and still has it after a restart. Run with
+#   maestro test -e APP_ID=<identifier> apps/app/live/mobile
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Your app starts here
+    timeout: 60000
+- tapOn: Settings
+- tapOn: Your name
+- inputText: Grace
+- hideKeyboard
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Saved
+    timeout: 30000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Your app starts here
+    timeout: 60000
+- tapOn: Settings
+- extendedWaitUntil:
+    visible: Grace
+    timeout: 30000

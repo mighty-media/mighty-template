@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(colorScheme, () => {
     test.use({ colorScheme });
-    for (const path of ["/", "/read/psalms/23", "/notes", "/settings", "/legal/privacy"]) {
+    for (const path of ["/", "/settings", "/legal/privacy"]) {
       test(`${path} works and is accessible`, async ({ page }) => {
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));

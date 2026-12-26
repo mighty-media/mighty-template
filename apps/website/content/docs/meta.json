@@ -2,6 +2,7 @@
   "pages": [
     "index",
     "new-app",
+    "planning",
     "architecture",
     "data-and-sync",
     "backend",

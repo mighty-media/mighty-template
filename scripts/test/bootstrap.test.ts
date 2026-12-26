@@ -94,7 +94,7 @@ function fake({
 
 describe("bootstrap", () => {
   test("sets up a fresh repository", async () => {
-    const { api, writes } = fake({ secrets: ["GROQ_API_KEY"] });
+    const { api, writes } = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"] });
     expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([]);
     const calls = writes.map((write) => write.call);
     expect(calls).toContain("POST git/refs");
@@ -115,7 +115,7 @@ describe("bootstrap", () => {
   });
 
   test("makes the key that brings releases back into dev, once", async () => {
-    const fresh = fake({ secrets: ["GROQ_API_KEY"] });
+    const fresh = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"] });
     const made = fakeKeys();
     await bootstrap(fresh.api, rulesets, made.keys);
     expect(fresh.writes).toContainEqual({
@@ -124,7 +124,11 @@ describe("bootstrap", () => {
     });
     expect(made.stored).toEqual(["sync/SYNC_KEY=PRIVATE"]);
 
-    const again = fake({ secrets: ["GROQ_API_KEY"], synced: true, existing: true });
+    const again = fake({
+      secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"],
+      synced: true,
+      existing: true,
+    });
     const none = fakeKeys();
     await bootstrap(again.api, rulesets, none.keys);
     expect(again.writes.some((write) => write.call === "POST keys")).toBe(false);
@@ -132,30 +136,43 @@ describe("bootstrap", () => {
   });
 
   test("keeps public issues open while there is no support portal", async () => {
-    const { api, writes } = fake({ portal: false, secrets: ["GROQ_API_KEY"] });
+    const { api, writes } = fake({
+      portal: false,
+      secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"],
+    });
     expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([
       "When the support portal runs, run this again to close public issues",
     ]);
     expect(writes.some((write) => write.call === "graphql")).toBe(false);
   });
 
-  test("requires the review for a reserve's keys too, but not for half of them", async () => {
+  test("requires the review only where two reviewers are set up", async () => {
     const rulesFor = async (secrets: string[]) => {
       const { api, writes } = fake({ secrets });
       await bootstrap(api, rulesets, fakeKeys().keys);
       return JSON.stringify(writes.find((write) => write.call === "POST rulesets")?.body);
     };
-    expect(await rulesFor(["NVIDIA_API_KEY"])).toContain("ai-consensus");
-    expect(await rulesFor(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"])).toContain(
+    const cloudflare = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"];
+    expect(await rulesFor(["NVIDIA_API_KEY", ...cloudflare])).toContain("ai-consensus");
+    expect(await rulesFor(["GROQ_API_KEY", "ANTHROPIC_API_KEY"])).toContain("ai-consensus");
+    expect(await rulesFor(["OPENROUTER_API_KEY", "NVIDIA_API_KEY"])).toContain("ai-consensus");
+    for (const alone of [
+      ["OPENROUTER_API_KEY"],
+      cloudflare,
+      ["NVIDIA_API_KEY", "CLOUDFLARE_API_TOKEN"],
+    ]) {
+      expect(await rulesFor(alone)).not.toContain("ai-consensus");
+    }
+    // Two secrets for Claude are still one reviewer.
+    expect(await rulesFor(["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"])).not.toContain(
       "ai-consensus",
     );
-    expect(await rulesFor(["CLOUDFLARE_API_TOKEN"])).not.toContain("ai-consensus");
   });
 
   test("updates what exists, and leaves the review rule out without a key", async () => {
     const { api, writes } = fake({ existing: true });
     const manual = await bootstrap(api, rulesets, fakeKeys().keys);
-    expect(manual).toEqual(["Add a reviewer key to the environment ai, then run this again"]);
+    expect(manual).toEqual(["Add two reviewer keys to the environment ai, then run this again"]);
     const calls = writes.map((write) => write.call);
     expect(calls).not.toContain("POST git/refs");
     expect(calls).toContain("PATCH labels/bug");
@@ -165,15 +182,9 @@ describe("bootstrap", () => {
     expect(JSON.stringify(rules)).not.toContain("ai-consensus");
   });
 
-  test("requires the AI review as soon as any reviewer has a key", async () => {
-    const { api, writes } = fake({ secrets: ["OPENROUTER_API_KEY"] });
-    await bootstrap(api, rulesets, fakeKeys().keys);
-    const rules = writes.find((write) => write.call === "POST rulesets")?.body;
-    expect(JSON.stringify(rules)).toContain("ai-consensus");
-  });
-
   test("goes on after a refused step and keeps dev when rules are refused", async () => {
-    const { api, writes } = fake({ refused: "rulesets", secrets: ["ANTHROPIC_API_KEY"] });
+    const secrets = ["ANTHROPIC_API_KEY", "GROQ_API_KEY"];
+    const { api, writes } = fake({ refused: "rulesets", secrets });
     const manual = await bootstrap(api, rulesets, fakeKeys().keys);
     expect(manual).toEqual(["Branch rules of dev"]);
     const settings = writes.find((write) => write.body.default_branch === "main")?.body;

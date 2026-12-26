@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  blockedMeanwhile,
   consensus,
   decide,
   discussionPrompt,
@@ -186,29 +187,45 @@ describe("free reviewers first, Claude when needed", () => {
   });
 
   test("lets Claude decide", () => {
-    expect(decide(split, claude("PASS"), false, 3)).toBe("pass");
-    expect(decide(agreed, claude("BLOCK"), true, 3)).toBe("block");
-    expect(decide(split, undefined, false, 2)).toBe("block");
-    expect(decide(agreed, undefined, true, 2)).toBe("pass");
+    expect(decide(split, claude("PASS"), false)).toBe("pass");
+    expect(decide(agreed, claude("BLOCK"), true)).toBe("block");
+    expect(decide(split, undefined, false)).toBe("block");
+    expect(decide(agreed, undefined, true)).toBe("pass");
     // Asked but silent: a release or sensitive change waits, elsewhere the blocks stand.
-    expect(decide(agreed, silent, true, 3)).toBe("none");
-    expect(decide(split, silent, false, 3)).toBe("block");
+    expect(decide(agreed, silent, true)).toBe("none");
+    expect(decide(split, silent, false)).toBe("block");
     const comment = renderComment("pass", split, split, [], claude("PASS"));
     expect(comment).toContain("## AI review: ✅ pass");
     expect(comment.indexOf("### Claude")).toBeLessThan(comment.indexOf("### Groq"));
   });
 
-  test("passes only with two verdicts where two reviewers are set up", () => {
+  test("passes only with two verdicts", () => {
     const one = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
-    expect(decide(one, undefined, false, 2)).toBe("none");
-    expect(decide(one, silent, false, 3)).toBe("none");
-    expect(decide(one, claude("PASS"), false, 3)).toBe("pass");
-    expect(decide([], claude("PASS"), true, 3)).toBe("none");
-    // One verdict is enough to block, and to pass where nobody else is set up.
-    expect(decide([], claude("BLOCK"), true, 3)).toBe("block");
-    expect(decide([free("Groq", "BLOCK")], undefined, false, 2)).toBe("block");
-    expect(decide([agreed[0] as Review], undefined, false, 1)).toBe("pass");
-    expect(decide([], claude("PASS"), true, 1)).toBe("pass");
+    expect(decide(one, undefined, false)).toBe("none");
+    expect(decide(one, silent, false)).toBe("none");
+    expect(decide(one, claude("PASS"), false)).toBe("pass");
+    expect(decide([], claude("PASS"), true)).toBe("none");
+    // Where only one reviewer is set up at all, too.
+    expect(decide([agreed[0] as Review], undefined, false)).toBe("none");
+    // One verdict is enough to block.
+    expect(decide([], claude("BLOCK"), true)).toBe("block");
+    expect(decide([free("Groq", "BLOCK")], undefined, false)).toBe("block");
+  });
+
+  test("lets no late pass hide a block", () => {
+    const status = (id: number, state: string, context = "ai-consensus") => ({
+      id,
+      state,
+      context,
+    });
+    const blocked = [status(2, "failure"), status(1, "success")];
+    expect(blockedMeanwhile([], blocked)).toBe(true);
+    expect(blockedMeanwhile([status(1, "success")], blocked)).toBe(true);
+    // A block that was there at the start is what this run may replace.
+    expect(blockedMeanwhile(blocked, blocked)).toBe(false);
+    // The newest one counts, and only that of the reviewers.
+    expect(blockedMeanwhile([], [status(3, "success"), status(2, "failure")])).toBe(false);
+    expect(blockedMeanwhile([], [status(4, "failure", "gate"), status(3, "error")])).toBe(false);
   });
 
   test("shows Claude the opinions, when there are any", () => {

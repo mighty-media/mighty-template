@@ -15,6 +15,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { github } from "./lib/github.ts";
 import {
+  blockedMeanwhile,
+  CONSENSUS,
+  type CommitStatus,
   decide,
   discussionPrompt,
   escalation,
@@ -231,6 +234,8 @@ async function reviewPull(number: number): Promise<boolean> {
   const diff = await api.diff(number);
   const base = pull.base.ref;
   const files = touchedPaths(await api.all<ListedFile>(`pulls/${number}/files`));
+  const statuses = () => api.get<CommitStatus[]>(`commits/${pull.head.sha}/statuses?per_page=100`);
+  const before = await statuses();
   const free = await freeReviewers();
   const claudeReviewer = await judge();
   // Looked up first, so that a failed lookup stops before any quota is spent.
@@ -289,7 +294,7 @@ async function reviewPull(number: number): Promise<boolean> {
   const silentClaude = !!claudeReview && !claudeReview.verdict;
 
   const configured = free.length + (claudeReviewer ? 1 : 0);
-  const result = overruled ? "pass" : decide(final, claudeReview, needed, configured);
+  const result = overruled ? "pass" : decide(final, claudeReview, needed);
   const stale = !overruled && pull.labels.some((label) => label.name === OVERRIDE_LABEL);
   const unanswered = silentClaude && needed;
   const notes = [
@@ -303,8 +308,12 @@ async function reviewPull(number: number): Promise<boolean> {
     ...(unanswered
       ? ["Claude has to read this change and did not answer: run the check again."]
       : []),
-    ...(result === "none" && !unanswered && configured > 1
-      ? ["A change passes only with two verdicts: run the check again, or let a person decide."]
+    ...(result === "none" && !unanswered && configured
+      ? [
+          configured < VERDICTS_NEEDED
+            ? "A change passes only with two verdicts: add a second reviewer key, or let a person decide."
+            : "A change passes only with two verdicts: run the check again, or let a person decide.",
+        ]
       : []),
     ...(claudeReviewer && !claudeReview
       ? ["Claude was not needed: the free reviewers agree and nothing sensitive changed."]
@@ -312,10 +321,15 @@ async function reviewPull(number: number): Promise<boolean> {
     ...(configured
       ? []
       : [
-          "No reviewer is configured. Add the secret `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
+          "No reviewer is configured. Add two of the secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
         ]),
   ];
-  // A newer push has its own run: one that finishes late must not overwrite that comment.
+  // A run that finishes late must not undo a newer one: not the block it gave, and not the comment
+  // of a newer push.
+  if (!overruled && result !== "block" && blockedMeanwhile(before, await statuses())) {
+    console.log("::warning::Another run blocked this commit meanwhile; its verdict stands");
+    return false;
+  }
   const { head } = await api.get<Pull>(`pulls/${number}`);
   if (head.sha === pull.head.sha) {
     await postComment(number, renderComment(result, first, final, notes, claudeReview));
@@ -326,7 +340,7 @@ async function reviewPull(number: number): Promise<boolean> {
     const missing = unanswered ? "Claude did not answer" : "Too few reviewers answered";
     await api.send("POST", `statuses/${pull.head.sha}`, {
       state,
-      context: "ai-consensus",
+      context: CONSENSUS,
       description: overruled
         ? "Overruled by a maintainer"
         : result === "none"

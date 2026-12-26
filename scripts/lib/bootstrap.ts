@@ -4,6 +4,7 @@
  * that the plan or account does not allow is reported instead of stopping the rest.
  */
 import type { GitHub } from "./github.ts";
+import { VERDICTS_NEEDED } from "./review.ts";
 import { LABELS } from "./stages.ts";
 
 export interface Ruleset {
@@ -34,16 +35,15 @@ export interface Keys {
   store(environment: string, name: string, value: string): Promise<void>;
 }
 
-/** The reviewer keys, without which the status "ai-consensus" can never appear. */
-const REVIEWER_SECRETS = [
-  "GROQ_API_KEY",
-  "OPENROUTER_API_KEY",
-  "NVIDIA_API_KEY",
-  "CLAUDE_CODE_OAUTH_TOKEN",
-  "ANTHROPIC_API_KEY",
-];
-/** Cloudflare needs both to answer at all. */
-const CLOUDFLARE_SECRETS = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"];
+/** How many reviewers of the AI review these secrets of the environment `ai` set up. */
+const reviewers = (names: ReadonlySet<string>): number =>
+  [
+    names.has("GROQ_API_KEY"),
+    names.has("OPENROUTER_API_KEY"),
+    names.has("NVIDIA_API_KEY"),
+    names.has("CLOUDFLARE_API_TOKEN") && names.has("CLOUDFLARE_ACCOUNT_ID"),
+    names.has("CLAUDE_CODE_OAUTH_TOKEN") || names.has("ANTHROPIC_API_KEY"),
+  ].filter(Boolean).length;
 
 async function ensureBranches(github: GitHub): Promise<void> {
   const repository = await github.get<{ default_branch: string }>("");
@@ -95,13 +95,9 @@ async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
   await keys.store("sync", "SYNC_KEY", privateKey);
 }
 
-async function hasReviewer(github: GitHub): Promise<boolean> {
+async function hasReviewers(github: GitHub): Promise<boolean> {
   const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/ai/secrets");
-  const names = new Set(secrets.map((secret) => secret.name));
-  return (
-    REVIEWER_SECRETS.some((name) => names.has(name)) ||
-    CLOUDFLARE_SECRETS.every((name) => names.has(name))
-  );
+  return reviewers(new Set(secrets.map((secret) => secret.name))) >= VERDICTS_NEEDED;
 }
 
 /** Whether the public support portal is set up, which takes over ideas and bugs. */
@@ -125,7 +121,7 @@ async function restrictIssues(github: GitHub): Promise<void> {
   );
 }
 
-/** Without a reviewer key the check "ai-consensus" would block every merge. */
+/** With fewer than two reviewers the check "ai-consensus" could never pass. */
 export function withoutReview(ruleset: Ruleset): Ruleset {
   const rules = ruleset.rules.map((rule) => {
     const checks = rule.parameters?.required_status_checks;
@@ -185,8 +181,8 @@ export async function bootstrap(
     await step(`Environment ${name}`, () => ensureEnvironment(github, name, branch));
   }
   await step("Key that brings releases back into dev", () => ensureSyncKey(github, keys));
-  const review = await hasReviewer(github).catch(() => false);
-  if (!review) manual.push("Add a reviewer key to the environment ai, then run this again");
+  const review = await hasReviewers(github).catch(() => false);
+  if (!review) manual.push("Add two reviewer keys to the environment ai, then run this again");
   let protectedBranches = true;
   for (const ruleset of rulesets) {
     const rules = review ? ruleset : withoutReview(ruleset);

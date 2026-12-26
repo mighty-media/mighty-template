@@ -116,9 +116,9 @@ allow free models that may train on your inputs under
 [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy); for a public repository
 that is fine.
 
-After adding a reviewer key or the support portal, run `bun run bootstrap` again: the branch rules
-then require the AI review, and GitHub issues close to the public, so that users write to the
-portal.
+A change passes the AI review only with two verdicts, so set up at least two reviewers. After
+adding their keys or the support portal, run `bun run bootstrap` again: the branch rules then require
+the AI review, and GitHub issues close to the public, so that users write to the portal.
 
 ## 8. Check that it works
 

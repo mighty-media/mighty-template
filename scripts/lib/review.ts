@@ -212,20 +212,37 @@ function opinion(free: readonly Review[], claude: Review | undefined, needed: bo
   return consensus(free);
 }
 
-/**
- * The outcome. One verdict is enough to block, but a change passes only with two, or with one where
- * only one reviewer is `configured`.
- */
+/** The outcome. One verdict is enough to block, but a change passes only with two. */
 export function decide(
   free: readonly Review[],
   claude: Review | undefined,
   needed: boolean,
-  configured: number,
 ): Result {
   const result = opinion(free, claude, needed);
   if (result !== "pass") return result;
   const verdicts = answered(claude ? [claude, ...free] : free).length;
-  return verdicts >= Math.min(VERDICTS_NEEDED, configured) ? "pass" : "none";
+  return verdicts >= VERDICTS_NEEDED ? "pass" : "none";
+}
+
+/** The commit status that says whether the reviewers let a change pass. */
+export const CONSENSUS = "ai-consensus";
+
+/** A commit status as GitHub lists them, newest first. */
+export interface CommitStatus {
+  readonly id: number;
+  readonly context: string;
+  readonly state: string;
+}
+
+/**
+ * Whether another run blocked the commit while this one was at work. That verdict stands: a run that
+ * finishes late must not pass what a newer one blocked.
+ */
+export function blockedMeanwhile(before: readonly CommitStatus[], after: readonly CommitStatus[]) {
+  const latest = (statuses: readonly CommitStatus[]) =>
+    statuses.find((status) => status.context === CONSENSUS);
+  const now = latest(after);
+  return now?.state === "failure" && now.id !== latest(before)?.id;
 }
 
 /** A changed file as GitHub lists it; unlike a diff header, the names are never quoted. */

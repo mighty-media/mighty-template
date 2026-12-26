@@ -40,3 +40,21 @@ export async function openRelease(
   });
   return created.number;
 }
+
+/**
+ * Starts the AI review of the release, which opening a pull request from a workflow does not do.
+ * Until the first release has brought the review to the default branch, GitHub does not know it
+ * and answers 404: then there is nothing to start, and that is not a failure.
+ */
+export async function startReview(github: GitHub, number: number): Promise<boolean> {
+  try {
+    await github.send("POST", "actions/workflows/review.yml/dispatches", {
+      ref: "dev",
+      inputs: { pr: String(number) },
+    });
+    return true;
+  } catch (error) {
+    if (!(error as Error).message.includes("HTTP 404")) throw error;
+    return false;
+  }
+}

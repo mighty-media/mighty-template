@@ -24,7 +24,14 @@ const item = (name: string, updatedAt: string) => ({
 });
 
 /** A fake of both `gh` clients: records mutations, answers queries from the given data. */
-function fake(options: { exists: boolean; issues: IssueNode[] }) {
+function fake(options: {
+  exists: boolean;
+  issues: IssueNode[];
+  /** The board is only on the second page of the owner's projects. */
+  paged?: boolean;
+  /** The token may not link the board to the repository. */
+  linkRefused?: boolean;
+}) {
   const calls: { kind: string; input: Record<string, unknown> }[] = [];
   const project = {
     id: "P1",
@@ -36,9 +43,11 @@ function fake(options: { exists: boolean; issues: IssueNode[] }) {
   };
   const data = (query: string, variables: Record<string, unknown>) => {
     if (query === QUERIES.find) {
-      const nodes = options.exists ? [project] : [];
-      const owner = { id: "O1", login: "owner", __typename: "Organization" };
-      return { repository: { id: "R1", visibility: "PUBLIC", owner, projectsV2: { nodes } } };
+      const last = !options.paged || variables.after === "page-2";
+      const nodes = options.exists && last ? [project] : [];
+      const projectsV2 = { pageInfo: { hasNextPage: !last, endCursor: "page-2" }, nodes };
+      const owner = { id: "O1", login: "owner", __typename: "Organization", projectsV2 };
+      return { repository: { id: "R1", visibility: "PUBLIC", owner } };
     }
     if (query === QUERIES.create) return { createProjectV2: { projectV2: project } };
     if (query === QUERIES.columns)
@@ -56,6 +65,8 @@ function fake(options: { exists: boolean; issues: IssueNode[] }) {
     if (args[0] === "graphql") {
       const kind = Object.entries(QUERIES).find(([, query]) => query === body.query)?.[0] ?? "?";
       calls.push({ kind, input: body.variables });
+      if (kind === "link" && options.linkRefused)
+        return { code: 1, out: "", err: "gh: Resource not accessible by personal access token" };
       return { code: 0, out: JSON.stringify({ data: data(body.query, body.variables) }), err: "" };
     }
     const path = args.find((arg) => arg.includes("/")) as string;
@@ -96,16 +107,35 @@ describe("project board", () => {
       "create",
       "columns",
       "describe",
+      "link",
       "POST orgs/owner/projectsV2/7/views",
       "issues",
       "issues",
       "add",
       "move",
     ]);
+    // Creating needs rights on the owner's projects only, not on the repository.
+    expect(calls.find((call) => call.kind === "create")?.input).toEqual({
+      ownerId: "O1",
+      title: "app board",
+    });
     expect(calls.find((call) => call.kind === "describe")?.input).toMatchObject({ public: true });
     const options = calls.find((call) => call.kind === "columns")?.input.options;
     expect((options as { name: string }[]).map((option) => option.name)).toContain("On dev");
     expect(calls.at(-1)?.input).toMatchObject({ itemId: "item-new", optionId: "option-Ready" });
+  });
+
+  test("looks through all projects of the owner, linked to the repository or not", async () => {
+    const { api, calls } = fake({ exists: true, paged: true, issues: [] });
+    await syncBoard(api, api, "owner/app");
+    expect(calls.map((call) => call.kind)).toEqual(["find", "find", "issues", "issues"]);
+    expect(calls[1]?.input).toMatchObject({ after: "page-2" });
+  });
+
+  test("keeps the board in step when the token may not link it to the repository", async () => {
+    const { api, calls } = fake({ exists: false, linkRefused: true, issues: [node({})] });
+    await syncBoard(api, api, "owner/app");
+    expect(calls.map((call) => call.kind)).toContain("move");
   });
 
   test("follows a card a person moved", async () => {

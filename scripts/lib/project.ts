@@ -16,17 +16,27 @@ const STATUS_FIELD = `field(name: "Status") {
 const PROJECT = `id number url title closed ${STATUS_FIELD}`;
 
 export const QUERIES = {
-  find: `query($owner: String!, $name: String!) {
+  find: `query($owner: String!, $name: String!, $after: String) {
     repository(owner: $owner, name: $name) {
       id
       visibility
-      owner { id login __typename }
-      projectsV2(first: 50) { nodes { ${PROJECT} } }
+      owner {
+        id login __typename
+        ... on ProjectV2Owner {
+          projectsV2(first: 50, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            nodes { ${PROJECT} }
+          }
+        }
+      }
     }
   }`,
-  create: `mutation($ownerId: ID!, $repositoryId: ID!, $title: String!) {
-    createProjectV2(input: { ownerId: $ownerId, repositoryId: $repositoryId, title: $title }) {
-      projectV2 { ${PROJECT} }
+  create: `mutation($ownerId: ID!, $title: String!) {
+    createProjectV2(input: { ownerId: $ownerId, title: $title }) { projectV2 { ${PROJECT} } }
+  }`,
+  link: `mutation($projectId: ID!, $repositoryId: ID!) {
+    linkProjectV2ToRepository(input: { projectId: $projectId, repositoryId: $repositoryId }) {
+      repository { id }
     }
   }`,
   columns: `mutation($fieldId: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]!) {
@@ -93,8 +103,15 @@ interface Project {
 interface Repository {
   id: string;
   visibility: "PUBLIC" | "PRIVATE" | "INTERNAL";
-  owner: { id: string; login: string; __typename: string };
-  projectsV2: { nodes: Project[] };
+  owner: {
+    id: string;
+    login: string;
+    __typename: string;
+    projectsV2: {
+      pageInfo: { hasNextPage: boolean; endCursor: string };
+      nodes: Project[];
+    };
+  };
 }
 
 export interface IssueNode {
@@ -186,18 +203,32 @@ const toBoard = (project: Project, field: Field): Board => ({
   options: new Map(field.options.map((option) => [option.name, option.id])),
 });
 
+/**
+ * The repository and its board, if it has one. All projects of the owner count, not only those
+ * linked to the repository: linking needs rights on the repository, which the token need not have,
+ * and a board that is not found would be made a second time.
+ */
+async function findProject(projects: GitHub, repo: string, title: string) {
+  const [owner, name] = repo.split("/") as [string, string];
+  let after: string | null = null;
+  for (;;) {
+    const page: { repository: Repository } = await projects.graphql<{ repository: Repository }>(
+      QUERIES.find,
+      { owner, name, after },
+    );
+    const { nodes, pageInfo } = page.repository.owner.projectsV2;
+    const existing = nodes.find((project) => project.title === title && !project.closed);
+    if (existing || !pageInfo.hasNextPage) return { repository: page.repository, existing };
+    after = pageInfo.endCursor;
+  }
+}
+
 /** The board of this repository, created with all columns the first time. */
 export async function findOrCreateBoard(projects: GitHub, repo: string): Promise<Board> {
-  const [owner, name] = repo.split("/") as [string, string];
-  const { repository } = await projects.graphql<{ repository: Repository }>(QUERIES.find, {
-    owner,
-    name,
-  });
+  const [, name] = repo.split("/") as [string, string];
   const title = boardTitle(repo);
-  const existing = repository.projectsV2.nodes.find(
-    (project) => project.title === title && !project.closed,
-  );
-  const project = existing ?? (await createProject(projects, repository, title));
+  const { repository, existing } = await findProject(projects, repo, title);
+  const project = existing ?? (await createProject(projects, repository.owner.id, title));
   if (!project.field) throw new Error(`The project "${title}" has no Status field`);
   if (existing) return toBoard(project, project.field);
   const field = await setColumns(projects, project.field.id);
@@ -206,14 +237,10 @@ export async function findOrCreateBoard(projects: GitHub, repo: string): Promise
   return toBoard(project, field);
 }
 
-async function createProject(
-  projects: GitHub,
-  repository: Repository,
-  title: string,
-): Promise<Project> {
+async function createProject(projects: GitHub, ownerId: string, title: string): Promise<Project> {
   const answer = await projects.graphql<{ createProjectV2: { projectV2: Project } }>(
     QUERIES.create,
-    { ownerId: repository.owner.id, repositoryId: repository.id, title },
+    { ownerId, title },
   );
   return answer.createProjectV2.projectV2;
 }
@@ -231,7 +258,7 @@ async function setColumns(projects: GitHub, fieldId: string): Promise<Field> {
   return answer.updateProjectV2Field.projectV2Field;
 }
 
-/** Visibility like the repository, and a board view. Neither is worth failing for. */
+/** Visibility like the repository, the link to it and a board view. None is worth failing for. */
 async function publish(projects: GitHub, repository: Repository, project: Project, name: string) {
   const optional = async (what: string, task: () => Promise<unknown>) => {
     await task().catch((error) => console.log(`::warning::${what}: ${error.message}`));
@@ -242,6 +269,9 @@ async function publish(projects: GitHub, repository: Repository, project: Projec
       public: repository.visibility === "PUBLIC",
       about: `What is planned, being built and released in ${name}`,
     }),
+  );
+  await optional("Could not link the board; add it by hand under the repository's Projects", () =>
+    projects.graphql(QUERIES.link, { projectId: project.id, repositoryId: repository.id }),
   );
   // Only organisations can create views through the API; others add "Board" by hand.
   if (repository.owner.__typename !== "Organization") return;

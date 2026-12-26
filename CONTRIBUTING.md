@@ -52,8 +52,8 @@ and a person approves it.
   `x` changes when something breaks for those users or their data.
 - **What a release does:** a tag and notes on GitHub, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.
-- **After the release:** close the milestone and set the next version in the first pull request of
-  the next one.
+- **After the release:** the workflow closes the milestone. Set the next version only when its
+  milestone is complete: a new version that reaches `main` is released at once.
 
 ## Before you push
 

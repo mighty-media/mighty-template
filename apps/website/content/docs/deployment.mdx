@@ -1,0 +1,14 @@
+---
+title: Deployment
+description: Publish the website and the app with Appwrite Sites.
+---
+
+Create two sites from the same repository, both with install command `bun install`.
+
+| Site | Framework | Build command | Output |
+|---|---|---|---|
+| App | TanStack Start | `bun --filter @app/app build` | `apps/app/.output` |
+| Website | Static | `bun --filter @app/website build` | `apps/website/dist/client` |
+
+Set the `VITE_APPWRITE_*` variables on the app site. `main` is production; point preview
+deployments at `dev`.

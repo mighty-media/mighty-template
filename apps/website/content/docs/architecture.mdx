@@ -1,0 +1,47 @@
+---
+title: Architecture
+description: The stack, the folders and why each choice was made.
+---
+
+## Stack
+
+| Area | Choice | Why |
+|---|---|---|
+| Web framework | TanStack Start, React | Server rendering for public pages, plain client rendering inside the native app, typed routes |
+| Docs | Fumadocs | Good-looking docs with search, as static files |
+| Desktop and mobile | Tauri 2 | The same web UI, small binaries, explicit permissions |
+| Local data | SQLite everywhere | One query language and one schema on all platforms |
+| Backend | Appwrite | Accounts, row permissions and functions, self-hostable |
+| Backend code | Rust | Appwrite Functions for what a client must not do |
+| Styling | Tailwind, shadcn-style components, Tabler Icons | Code you own |
+| Tooling | Bun, Biome, Playwright | Few tools |
+
+## Folders
+
+```text
+apps/website        marketing pages and docs, prerendered
+apps/app            the product: web (server rendered) and native (static)
+  src-tauri         native shell
+packages/core       domain types and rules, no dependencies
+packages/data       SQLite drivers, version history, sync
+packages/platform   device features
+packages/ui         design tokens and components
+packages/three      3D scenes that stay light on phones
+functions           Appwrite Functions in Rust
+```
+
+## Rules
+
+- `core`, `data` and `platform` never import React. The UI could be replaced without touching them.
+- Only `data` talks to SQLite or Appwrite tables. Only `platform` asks which shell it runs in.
+- No TanStack Start server functions for app logic: the native app has no server.
+
+## One route, two sources
+
+`apps/app/src/lib/content.ts` picks the source with `createIsomorphicFn`. The web server reads the
+content pack and returns finished HTML. Browser and native app read the same content from SQLite.
+Private data is wrapped in `ClientOnly`, so a server never renders it.
+
+## Not included on purpose
+
+Next.js, Expo, Ionic, TanStack DB, peer to peer, video hosting and end-to-end encryption.

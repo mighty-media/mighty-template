@@ -1,0 +1,20 @@
+---
+title: Backend
+description: Set up Appwrite for accounts and sync.
+---
+
+Tested version target: Appwrite 2.8.2, self-hosted.
+
+1. Create a project and copy `.env.example` to `.env`. Fill in the endpoint and project id.
+2. Under **Platforms**, add a web platform for `localhost` and one for your domain. For the native
+   app, also allow `tauri://localhost` and `tauri.localhost` (Windows and Android).
+3. Create an API key with the scopes for databases and tables, set `APPWRITE_API_KEY` in `.env`,
+   and run `bun run appwrite:provision`.
+4. Self-hosted: add `rust-1.100` to `_APP_FUNCTIONS_RUNTIMES` and restart Appwrite.
+5. Create a function `delete-account` from `functions/delete-account` with runtime Rust, entrypoint
+   `main.rs`, execute access `users`, and the scopes `rows.read`, `rows.write` and `users.write`.
+
+## Who can read what
+
+Row security is on. A client can only create rows that its own user may read and delete. Nobody may
+update a row. Appwrite itself can read the data: this is transport encryption, not end to end.

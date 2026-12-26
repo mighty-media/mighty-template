@@ -34,7 +34,7 @@ const HOLD_LABELS = ["hold", "needs: human"];
  * `scripts/` belongs to the gates or runs with deployment keys.
  */
 const PROTECTED =
-  /^(\.github\/|scripts\/|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|appwrite\.review\.json$|biome\.json$|bunfig\.toml$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
+  /^(\.github\/|scripts\/|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|appwrite\.review\.json$|biome\.json$|bunfig\.toml$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
 const TEST_FILE = /(\.(test|spec)\.tsx?$|(^|\/)tests?(\.rs$|\/)|(^|\/)(e2e|live)\/)/;
 
 /** Changing or deleting existing tests could hide a problem; adding tests cannot. */

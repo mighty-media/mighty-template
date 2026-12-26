@@ -92,7 +92,7 @@ export function consensus(reviews: readonly Review[]): "pass" | "block" | "none"
 const SKIPPED = /(^|\/)(bun\.lock|Cargo\.lock|routeTree\.gen\.ts)$|\.(svg|png|ico|icns|woff2?)$/;
 /** Files where a mistake costs the most, so they are kept when the diff must be shortened. */
 const SENSITIVE =
-  /^(\.github\/|functions\/|appwrite\/|deploy\/|scripts\/|packages\/data\/src\/|CLAUDE\.md|VALUES\.md)/;
+  /^(\.github\/|functions\/|appwrite\/|deploy\/|scripts\/|packages\/data\/src\/|AGENTS\.md|CLAUDE\.md|VALUES\.md)/;
 
 export const isSensitive = (files: readonly string[]) => files.some((file) => SENSITIVE.test(file));
 

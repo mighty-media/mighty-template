@@ -1,6 +1,6 @@
 # Review rules
 
-Judge every change against these rules. CLAUDE.md and VALUES.md apply too.
+Judge every change against these rules. AGENTS.md and VALUES.md apply too.
 
 1. Values: love, faith and hope. No dark patterns, addictive mechanics or misleading texts. AI
    content is labelled. Bible texts only from licensed sources with a reference, never generated.
@@ -21,7 +21,7 @@ Judge every change against these rules. CLAUDE.md and VALUES.md apply too.
 8. Architecture: `core` imports nothing, `data` and `platform` have no React, the UI never writes
    SQL or calls the backend directly, features do not import each other.
 9. Compatibility: migrations only add, and installed apps of the previous release keep working.
-10. Clean code (see CLAUDE.md): small functions with one job, clear names, KISS, YAGNI, DRY,
+10. Clean code (see AGENTS.md): small functions with one job, clear names, KISS, YAGNI, DRY,
     SOLID, separation of concerns; comments say why; errors are values with fixed codes; no magic
     numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test

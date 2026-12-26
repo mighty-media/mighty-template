@@ -29,6 +29,7 @@ describe("auto merge", () => {
   test("keeps rules, migrations and existing tests for people", () => {
     const guarded = [
       file(".github/workflows/ci.yml"),
+      file("AGENTS.md"),
       file("CLAUDE.md"),
       file("appwrite/migrations/0002_x.sql", "added"),
       file("scripts/lib/automerge.ts"),

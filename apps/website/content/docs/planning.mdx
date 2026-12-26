@@ -24,7 +24,7 @@ look and nothing to copy by hand.
 A pull request names its issue with `Issue: #12` or `Closes #12`, and merging it closes the
 issue. Write `Refs #12` for only a part of it. A spec names its issue in its file name,
 `specs/0012-….md`. You can also drag a card on the board: the label follows. Whatever changed last
-wins.
+wins. Only merged work stays **On dev** until it is released.
 
 ## 📋 Set up the board
 
@@ -47,6 +47,10 @@ It creates the project "`<repository>` board" with all columns, adds every issue
 keeps both in step. Organisations get a board view; in a personal account add it once with
 **+ New view → Board**. The board is found by its name among the owner's projects. If the token may
 not link it to the repository, add it once under **Projects → Link a project**.
+
+GitHub's own board workflows are not needed, because the sync adds and moves the cards. Turn
+**Item closed** and **Pull request merged** off (in the board: **⋯ → Workflows**), or cards jump to
+Done and back.
 
 ## 🚀 Releases
 

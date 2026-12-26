@@ -31,7 +31,10 @@ export function reconcile(issue: Tracked): Step[] {
   const wanted = columnOf(issue.labels, issue.open);
   const { column, movedAt } = issue.card ?? { column: null, movedAt: null };
   if (column === wanted) return [];
-  const moved = column !== null && movedAt !== null && movedAt > issue.stagedAt;
+  // GitHub's own board workflows put every closed issue into Done. Merged work waits on dev until
+  // a release (or somebody removes its label), so that card goes back.
+  const waiting = column === "Done" && !issue.open && wanted === "On dev";
+  const moved = !waiting && column !== null && movedAt !== null && movedAt > issue.stagedAt;
   if (!moved) return [{ kind: "card", column: wanted }];
   // A column someone added by hand has no label: leave the card alone.
   if (!isColumn(column)) return [];

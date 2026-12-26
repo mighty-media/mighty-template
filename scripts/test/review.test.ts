@@ -126,11 +126,14 @@ describe("free reviewers first, Claude when needed", () => {
     expect(escalation({ ...harmless, free: both })).toEqual([]);
   });
 
-  test("calls Claude for a disagreement, a missing answer or a missing reviewer", () => {
+  test("calls Claude for a disagreement or too few verdicts", () => {
     expect(escalation({ ...harmless, free: split })).toEqual(["the free reviewers disagree"]);
-    const half = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
-    expect(escalation({ ...harmless, free: half })).toEqual(["OpenRouter did not answer"]);
-    expect(escalation({ ...harmless, free: [] })).toEqual(["there are not two free reviewers"]);
+    const missing: Review = { reviewer: "Groq", verdict: null };
+    const few = ["there are not two free verdicts"];
+    expect(escalation({ ...harmless, free: [missing, agreed[1] as Review] })).toEqual(few);
+    expect(escalation({ ...harmless, free: [] })).toEqual(few);
+    // A silent one is no reason once two others answered.
+    expect(escalation({ ...harmless, free: [missing, ...agreed] })).toEqual([]);
     expect(escalation({ ...harmless, always: true })).toEqual(["`REVIEW_CLAUDE` is `always`"]);
   });
 
@@ -183,16 +186,29 @@ describe("free reviewers first, Claude when needed", () => {
   });
 
   test("lets Claude decide", () => {
-    expect(decide(split, claude("PASS"), false)).toBe("pass");
-    expect(decide(agreed, claude("BLOCK"), true)).toBe("block");
-    expect(decide(split, undefined, false)).toBe("block");
-    expect(decide(agreed, undefined, true)).toBe("pass");
+    expect(decide(split, claude("PASS"), false, 3)).toBe("pass");
+    expect(decide(agreed, claude("BLOCK"), true, 3)).toBe("block");
+    expect(decide(split, undefined, false, 2)).toBe("block");
+    expect(decide(agreed, undefined, true, 2)).toBe("pass");
     // Asked but silent: a release or sensitive change waits, elsewhere the blocks stand.
-    expect(decide(agreed, silent, true)).toBe("none");
-    expect(decide(split, silent, false)).toBe("block");
+    expect(decide(agreed, silent, true, 3)).toBe("none");
+    expect(decide(split, silent, false, 3)).toBe("block");
     const comment = renderComment("pass", split, split, [], claude("PASS"));
     expect(comment).toContain("## AI review: ✅ pass");
     expect(comment.indexOf("### Claude")).toBeLessThan(comment.indexOf("### Groq"));
+  });
+
+  test("passes only with two verdicts where two reviewers are set up", () => {
+    const one = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
+    expect(decide(one, undefined, false, 2)).toBe("none");
+    expect(decide(one, silent, false, 3)).toBe("none");
+    expect(decide(one, claude("PASS"), false, 3)).toBe("pass");
+    expect(decide([], claude("PASS"), true, 3)).toBe("none");
+    // One verdict is enough to block, and to pass where nobody else is set up.
+    expect(decide([], claude("BLOCK"), true, 3)).toBe("block");
+    expect(decide([free("Groq", "BLOCK")], undefined, false, 2)).toBe("block");
+    expect(decide([agreed[0] as Review], undefined, false, 1)).toBe("pass");
+    expect(decide([], claude("PASS"), true, 1)).toBe("pass");
   });
 
   test("shows Claude the opinions, when there are any", () => {
@@ -231,6 +247,16 @@ describe("a service that refuses", () => {
     expect(failure("OpenRouter", 401, answer("Bad key sk-or-v1-0123456789abcdef"))).toBe(
       "OpenRouter answered 401: Bad key …",
     );
+    expect(failure("NVIDIA", 401, answer("Bad key nvapi-0123456789abcdef"))).toBe(
+      "NVIDIA answered 401: Bad key …",
+    );
+  });
+
+  test("reads the words of Cloudflare and NVIDIA errors", () => {
+    const cloudflare = JSON.stringify({ success: false, errors: [{ message: "No neurons left" }] });
+    expect(failure("Cloudflare", 429, cloudflare)).toBe("Cloudflare answered 429: No neurons left");
+    const nvidia = JSON.stringify({ status: 404, title: "Not Found", detail: "Unknown model" });
+    expect(failure("NVIDIA", 404, nvidia)).toBe("NVIDIA answered 404: Unknown model");
   });
 
   test("names the provider behind OpenRouter and what it said", () => {

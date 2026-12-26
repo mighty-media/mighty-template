@@ -139,6 +139,19 @@ describe("bootstrap", () => {
     expect(writes.some((write) => write.call === "graphql")).toBe(false);
   });
 
+  test("requires the review for a reserve's keys too, but not for half of them", async () => {
+    const rulesFor = async (secrets: string[]) => {
+      const { api, writes } = fake({ secrets });
+      await bootstrap(api, rulesets, fakeKeys().keys);
+      return JSON.stringify(writes.find((write) => write.call === "POST rulesets")?.body);
+    };
+    expect(await rulesFor(["NVIDIA_API_KEY"])).toContain("ai-consensus");
+    expect(await rulesFor(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"])).toContain(
+      "ai-consensus",
+    );
+    expect(await rulesFor(["CLOUDFLARE_API_TOKEN"])).not.toContain("ai-consensus");
+  });
+
   test("updates what exists, and leaves the review rule out without a key", async () => {
     const { api, writes } = fake({ existing: true });
     const manual = await bootstrap(api, rulesets, fakeKeys().keys);

@@ -38,9 +38,12 @@ export interface Keys {
 const REVIEWER_SECRETS = [
   "GROQ_API_KEY",
   "OPENROUTER_API_KEY",
+  "NVIDIA_API_KEY",
   "CLAUDE_CODE_OAUTH_TOKEN",
   "ANTHROPIC_API_KEY",
 ];
+/** Cloudflare needs both to answer at all. */
+const CLOUDFLARE_SECRETS = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"];
 
 async function ensureBranches(github: GitHub): Promise<void> {
   const repository = await github.get<{ default_branch: string }>("");
@@ -94,7 +97,11 @@ async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
 
 async function hasReviewer(github: GitHub): Promise<boolean> {
   const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/ai/secrets");
-  return secrets.some((secret) => REVIEWER_SECRETS.includes(secret.name));
+  const names = new Set(secrets.map((secret) => secret.name));
+  return (
+    REVIEWER_SECRETS.some((name) => names.has(name)) ||
+    CLOUDFLARE_SECRETS.every((name) => names.has(name))
+  );
 }
 
 /** Whether the public support portal is set up, which takes over ideas and bugs. */

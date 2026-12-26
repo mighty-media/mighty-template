@@ -12,7 +12,9 @@ money, it says so.
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](apps/website/content/docs/self-hosting.mdx)).
 - For the AI review: free [Groq](https://console.groq.com/keys) and
-  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally Claude.
+  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally, as reserves,
+  [NVIDIA](https://build.nvidia.com/settings/api-keys) and
+  [Cloudflare Workers AI](https://dash.cloudflare.com/profile/api-tokens) keys, and Claude.
 
 ## 1. Make your copy
 
@@ -100,14 +102,15 @@ the website. Choose the branch `dev` for the test project and `main` for the oth
 
 In your repository: **Settings → Environments**.
 
-| Environment   | Add                                                                                                                                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
-| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                   |
-| `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
+| Environment   | Add                                                                                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                          |
+| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `NVIDIA_API_KEY`, `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY` |
+| `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx)      |
 
-Groq and a free model on OpenRouter review every pull request, and Claude reads only the ones they
-may not settle alone ([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
+Groq and a free model on OpenRouter review every pull request, NVIDIA and Cloudflare step in when
+one of them is silent, and Claude reads only the ones they may not settle alone
+([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
 free models need no credits (about 50 requests a day). If a review says `OpenRouter answered 404`,
 allow free models that may train on your inputs under
 [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy); for a public repository

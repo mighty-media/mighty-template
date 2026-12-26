@@ -21,6 +21,9 @@ export interface Verdict {
 
 export type Result = "pass" | "block" | "none";
 
+/** Verdicts a change needs to pass by itself, Claude's included. */
+export const VERDICTS_NEEDED = 2;
+
 export interface Review {
   readonly reviewer: string;
   /** `null` when the reviewer could not answer; `error` says why. */
@@ -123,24 +126,29 @@ export function waitSeconds(
 }
 
 /** Ids of accounts and keys, which services put into their errors: the logs here are public. */
-const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk)[-_][A-Za-z0-9_-]{8,}/g;
+const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk|nvapi)[-_][A-Za-z0-9_-]{8,}/g;
 const REASON_CHARS = 300;
 
-/**
- * Why a service refused, in its own words where its answer has them. OpenRouter often says only
- * "Provider returned error", so the provider it asked and that provider's words follow.
- */
-export function failure(service: string, status: number, body: string): string {
-  let reason = "";
+/** The words of an error answer: each service puts them elsewhere. */
+function reasonOf(body: string): string {
   try {
-    const error = JSON.parse(body)?.error;
-    reason = [error?.message, error?.metadata?.provider_name, error?.metadata?.raw]
+    // OpenAI-compatible services say `error`, Cloudflare `errors` and NVIDIA `detail`. OpenRouter
+    // often says only "Provider returned error", so the provider it asked and its words follow.
+    const { error, errors, detail } = JSON.parse(body);
+    const { provider_name, raw } = error?.metadata ?? {};
+    return [error?.message, provider_name, raw, errors?.[0]?.message, detail]
       .filter((part) => typeof part === "string" && part !== "")
       .join(": ");
   } catch {
     // Not every error is JSON; the status then has to do.
+    return "";
   }
-  const words = reason.replace(IDENTIFIERS, "…").replace(/\s+/g, " ").trim().slice(0, REASON_CHARS);
+}
+
+/** Why a service refused, in its own words where its answer has them. */
+export function failure(service: string, status: number, body: string): string {
+  const reason = reasonOf(body).replace(IDENTIFIERS, "…").replace(/\s+/g, " ").trim();
+  const words = reason.slice(0, REASON_CHARS);
   return words ? `${service} answered ${status}: ${words}` : `${service} answered ${status}`;
 }
 
@@ -189,10 +197,7 @@ export function escalation({ base, files, free, always }: Case): string[] {
     ...(always ? ["`REVIEW_CLAUDE` is `always`"] : []),
     ...(base === "main" ? ["it releases to `main`"] : []),
     ...(sensitive.length ? [`it changes ${listed(sensitive)}`] : []),
-    ...(free.length < 2 ? ["there are not two free reviewers"] : []),
-    ...free
-      .filter((review) => !review.verdict)
-      .map((review) => `${review.reviewer} did not answer`),
+    ...(answered(free).length < VERDICTS_NEEDED ? ["there are not two free verdicts"] : []),
     ...(verdicts.size > 1 ? ["the free reviewers disagree"] : []),
   ];
 }
@@ -201,14 +206,26 @@ export function escalation({ base, files, free, always }: Case): string[] {
  * Claude decides when it answered. When it was needed and did not, nothing merges by itself.
  * Otherwise a block of a free reviewer stands.
  */
+function opinion(free: readonly Review[], claude: Review | undefined, needed: boolean): Result {
+  if (claude?.verdict) return claude.verdict.verdict === "BLOCK" ? "block" : "pass";
+  if (claude && needed) return "none";
+  return consensus(free);
+}
+
+/**
+ * The outcome. One verdict is enough to block, but a change passes only with two, or with one where
+ * only one reviewer is `configured`.
+ */
 export function decide(
   free: readonly Review[],
   claude: Review | undefined,
   needed: boolean,
+  configured: number,
 ): Result {
-  if (claude?.verdict) return claude.verdict.verdict === "BLOCK" ? "block" : "pass";
-  if (claude && needed) return "none";
-  return consensus(free);
+  const result = opinion(free, claude, needed);
+  if (result !== "pass") return result;
+  const verdicts = answered(claude ? [claude, ...free] : free).length;
+  return verdicts >= Math.min(VERDICTS_NEEDED, configured) ? "pass" : "none";
 }
 
 /** A changed file as GitHub lists it; unlike a diff header, the names are never quoted. */

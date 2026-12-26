@@ -16,6 +16,8 @@ little risk. Out of scope: the rules that reviewers judge by.
 
 ## Behaviour
 
+[0079](0079-review-reserves.md) adds reserve reviewers and asks for two verdicts.
+
 1. Two free reviewers, Groq and a free model on OpenRouter, review every pull request and talk it
    over when one of them wants to block.
 2. Claude reads a pull request only when it goes into `main`, touches a sensitive file, the free

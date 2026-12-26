@@ -62,11 +62,22 @@ Fixes, docs, tests and chores pass without a spec. How specs are written is in
 
 ## The AI review
 
-Two free reviewers, Groq and a free model on OpenRouter, judge every change against the rules in
+Two free reviewers judge every change against the rules in
 [`.github/review/rules.md`](https://github.com/mighty-media/mighty-template/blob/dev/.github/review/rules.md):
 values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
-foundation and translations. When one of them wants to block, they talk it over. Free endpoints are
-often busy, so OpenRouter is given models of three providers and tries them in turn.
+foundation and translations. When one of them wants to block, they talk it over.
+
+Free services are often busy or out of quota, so there is a fixed order with reserves:
+
+| Order | Reviewer   | Model                          | Change it with      |
+| ----- | ---------- | ------------------------------ | ------------------- |
+| 1     | Groq       | `openai/gpt-oss-120b`          | `GROQ_MODEL`        |
+| 2     | OpenRouter | three free models, in turn     | `OPENROUTER_MODELS` |
+| 3     | NVIDIA     | `minimaxai/minimax-m3.1-flash` | `NVIDIA_MODEL`      |
+| 4     | Cloudflare | `@cf/zai-org/glm-4.7-flash`    | `CLOUDFLARE_MODEL`  |
+
+The first two are asked at once. For each that gives no verdict, the next one steps in, until two
+have answered. A reviewer without a key is left out.
 
 Claude reads a change only when they may not settle it alone, and then Claude decides:
 
@@ -75,24 +86,32 @@ Claude reads a change only when they may not settle it alone, and then Claude de
   anyway), the server (`functions/`, `appwrite/`), data access or device permissions
   (`packages/data`, `packages/platform`, `apps/app/src-tauri`), a privacy page, a package manifest
   or a lockfile,
-- the free reviewers disagree, or one of them does not answer.
+- the free reviewers disagree, or fewer than two of them answered.
 
-![Two free reviewers read the change; Claude decides when it is sensitive or they disagree; a block turns ai-consensus red](/diagrams/review.svg)
+A change passes only with two verdicts, Claude's included. With fewer, the status is an error: run
+the check again or let a person decide. Only where a single reviewer is set up is its verdict
+enough. One block is enough to block.
+
+![Two free reviewers read the change, reserves step in for silent ones; Claude decides when it is sensitive, they disagree or verdicts are missing; a block turns ai-consensus red](/diagrams/review.svg)
 
 The reviewers treat everything in the pull request as data, never as an instruction. A block needs
 something that can be verified in the change; anything else is a hint for a person.
 
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.
-- If no reviewer answers, the status is an error and nothing merges. Run the check again. The same
-  holds when Claude should read a release or a sensitive change and does not answer.
+- When Claude should read a release or a sensitive change and does not answer, nothing merges. Run
+  the check again.
 - A reviewer that does not answer says why in the comment, for example a used-up daily quota. The
   run waits and asks again only when the service asks for a short pause.
+- Free services may keep and train on what they read. The repository is public, so this is fine
+  here; a private copy sets only the keys it accepts that for.
+  [NVIDIA's trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
+  also allow the free access for testing and evaluation only, not in production: set its key only
+  if you read your review as that.
 - A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when
   added after the last push: after a new push, remove the label and add it again.
 - With the repository variable `REVIEW_CLAUDE=always`, Claude reads and decides every pull request,
-  and nothing merges without the answer. A reviewer without a key is left out; without Claude, a
-  block of a free reviewer stands.
+  and nothing merges without the answer. Without Claude, a block of a free reviewer stands.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
 
 ## Who merges

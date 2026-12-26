@@ -8,7 +8,7 @@ description: Every AI and every workflow that acts on the repository, and how to
 | AI | What it does | What it cannot do |
 | -- | ------------ | ----------------- |
 | Coding agents, such as Claude Code | Write changes on their own branches when a person asks, and follow `AGENTS.md` | Change the foundation on their own or merge into `main` |
-| AI review (Groq and Claude) | Reads pull requests that passed CI, except drafts, and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
+| AI review (Groq, a free model on OpenRouter, Claude when needed) | Reads pull requests that passed CI, except drafts, and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
 | Sourcery and AccessLint | Comment on code and accessibility | Block or merge |
 
 ## The workflows
@@ -38,7 +38,8 @@ wait. A person merges them. Codecov reports test coverage and blocks nothing.
 | Keep one pull request from merging | add the label `hold` |
 | Stop all automatic merges | set the repository variable `AUTO_MERGE=off` |
 | Stop the board and roadmap sync | set `BOARD_SYNC=off`; status labels keep moving |
-| Save Claude quota | set `REVIEW_CLAUDE=sensitive`: Claude then reads only risky changes and releases |
+| Have Claude read every pull request | set `REVIEW_CLAUDE=always`: Claude then decides every review |
+| Use other OpenRouter models | set `OPENROUTER_MODELS`; only free ones (`:free`) are used |
 | Overrule the AI review once | a maintainer adds the label `override: ai-review` after the last push |
 
 ## Keys

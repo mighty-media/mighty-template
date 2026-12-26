@@ -1,9 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   consensus,
+  decide,
   discussionPrompt,
+  escalation,
   fitDiff,
+  freeModels,
   isSensitive,
+  judgePrompt,
+  needsClaude,
   needsDiscussion,
   overruler,
   parseVerdict,
@@ -11,6 +16,7 @@ import {
   renderComment,
   splitDiff,
   systemPrompt,
+  touchedPaths,
   userPrompt,
 } from "../lib/review.ts";
 
@@ -70,8 +76,6 @@ describe("diff and prompts", () => {
     const fitted = fitDiff(diff, 300);
     expect(fitted.text).toContain("functions/api/store.rs");
     expect(fitted.omitted).toEqual(["bun.lock", "apps/app/src/big.ts"]);
-    expect(isSensitive(["apps/app/src/x.ts"])).toBe(false);
-    expect(isSensitive([".github/workflows/ci.yml"])).toBe(true);
   });
 
   test("marks releases and untrusted content", () => {
@@ -80,19 +84,129 @@ describe("diff and prompts", () => {
     expect(systemPrompt("rules", "dev")).toContain("verify in the diff itself");
     const pull = { title: "t", body: "b", base: "dev", diff: "d", omitted: ["x.svg"] };
     expect(userPrompt(pull)).toContain("Not shown (generated, binary or too large): x.svg");
+    expect(userPrompt(pull)).toContain("Do not claim that anything is missing");
     expect(discussionPrompt(pull, ok, [block, failed])).toContain('B: {"verdict":"BLOCK"');
   });
 
   test("renders a comment that cannot mention people or hide text", () => {
-    const comment = renderComment([pass, block], [pass, pass, failed], ["note"]);
+    const comment = renderComment("pass", [pass, block], [pass, pass, failed], ["note"]);
     expect(comment).toStartWith("<!-- ai-review -->");
     expect(comment).toContain("## AI review: ✅ pass");
     expect(comment).toContain("First opinions");
     expect(comment).not.toContain("@maintainer");
     expect(comment).not.toContain("<!-- this");
     const same = [block];
-    expect(renderComment(same, same, [])).not.toContain("First opinions");
-    expect(renderComment([failed], [failed], [])).toContain("⚠️ no review");
+    expect(renderComment("block", same, same, [])).not.toContain("First opinions");
+    expect(renderComment("none", [failed], [failed], [])).toContain("⚠️ no verdict");
+  });
+});
+
+describe("free reviewers first, Claude when needed", () => {
+  const free = (name: string, verdict: "PASS" | "BLOCK"): Review => ({
+    reviewer: name,
+    verdict: { ...ok, verdict },
+  });
+  const agreed = [free("Groq", "PASS"), free("OpenRouter", "PASS")];
+  const split = [free("Groq", "BLOCK"), free("OpenRouter", "PASS")];
+  const claude = (verdict: "PASS" | "BLOCK") => free("Claude", verdict);
+  const silent: Review = { reviewer: "Claude", verdict: null, error: "limit" };
+
+  const harmless = {
+    base: "dev",
+    files: ["apps/app/src/routes/settings.tsx", "CONTRIBUTING.md"],
+    free: agreed,
+    always: false,
+  };
+
+  test("lets the free reviewers settle a harmless change", () => {
+    expect(escalation(harmless)).toEqual([]);
+    const both = [free("Groq", "BLOCK"), free("OpenRouter", "BLOCK")];
+    expect(escalation({ ...harmless, free: both })).toEqual([]);
+  });
+
+  test("calls Claude for a disagreement, a missing answer or a missing reviewer", () => {
+    expect(escalation({ ...harmless, free: split })).toEqual(["the free reviewers disagree"]);
+    const half = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
+    expect(escalation({ ...harmless, free: half })).toEqual(["OpenRouter did not answer"]);
+    expect(escalation({ ...harmless, free: [] })).toEqual(["there are not two free reviewers"]);
+    expect(escalation({ ...harmless, always: true })).toEqual(["`REVIEW_CLAUDE` is `always`"]);
+  });
+
+  test("calls Claude for releases and sensitive changes, and names them", () => {
+    expect(escalation({ ...harmless, base: "main" })).toEqual(["it releases to `main`"]);
+    const files = ["functions/api/a.rs", "package.json", "deploy/b", "scripts/c.ts", "x.ts"];
+    expect(escalation({ ...harmless, files })).toEqual([
+      "it changes `functions/api/a.rs`, `package.json`, `deploy/b` and 1 more",
+    ]);
+  });
+
+  test("needs Claude's verdict for releases, sensitive changes and on request", () => {
+    expect(needsClaude(harmless)).toBe(false);
+    expect(needsClaude({ ...harmless, base: "main" })).toBe(true);
+    expect(needsClaude({ ...harmless, files: ["appwrite/migrations/1.sql"] })).toBe(true);
+    expect(needsClaude({ ...harmless, always: true })).toBe(true);
+  });
+
+  test("cannot be broken out of with a file name", () => {
+    const [reason] = escalation({ ...harmless, files: ["functions/`@everyone`\n.rs"] });
+    expect(reason).toBe("it changes `functions/@\u200beveryone.rs`");
+  });
+
+  test("counts as sensitive what serves, stores, allows or brings libraries", () => {
+    const sensitive = [
+      ".github/workflows/ci.yml",
+      "AGENTS.md",
+      "apps/app/src-tauri/capabilities/default.json",
+      "apps/website/content/docs/privacy.mdx",
+      "packages/data/src/remote.ts",
+      "packages/platform/src/index.ts",
+      "packages/ui/package.json",
+      "functions/api/Cargo.toml",
+      "bun.lock",
+      "functions/api/Cargo.lock",
+    ];
+    expect(sensitive.filter(isSensitive)).toEqual(sensitive);
+    expect(["apps/app/src/x.ts", "packages/ui/src/button.tsx"].filter(isSensitive)).toEqual([]);
+  });
+
+  test("sees both names of a renamed file, and quoted names in a diff", () => {
+    const renamed = { filename: "apps/x.rs", previous_filename: "functions/x.rs" };
+    expect(touchedPaths([{ filename: "a.ts" }, renamed])).toEqual([
+      "a.ts",
+      "apps/x.rs",
+      "functions/x.rs",
+    ]);
+    const quoted = 'diff --git "a/functions/\\303\\244.rs" "b/functions/\\303\\244.rs"\n+x\n';
+    expect(splitDiff(quoted)[0]?.file).toBe("functions/\\303\\244.rs");
+  });
+
+  test("lets Claude decide", () => {
+    expect(decide(split, claude("PASS"), false)).toBe("pass");
+    expect(decide(agreed, claude("BLOCK"), true)).toBe("block");
+    expect(decide(split, undefined, false)).toBe("block");
+    expect(decide(agreed, undefined, true)).toBe("pass");
+    // Asked but silent: a release or sensitive change waits, elsewhere the blocks stand.
+    expect(decide(agreed, silent, true)).toBe("none");
+    expect(decide(split, silent, false)).toBe("block");
+    const comment = renderComment("pass", split, split, [], claude("PASS"));
+    expect(comment).toContain("## AI review: ✅ pass");
+    expect(comment.indexOf("### Claude")).toBeLessThan(comment.indexOf("### Groq"));
+  });
+
+  test("shows Claude the opinions, when there are any", () => {
+    const pull = { title: "t", body: "b", base: "dev", diff: "the diff", omitted: [] };
+    const prompt = judgePrompt(pull, split);
+    expect(prompt).toContain("the diff");
+    expect(prompt).toContain('Groq: {"verdict":"BLOCK"');
+    expect(prompt).toContain('OpenRouter: {"verdict":"PASS"');
+    expect(judgePrompt(pull, [silent])).toBe(userPrompt(pull));
+  });
+
+  test("uses only free models, the configured ones first", () => {
+    expect(freeModels()).toHaveLength(2);
+    expect(freeModels("").every((model) => model.endsWith(":free"))).toBe(true);
+    expect(freeModels(" a/b:free , c/d , e/f:free")).toEqual(["a/b:free", "e/f:free"]);
+    expect(freeModels("c/d")).toEqual([]);
   });
 });
 

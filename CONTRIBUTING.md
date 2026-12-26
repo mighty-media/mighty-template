@@ -35,8 +35,9 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
    and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
 7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and
-   `ai-consensus` (two AI reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
-   automatically when everything passes and no [protected file](#protected-files) changes.
+   `ai-consensus` (the AI review). People's branches are merged by a maintainer; pull requests of
+   AI agents are merged automatically when everything passes and no
+   [protected file](#protected-files) changes.
 
 ## Releases and versions
 
@@ -94,9 +95,12 @@ As long as the version in `tauri.conf.json` is not released yet, everything runs
 version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
-and leaves the rest to a person.
-A maintainer can overrule it with the label `override: ai-review`, which counts for the version
-they saw: after a new push it has to be added again.
+and leaves the rest to a person. Two free models, Groq and one on OpenRouter, read every pull request
+and talk it over when one wants to block. Claude reads one only when it goes into `main`, changes a
+[protected file](#protected-files), the server, data access, permissions, privacy, a package
+manifest or a lockfile, or when the free models disagree or one does not answer; then Claude decides.
+A maintainer can overrule the review with the label `override: ai-review`, which counts for the
+version they saw: after a new push it has to be added again.
 
 ## Licence of contributions
 

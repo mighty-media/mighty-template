@@ -35,7 +35,12 @@ export interface Keys {
 }
 
 /** The reviewer keys, without which the status "ai-consensus" can never appear. */
-const REVIEWER_SECRETS = ["GROQ_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
+const REVIEWER_SECRETS = [
+  "GROQ_API_KEY",
+  "OPENROUTER_API_KEY",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+];
 
 async function ensureBranches(github: GitHub): Promise<void> {
   const repository = await github.get<{ default_branch: string }>("");

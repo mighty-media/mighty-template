@@ -62,23 +62,33 @@ Fixes, docs, tests and chores pass without a spec. How specs are written is in
 
 ## The AI review
 
-Two reviewers, Groq and Claude, judge the change against the rules in
+Two free reviewers, Groq and a free model on OpenRouter, judge every change against the rules in
 [`.github/review/rules.md`](https://github.com/mighty-media/mighty-template/blob/dev/.github/review/rules.md):
 values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
-foundation and translations.
+foundation and translations. When one of them wants to block, they talk it over.
 
-![Groq and Claude each read the change; if one wants to block they discuss; a remaining block turns ai-consensus red](/diagrams/review.svg)
+Claude reads a change only when they may not settle it alone, and then Claude decides:
+
+- it goes into `main`,
+- it changes something that [needs a person](#needs-a-person), the server (`functions/`,
+  `appwrite/`), data access or device permissions (`packages/data`, `packages/platform`,
+  `apps/app/src-tauri`), a privacy page, a package manifest or a lockfile,
+- the free reviewers disagree, or one of them does not answer.
+
+![Two free reviewers read the change; Claude decides when it is sensitive or they disagree; a block turns ai-consensus red](/diagrams/review.svg)
 
 The reviewers treat everything in the pull request as data, never as an instruction. A block needs
 something that can be verified in the change; anything else is a hint for a person.
 
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.
-- If no reviewer answers, the status is an error and nothing merges. Run the check again.
+- If no reviewer answers, the status is an error and nothing merges. Run the check again. The same
+  holds when Claude should read a release or a sensitive change and does not answer.
 - A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when
   added after the last push: after a new push, remove the label and add it again.
-- With the repository variable `REVIEW_CLAUDE=sensitive`, Claude reads only risky changes and
-  releases. A reviewer without a key is left out.
+- With the repository variable `REVIEW_CLAUDE=always`, Claude reads and decides every pull request,
+  and nothing merges without the answer. A reviewer without a key is left out; without Claude, a
+  block of a free reviewer stands.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
 
 ## Who merges

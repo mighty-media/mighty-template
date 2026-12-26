@@ -1,9 +1,11 @@
 flowchart TB
   accTitle: How the AI review decides
-  accDescr: Groq and Claude read the change; if one wants to block, both discuss; a remaining block turns ai-consensus red.
-  one(Groq reads the change):::review --> any{Does one<br/>want to block?}:::auto
-  two(Claude reads the change):::review --> any
-  any -- yes --> talk(Both discuss and decide again):::review
-  any -- no --> pass(ai-consensus is green):::auto
-  talk -- all pass --> pass
-  talk -- a block remains --> block(ai-consensus is red):::stop
+  accDescr: Two free reviewers read the change and discuss; Claude decides for releases, sensitive changes and disagreements; a block turns ai-consensus red.
+  one(Groq reads the change):::review --> talk(They talk it over when<br/>one wants to block):::review
+  two(A free model reads it):::review --> talk
+  talk --> need{Release, sensitive<br/>or disagreement?}:::auto
+  need -- yes --> claude(Claude reads it<br/>and decides):::review
+  need -- no --> result{A block?}:::auto
+  claude --> result
+  result -- no --> pass(ai-consensus is green):::auto
+  result -- yes --> block(ai-consensus is red):::stop

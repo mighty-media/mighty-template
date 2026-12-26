@@ -152,6 +152,13 @@ describe("bootstrap", () => {
     expect(JSON.stringify(rules)).not.toContain("ai-consensus");
   });
 
+  test("requires the AI review as soon as any reviewer has a key", async () => {
+    const { api, writes } = fake({ secrets: ["OPENROUTER_API_KEY"] });
+    await bootstrap(api, rulesets, fakeKeys().keys);
+    const rules = writes.find((write) => write.call === "POST rulesets")?.body;
+    expect(JSON.stringify(rules)).toContain("ai-consensus");
+  });
+
   test("goes on after a refused step and keeps dev when rules are refused", async () => {
     const { api, writes } = fake({ refused: "rulesets", secrets: ["ANTHROPIC_API_KEY"] });
     const manual = await bootstrap(api, rulesets, fakeKeys().keys);

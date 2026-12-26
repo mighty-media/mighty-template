@@ -1,0 +1,52 @@
+---
+title: How a change happens
+description: The whole way from an idea to your users, and who does which step.
+---
+
+Every change takes the same way. The colour and the word on each step say who acts: a **person**,
+an **AI agent** that writes the change, the **AI review** that reads it, or a workflow that runs
+**automatically**.
+
+<Flow>
+  <FlowStep title="An idea, wish or bug" by="person">
+    Users bring it to the support portal, the team opens a GitHub issue.
+  </FlowStep>
+  <FlowStep title="Think it through" by="person" otherwise="The spec is changed and reviewed again.">
+    Features only: an approved spec and, for anything visible, an approved design.
+  </FlowStep>
+  <FlowStep title="Build it on its own branch" by="agent">
+    A person gives an AI agent the task, or writes the change themselves. No workflow starts an
+    agent on its own.
+  </FlowStep>
+  <FlowStep title="Pull request into dev" by="auto" otherwise="The author fixes it and pushes again.">
+    Tests, security checks and the spec gate run, then the AI reviewers read the change.
+  </FlowStep>
+  <FlowStep title="Merge into dev" by="auto" otherwise="A person decides and merges.">
+    Pull requests of agents merge by themselves when every condition is met.
+  </FlowStep>
+  <FlowStep title="Live tests on dev" by="auto" otherwise="An issue opens and only fixes merge until they pass.">
+    The running system is tested in browsers, containers and apps.
+  </FlowStep>
+  <FlowStep title="Release pull request" by="auto">
+    Proposes to bring `dev` into `main` and shows the release notes.
+  </FlowStep>
+  <FlowStep title="Merge into main" by="person" otherwise="Nothing reaches your users.">
+    Only an owner can do this.
+  </FlowStep>
+  <FlowStep title="Release" by="auto">
+    Tag, release notes, changelog, container images and a tidy board.
+  </FlowStep>
+</Flow>
+
+## The two branches
+
+| Branch | What it is                             | Who merges                                    |
+| ------ | -------------------------------------- | --------------------------------------------- |
+| `dev`  | Where work comes together and is tested | Automatic for AI agents, otherwise a person |
+| `main` | Production: what your users get         | Only an owner, and only from `dev`          |
+
+## Read on
+
+- [Pull requests and merging](/docs/pull-requests): every check and condition.
+- [Issues, board and milestones](/docs/issues-and-releases): how work is planned and released.
+- [AI and automation](/docs/automation): everything that runs by itself.

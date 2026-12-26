@@ -6,6 +6,7 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import defaultComponents from "fumadocs-ui/mdx";
 import { use } from "react";
+import { Flow, FlowStep } from "../components/flow";
 import { docs } from "../lib/docs";
 import { seo, site } from "../lib/site";
 import { source } from "../lib/source";
@@ -54,7 +55,7 @@ function Docs() {
         <DocsTitle>{page.title}</DocsTitle>
         <DocsDescription>{page.description}</DocsDescription>
         <DocsBody>
-          <Body components={defaultComponents} />
+          <Body components={{ ...defaultComponents, Flow, FlowStep }} />
         </DocsBody>
       </DocsPage>
     </DocsLayout>

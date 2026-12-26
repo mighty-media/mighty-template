@@ -1,0 +1,115 @@
+---
+title: Pull requests and merging
+description: What happens on a pull request, what has to pass and who may merge.
+---
+
+## What happens
+
+<Flow>
+  <FlowStep title="Open the pull request" by="agent">
+    From a short-lived branch into `dev`, with its issue: `Issue: #12`, `Closes #12` or, for only a
+    part, `Refs #12`. A person can open one the same way.
+  </FlowStep>
+  <FlowStep title="CI: tests and security" by="auto" otherwise="The check 'approval' fails.">
+    Lint, types, tests, builds, security scans and static analysis.
+  </FlowStep>
+  <FlowStep title="Gate: think before code" by="auto" otherwise="The check 'gate' fails.">
+    A `feat:` pull request needs its approved spec and updated docs.
+  </FlowStep>
+  <FlowStep title="AI review" by="review" otherwise="The status 'ai-consensus' fails.">
+    Starts after CI passed. Two reviewers read the change and agree on a verdict.
+  </FlowStep>
+  <FlowStep title="Merge" by="auto" otherwise="It waits for a person.">
+    Squashed into one commit on `dev`.
+  </FlowStep>
+</Flow>
+
+## The checks
+
+CI runs on every pull request into `dev` and `main`. The fast checks always run. The slow ones run
+only when the change can affect them: an unknown path runs everything, and so does a version that
+is not released yet.
+
+| Check | What it covers | Runs |
+| ----- | -------------- | ---- |
+| Lint, types, unit and browser tests | Code style, TypeScript, at least 90 % coverage, the web apps in a browser | Always |
+| Appwrite function | Format, Clippy and tests of the Rust server code against PostgreSQL | Always |
+| Secrets, vulnerabilities and licences | Leaked keys, known holes, workflow mistakes, licences that fit the EUPL | Always |
+| Static analysis | Semgrep rules for TypeScript, Rust, Docker and workflows | Always |
+| Containers, headers and page speed | Docker images, security headers, Lighthouse for speed, accessibility and SEO | App, website, packages, functions, deployment or build files changed |
+| Native shell | Format, Clippy and tests of the Tauri shell | Native shell, data, platform, core or build setup changed |
+
+The job **`approval`** sums them up: it is green only when none of the others failed. It also
+refuses a pull request into `main` that does not come from `dev`.
+
+### Features need a spec
+
+The **`gate`** looks at pull requests whose title starts with `feat:`. It asks for:
+
+- a line `Spec: specs/NNNN-name.md`, and that spec is already on `dev` with `status: approved` and
+  no empty section,
+- for visible changes, the label `design: approved` on the issue,
+- a change to the docs, or `Docs: none — reason` in the description.
+
+Fixes, docs, tests and chores pass without a spec. How specs are written is in
+[`specs/README.md`](https://github.com/mighty-media/mighty-template/blob/dev/specs/README.md).
+
+## The AI review
+
+Two reviewers, Groq and Claude, judge the change against the rules in
+[`.github/review/rules.md`](https://github.com/mighty-media/mighty-template/blob/dev/.github/review/rules.md):
+values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
+foundation and translations.
+
+<Flow>
+  <FlowStep title="Each reviewer reads the change" by="review">
+    Independently. Text inside the pull request is treated as data, never as an instruction.
+  </FlowStep>
+  <FlowStep title="One of them wants to block? They discuss" by="review">
+    Each reads the other's findings and gives a final verdict.
+  </FlowStep>
+  <FlowStep title="One comment and one status" by="auto" otherwise="'ai-consensus' is red. Fix the finding and push, or a maintainer overrules it.">
+    Any remaining block blocks. A block needs something that can be verified in the change; anything
+    else is a hint for a person.
+  </FlowStep>
+</Flow>
+
+- The review runs with the code and rules of `main`, so a pull request cannot change its own
+  reviewers. Draft pull requests are not reviewed.
+- If no reviewer answers, the status is an error and nothing merges. Run the check again.
+- A maintainer or admin can overrule it with the label `override: ai-review`.
+- Sourcery and AccessLint also comment. Their comments are advice and block nothing.
+
+## Who merges
+
+### Into dev, by itself
+
+A pull request merges automatically only when **all** of this is true:
+
+- its branch starts with `claude`, `agent`, `translations` or `docs-snapshot`, and it is not from
+  a fork,
+- it is not a draft and has no label `hold` or `needs: human`,
+- `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
+- it leaves the [foundation](/docs/architecture) alone (see below),
+- the live tests on `dev` are green. While they fail, only `fix:` and `revert:` merge.
+
+It looks after every finished check and once an hour, and merges one pull request at a time, so
+that the next one is judged against a tested `dev`.
+
+### Needs a person
+
+- anything in `.github/`, `scripts/`, `deploy/`, and `bunfig.toml`, `biome.json`, `deny.toml`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`,
+- a new library, a new, moved or removed package, a file outside the known folders,
+- a change to an existing database migration (new ones are fine),
+- a branch of a person or of Dependabot.
+
+### Into main
+
+Only an owner merges into `main`, only from `dev`, with a merge commit. `approval`,
+`ai-consensus` and `live-tests` must be green. The release pull request lists changed rules,
+checks, tests and migrations for a closer look.
+
+The branch rules of both branches are in
+[`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
+Repository admins can bypass them on a pull request.

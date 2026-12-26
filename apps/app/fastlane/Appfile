@@ -1,0 +1,4 @@
+require "json"
+identifier = JSON.parse(File.read(File.join(__dir__, "../../../app.config.json")))["identifier"]
+app_identifier(identifier)
+package_name(identifier)

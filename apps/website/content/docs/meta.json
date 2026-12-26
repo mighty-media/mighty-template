@@ -1,1 +1,12 @@
-{ "pages": ["index", "new-app", "architecture", "data-and-sync", "backend", "native", "deployment", "privacy"] }
+{
+  "pages": [
+    "index",
+    "new-app",
+    "architecture",
+    "data-and-sync",
+    "backend",
+    "native",
+    "deployment",
+    "privacy"
+  ]
+}

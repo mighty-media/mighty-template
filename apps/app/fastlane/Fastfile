@@ -1,0 +1,25 @@
+# Uploads what Tauri built. Credentials come from the environment, never from the repository.
+#   iOS:     APP_STORE_CONNECT_API_KEY_PATH (JSON file with the App Store Connect API key)
+#   Android: SUPPLY_JSON_KEY (path to the Google Play service account key)
+
+platform :ios do
+  desc "Build and upload to TestFlight (needs a Mac)"
+  lane :beta do
+    sh("cd .. && bunx tauri ios build --export-method app-store-connect")
+    upload_to_testflight(
+      api_key_path: ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH"),
+      ipa: Dir[File.expand_path("../src-tauri/gen/apple/build/**/*.ipa", __dir__)].first
+    )
+  end
+end
+
+platform :android do
+  desc "Build and upload to the internal testing track"
+  lane :beta do
+    sh("cd .. && bunx tauri android build --aab")
+    upload_to_play_store(
+      track: "internal",
+      aab: Dir[File.expand_path("../src-tauri/gen/android/app/build/outputs/bundle/**/*.aab", __dir__)].first
+    )
+  end
+end

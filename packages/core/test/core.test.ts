@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { decodeNote, encodeNote, heads, MAX_NOTE_LENGTH, resolveDocument, type Version } from "../src/index.ts";
+import {
+  decodeNote,
+  encodeNote,
+  heads,
+  MAX_NOTE_LENGTH,
+  resolveDocument,
+  type Version,
+} from "../src/index.ts";
 
 const version = (id: string, createdAt: number, extra: Partial<Version> = {}): Version => ({
   id,

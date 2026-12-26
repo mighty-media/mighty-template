@@ -16,7 +16,13 @@ function FrameLimiter({ running }: { running: boolean }) {
   return null;
 }
 
-export default function SceneCanvas({ children, running }: { children: ReactNode; running: boolean }) {
+export default function SceneCanvas({
+  children,
+  running,
+}: {
+  children: ReactNode;
+  running: boolean;
+}) {
   return (
     // A pixel ratio of 1 renders a fraction of a phone's native pixels.
     <Canvas frameloop="demand" dpr={1} gl={{ powerPreference: "low-power" }}>

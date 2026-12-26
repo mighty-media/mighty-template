@@ -114,7 +114,9 @@ function AccountSettings() {
           : "This browser keeps data only until you close it."}
       </p>
       {!info.backend ? (
-        <p className="text-sm text-muted">No backend is configured, so nothing leaves the device.</p>
+        <p className="text-sm text-muted">
+          No backend is configured, so nothing leaves the device.
+        </p>
       ) : info.user ? (
         <>
           <p>Signed in as {info.user.email}</p>

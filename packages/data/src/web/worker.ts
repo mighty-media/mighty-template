@@ -10,10 +10,10 @@ async function open(): Promise<{ db: Database; persistent: boolean }> {
   for (let attempt = 0; attempt < 50; attempt++) {
     try {
       // The "SAH pool" VFS needs no cross-origin isolation headers, so any static host works.
-      const pool = await sqlite.installOpfsSAHPoolVfs({
-        name: "app",
-        forceReinitIfPreviouslyFailed: true,
-      });
+      // Without this flag every retry would get the first failure again. The library supports
+      // it, but its type declarations leave it out.
+      const options = { name: "app", forceReinitIfPreviouslyFailed: true };
+      const pool = await sqlite.installOpfsSAHPoolVfs(options);
       return { db: new pool.OpfsSAHPoolDb("/app.sqlite"), persistent: true };
     } catch (error) {
       failure = error;

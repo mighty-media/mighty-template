@@ -26,7 +26,8 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     // Fresh server rendering when online, the app shell when offline.
-    event.respondWith(fetch(request).catch(
+    event.respondWith(
+      fetch(request).catch(
         () => new Response(SHELL, { headers: { "content-type": "text/html; charset=utf-8" } }),
       ),
     );

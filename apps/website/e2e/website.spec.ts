@@ -9,7 +9,7 @@ test("docs are prerendered, hydrate and can be searched", async ({ page, request
   await page.getByRole("link", { name: "Data and sync" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Data and sync");
   await page.keyboard.press("Control+k");
-  await page.keyboard.type("sqlite");
+  await page.getByRole("combobox", { name: "Search" }).fill("sqlite");
   await expect(page.getByRole("dialog").getByText("per platform")).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -3,7 +3,12 @@
   "style": "new-york",
   "rsc": false,
   "tsx": true,
-  "tailwind": { "config": "", "css": "src/styles.css", "baseColor": "neutral", "cssVariables": true },
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
   "iconLibrary": "tabler",
   "aliases": { "components": "src/components", "ui": "src/components", "utils": "src/utils" }
 }

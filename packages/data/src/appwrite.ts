@@ -19,7 +19,9 @@ type VersionRow = Models.Row & {
 };
 
 /** Row level security does the authorisation: each row is readable by its author only. */
-export function createAppwriteRemote(tables: Pick<TablesDB, "createRow" | "listRows">): RemoteStore {
+export function createAppwriteRemote(
+  tables: Pick<TablesDB, "createRow" | "listRows">,
+): RemoteStore {
   return {
     async push({ id, createdAt, ...version }: Version) {
       const user = Role.user(version.ownerId);

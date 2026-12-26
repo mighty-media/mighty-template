@@ -202,7 +202,10 @@ describe("appwrite adapter", () => {
       listRows: async () => {
         const { id: _, createdAt, ...data } = version;
         const row = { ...data, clientCreatedAt: createdAt, $createdAt: "2026-01-01T00:00:00Z" };
-        return { total: 100, rows: Array.from({ length: 100 }, (_, i) => ({ ...row, $id: `r${i}` })) };
+        return {
+          total: 100,
+          rows: Array.from({ length: 100 }, (_, i) => ({ ...row, $id: `r${i}` })),
+        };
       },
     } as never);
     await remote.push(version);

@@ -28,7 +28,10 @@ if (!process.env.TAURI_ENV_PLATFORM) {
 
   // Replacer functions, because "$" sequences in the values must stay as they are.
   const source = (await Bun.file(`${app}scripts/sw.template.js`).text())
-    .replace('const VERSION = "dev";', () => `const VERSION = "${hash.digest("hex").slice(0, 16)}";`)
+    .replace(
+      'const VERSION = "dev";',
+      () => `const VERSION = "${hash.digest("hex").slice(0, 16)}";`,
+    )
     .replace("const PRECACHE = [];", () => `const PRECACHE = ${JSON.stringify(files)};`)
     .replace('const SHELL = "";', () => `const SHELL = ${JSON.stringify(shell)};`);
   await Bun.write(worker, source);

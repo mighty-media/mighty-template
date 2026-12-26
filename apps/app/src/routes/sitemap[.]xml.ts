@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { config } from "../lib/config";
 import pack from "../content/pack.json";
+import { config } from "../lib/config";
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

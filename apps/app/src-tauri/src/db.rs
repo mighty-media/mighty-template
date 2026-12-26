@@ -32,7 +32,11 @@ impl Database {
     fn query(&self, sql: &str, params: &[Value]) -> rusqlite::Result<Vec<Map<String, Value>>> {
         let connection = self.0.lock().expect("database lock poisoned");
         let mut statement = connection.prepare(sql)?;
-        let names: Vec<String> = statement.column_names().iter().map(|n| n.to_string()).collect();
+        let names: Vec<String> = statement
+            .column_names()
+            .iter()
+            .map(|n| n.to_string())
+            .collect();
         let mut rows = statement.query(params_from_iter(params.iter().map(to_sql)))?;
         let mut result = Vec::new();
         while let Some(row) = rows.next()? {
@@ -103,24 +107,34 @@ mod tests {
     }
 
     fn statement(sql: &str, params: Vec<Value>) -> Statement {
-        Statement { sql: sql.into(), params }
+        Statement {
+            sql: sql.into(),
+            params,
+        }
     }
 
     #[test]
     fn a_failing_batch_writes_nothing() {
         let db = database();
-        db.batch(&[statement("CREATE TABLE t (id TEXT PRIMARY KEY, n INTEGER)", vec![])])
-            .unwrap();
+        db.batch(&[statement(
+            "CREATE TABLE t (id TEXT PRIMARY KEY, n INTEGER)",
+            vec![],
+        )])
+        .unwrap();
         let insert = || statement("INSERT INTO t VALUES (?, ?)", vec![json!("a"), json!(1)]);
         assert!(db.batch(&[insert(), insert()]).is_err());
         assert!(db.query("SELECT * FROM t", &[]).unwrap().is_empty());
         db.batch(&[insert()]).unwrap();
-        let rows = db.query("SELECT * FROM t WHERE id = ?", &[json!("a")]).unwrap();
+        let rows = db
+            .query("SELECT * FROM t WHERE id = ?", &[json!("a")])
+            .unwrap();
         assert_eq!(Value::Object(rows[0].clone()), json!({ "id": "a", "n": 1 }));
     }
 
     #[test]
     fn attaching_other_files_is_refused() {
-        assert!(database().query("ATTACH DATABASE '/tmp/x' AS x", &[]).is_err());
+        assert!(database()
+            .query("ATTACH DATABASE '/tmp/x' AS x", &[])
+            .is_err());
     }
 }

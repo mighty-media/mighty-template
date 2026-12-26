@@ -35,8 +35,10 @@ export function named(patterns: readonly string[], file: string): boolean {
 }
 
 /** `Unchanged: name — reason` states on purpose that nothing needs to change. */
-const declared = (body: string, name: string) =>
-  new RegExp(`^Unchanged:[ \\t]*${RegExp.escape(name)}[ \\t]*[—:-]+[ \\t]*\\w`, "im").test(body);
+const DECLARATION = /^Unchanged:[ \t]*(\w+)[ \t]*[—:-]+[ \t]*\w/gim;
+
+const declared = (body: string) =>
+  new Set([...body.matchAll(DECLARATION)].map(([, name]) => (name as string).toLowerCase()));
 
 /** One message for every counterpart that is missing. */
 export function missing(
@@ -44,10 +46,11 @@ export function missing(
   files: readonly string[],
   body: string,
 ): string[] {
+  const unchanged = declared(body);
   return couples.flatMap(({ name, when, change }) => {
     const causes = files.filter((file) => named(when, file));
     const done = files.some((file) => named(change, file));
-    if (!causes.length || done || declared(body, name)) return [];
+    if (!causes.length || done || unchanged.has(name.toLowerCase())) return [];
     return [
       `TOGETHER.md "${name}": ${causes.join(", ")} changed, so update ${change.join(" or ")} too, or add "Unchanged: ${name} — reason" to the description.`,
     ];

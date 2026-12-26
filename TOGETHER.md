@@ -12,7 +12,7 @@ description:
 Unchanged: backend — only renamed a local variable
 ```
 
-A name stays the same once it is used. A path starting with `!` is left out. New things that
+A name is one word and stays the same once it is used. A path starting with `!` is left out. New things that
 belong together get a row here, in the pull request that creates them.
 
 | Name     | When this changes                                                                                                                                                                                                                                                 | Change with it                                                                   | What has to stay true                                                                     |

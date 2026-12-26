@@ -45,8 +45,8 @@ and a person approves it.
 - **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
   idea without a planned release has no milestone.
 - **The story of a release** is the milestone's description: a few friendly paragraphs for users,
-  in English, without hidden comments. It opens the release notes and the changelog, so write it
-  before you merge; the release pull request shows the result.
+  in English. It opens the release notes and the changelog, so write it before you merge; the
+  release pull request shows the result. What follows a line `---` is for the team only.
 - **When to release:** every issue of the milestone is closed (merged into `dev`), the live tests
   on `dev` are green and the version in `apps/app/src-tauri/tauri.conf.json` (and `Cargo.toml`)
   matches the milestone. An issue that is not ready moves to the next milestone.

@@ -55,7 +55,12 @@ function sections(issues: readonly Issue[]): string[] {
 
 /** The notes on GitHub, empty when there is nothing to tell. */
 export function releaseNotes({ repo, version, story, issues, previous }: Release): string {
-  const told = [defuse(story).trim(), ...sections(issues)].filter(Boolean);
+  // A line `---` ends the story: what follows in the description is for the team.
+  const forUsers =
+    defuse(story)
+      .split(/^---\s*$/m)[0]
+      ?.trim() ?? "";
+  const told = [forUsers, ...sections(issues)].filter(Boolean);
   if (told.length === 0) return "";
   const home = `https://github.com/${repo}`;
   const guide = `${home}/blob/v${version}/apps/website/content/docs/self-hosting.mdx`;

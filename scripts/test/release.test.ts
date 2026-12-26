@@ -70,7 +70,7 @@ describe("release", () => {
           issue("Not now", { state_reason: "not_planned" }),
           issue("A pull request", { pull_request: {} }),
         ],
-        { story: "A quiet release.<!-- hidden -->" },
+        { story: "A quiet release.<!-- hidden -->\n\n---\nScope: team only" },
       ),
     );
     expect(notes).toStartWith("🎉 **Version 0.2.0 is here!**\n\n<!-- portal-start -->");
@@ -92,6 +92,7 @@ describe("release", () => {
     expect(notes).toContain("blob/v0.2.0/apps/website/content/docs/self-hosting.mdx");
     expect(notes).not.toContain("Tidy up");
     expect(notes).not.toContain("hidden");
+    expect(notes).not.toContain("team only");
     expect(releaseNotes(facts([issue("Dark mode")], { previous: null }))).not.toContain("compare");
     expect(releaseNotes(facts([]))).toBe("");
   });

@@ -16,8 +16,9 @@ the published text then replaces the notes on GitHub. Out of scope: a changelog 
 ## Behaviour
 
 1. The notes on GitHub open with a line that celebrates the version, then the story (the milestone's
-   description), then **New and better**, **Fixed** and **Documentation** with issue numbers, a way
-   to run the release, the changes since the release before and where to give feedback.
+   description, up to a line `---`), then **New and better**, **Fixed** and **Documentation** with
+   issue numbers, a way to run the release, the changes since the release before and where to give
+   feedback.
 2. Internal, security and test-failure issues and dropped ideas never appear.
 3. A release without milestone issues or story gets the notes GitHub writes.
 4. The release pull request shows the notes that merging would publish, or says that the version is

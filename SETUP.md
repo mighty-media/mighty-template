@@ -103,6 +103,14 @@ portal.
    pull request "release dev into main" appears.
 3. Approve and merge it. That is a release: under **Releases** you find it with its version.
 
+## More reviews and reports (optional, free for public repositories)
+
+- **Appwrite Reviews**, Appwrite's AI review: in the Appwrite Console, switch it on for this
+  repository (Repositories tab) with the strength **Basic**. The 100 free credits a month are then
+  about ten reviews. It reads `AGENTS.md`.
+- **Codecov**, coverage on every pull request: install the app from
+  [codecov.io](https://about.codecov.io/) and add the repository. CI uploads without a token.
+
 ## Your first feature
 
 1. Open an issue with the **Team: feature** form.

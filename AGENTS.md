@@ -124,9 +124,8 @@ Code is read far more often than it is written. These principles apply to every 
 - A pull request names its issue with `Issue: #12` or `Closes #12`; merging it closes the issue.
   Write `Refs #12` for a part of it, which keeps the issue open.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- AI agents may merge into `dev` when every check passes. Protected files (`.github/`,
-  `scripts/`, `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, migrations, lint and test settings, changed
-  tests) are merged by a human.
+- AI agents may merge into `dev` when every check passes. A human merges changes to `.github/`,
+  `scripts/` and `bunfig.toml`, which run with keys, and reviews everything before `main`.
 - Never force push shared branches.
 
 ## Saving tokens

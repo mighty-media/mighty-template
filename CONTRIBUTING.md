@@ -28,7 +28,7 @@ Thank you! You can help in several ways, not only with code.
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
 6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
    reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
-   automatically when everything passes and no protected file changes.
+   automatically when everything passes and no [protected file](#protected-files) changes.
 
 ## Releases and versions
 
@@ -56,5 +56,6 @@ bun run build && bun run test:e2e
 
 ## Protected files
 
-`.github/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, database migrations, lint and test
-settings and changed tests are only merged by a person.
+`.github/`, `scripts/` and `bunfig.toml` run in jobs with keys, so only a person merges changes to
+them. Changes to the rules, tests, migrations or check settings are listed in the release pull
+request for a closer look.

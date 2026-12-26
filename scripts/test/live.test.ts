@@ -64,15 +64,19 @@ describe("live test report", () => {
 describe("release pull request", () => {
   const commits = (...messages: string[]) => ({
     commits: messages.map((message) => ({ commit: { message } })),
+    files: [{ filename: "AGENTS.md", status: "modified" }],
   });
 
   test("lists the changes and is opened once, then updated", async () => {
     expect(releaseBody(["feat: a"], "0123456789")).toContain("- feat: a");
+    expect(releaseBody(["feat: a"], "0123456789")).not.toContain("look closely");
+    expect(releaseBody([], "0123456789", ["AGENTS.md"])).toContain("closely:\n\n- `AGENTS.md`");
     const answers = (open: unknown[]) => (path: string) =>
       path.includes("compare") ? commits("feat: a\n\nbody", "Merge branch 'x'") : open;
     const fresh = fake(answers([]));
     expect(await openRelease(fresh.api, "owner", "abc")).toBe(12);
     expect(fresh.writes[0]).toMatchObject(["POST", "repos/owner/app/pulls", { base: "main" }]);
+    expect(JSON.stringify(fresh.writes[0])).toContain("`AGENTS.md`");
     const again = fake(answers([{ number: 3 }]));
     expect(await openRelease(again.api, "owner", "abc")).toBe(3);
     expect(again.writes[0]?.[1]).toBe("repos/owner/app/pulls/3");

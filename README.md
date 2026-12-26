@@ -105,6 +105,11 @@ reaches `main` without a person.
 **Love, faith and hope.** Using Media For Go(o)d: apps serve people and glorify God. See
 [VALUES.md](VALUES.md).
 
+## Support the project
+
+If this template helps you, you can support the work behind it on
+[Ko-fi](https://ko-fi.com/blessed49). Thank you!
+
 ## Licence
 
 [EUPL-1.2](LICENSE). Third-party software keeps its own licences: React, TanStack, Fumadocs, Tauri,

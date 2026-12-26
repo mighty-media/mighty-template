@@ -40,6 +40,11 @@ jobs:
       - run: bun run typecheck
       - name: Unit tests, at least 90 % coverage
         run: bun run test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 1
       - run: bun run build
       - run: bunx playwright install --with-deps chromium
         working-directory: apps/app
@@ -252,6 +257,33 @@ jobs:
           --exclude-rule rules.dockerfile.best-practice.missing-image-version
           --exclude-rule rules.javascript.lang.best-practice.javascript-prompt
           --exclude-rule rules.javascript.lang.correctness.missing-template-string-indicator
+
+  # The coverage report on codecov.io, for information only. A job of its own, so that the tests
+  # never see the token it logs in with (OIDC).
+  coverage:
+    name: Coverage report
+    needs: check
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: coverage
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          disable_search: true
+          files: coverage/lcov.info
 
   approval:
     name: approval

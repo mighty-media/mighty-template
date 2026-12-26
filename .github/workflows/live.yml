@@ -92,11 +92,12 @@ jobs:
     env:
       APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT }}
       APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID }}
-      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+      # The key itself only reaches the deploy step: app code of the live tests never sees it.
+      HAS_APPWRITE_KEY: ${{ secrets.APPWRITE_API_KEY != '' }}
       APP_URL: ${{ vars.DEV_APP_URL }}
       WEBSITE_URL: ${{ vars.DEV_WEBSITE_URL }}
     steps:
-      - if: env.APPWRITE_API_KEY == '' && env.APP_URL == '' && env.WEBSITE_URL == ''
+      - if: env.HAS_APPWRITE_KEY != 'true' && env.APP_URL == '' && env.WEBSITE_URL == ''
         run: echo "::notice::No dev deployment is configured yet (see SETUP.md)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,8 +107,10 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - name: Database and function of the dev project
-        if: env.APPWRITE_API_KEY != ''
-        run: bun run appwrite:deploy
+        if: env.HAS_APPWRITE_KEY == 'true'
+        run: bun scripts/appwrite-deploy.ts
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
       - name: Wait until the new revision is online
         run: |
           if [ -n "$APP_URL" ]; then

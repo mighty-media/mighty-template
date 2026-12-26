@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Candidate, protectedFiles, refusals } from "../lib/automerge.ts";
+import { type Candidate, protectedFiles, refusals, worthALook } from "../lib/automerge.ts";
 
 const file = (filename: string, status = "modified") => ({ filename, status });
 
@@ -26,25 +26,34 @@ describe("auto merge", () => {
     expect(refusals(candidate())).toEqual([]);
   });
 
-  test("keeps rules, migrations and existing tests for people", () => {
+  test("keeps what runs with keys for people", () => {
     const guarded = [
       file(".github/workflows/ci.yml"),
+      file("scripts/lib/automerge.ts"),
+      file("scripts/appwrite-deploy.ts"),
+      file("bunfig.toml"),
+      { filename: "docs.md", status: "renamed", previousFilename: ".github/x.yml" },
+    ];
+    expect(protectedFiles(guarded)).toHaveLength(guarded.length);
+    expect(protectedFiles([file("AGENTS.md"), file("packages/core/test/core.test.ts")])).toEqual(
+      [],
+    );
+  });
+
+  test("names rules, migrations and changed tests for a closer look", () => {
+    const risky = [
       file("AGENTS.md"),
       file("CLAUDE.md"),
       file("appwrite/migrations/0002_x.sql", "added"),
-      file("scripts/lib/automerge.ts"),
       file("scripts/appwrite-deploy.ts"),
-      file("appwrite.review.json", "added"),
       file("apps/app/playwright.config.ts"),
       file("packages/core/test/core.test.ts"),
       file("functions/api/tests.rs"),
       file("apps/app/e2e/app.spec.ts", "removed"),
       { filename: "docs.md", status: "renamed", previousFilename: "VALUES.md" },
     ];
-    expect(protectedFiles(guarded)).toHaveLength(guarded.length);
-    expect(protectedFiles([file("apps/app/e2e/new.spec.ts", "added"), file("README.md")])).toEqual(
-      [],
-    );
+    expect(worthALook(risky)).toHaveLength(risky.length);
+    expect(worthALook([file("apps/app/e2e/new.spec.ts", "added"), file("README.md")])).toEqual([]);
   });
 
   test("gives every reason", () => {
@@ -55,7 +64,7 @@ describe("auto merge", () => {
         branch: "feature",
         draft: true,
         labels: ["hold"],
-        files: [file("CLAUDE.md")],
+        files: [file(".github/workflows/ci.yml")],
         checks: new Map([["approval", "failure"]]),
         statuses: new Map(),
         changesRequested: true,

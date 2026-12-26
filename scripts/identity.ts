@@ -59,8 +59,11 @@ export function rewrites(
 ): Record<string, (text: string) => string> {
   const recolor = (text: string) => text.replaceAll(previousColor, to.color);
   const resupport = (text: string) => text.replace(SUPPORT, `https://support.${to.domain}`);
+  // A new app must not collect money for the template's author by accident.
+  const unfund = (text: string) => text.replace(/## Support the project\n[\s\S]*?\n(?=## )/, "");
   return {
-    "README.md": resupport,
+    "README.md": (text) => unfund(resupport(text)),
+    ".github/FUNDING.yml": () => "# Your donation page, e.g. ko_fi: your-name\n",
     "CONTRIBUTING.md": resupport,
     ".github/ISSUE_TEMPLATE/config.yml": resupport,
     "app.config.json": (text) =>

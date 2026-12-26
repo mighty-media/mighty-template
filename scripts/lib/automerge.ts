@@ -30,11 +30,13 @@ const REQUIRED_CHECKS = ["approval", "gate"];
 const AGENT_BRANCH = /^(claude|agent|translations|docs-snapshot)([/-]|$)/;
 const HOLD_LABELS = ["hold", "needs: human"];
 /**
- * The rules themselves, the gates and the database history are only changed with a person. All of
- * `scripts/` belongs to the gates or runs with deployment keys.
+ * These run in jobs that hold keys (`bunfig.toml` can preload code there), so only a person merges
+ * them. Everything else reaches `main` through a person anyway.
  */
-const PROTECTED =
-  /^(\.github\/|scripts\/|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|appwrite\.review\.json$|biome\.json$|bunfig\.toml$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
+const PROTECTED = /^(\.github\/|scripts\/|bunfig\.toml$)/;
+/** The rules, the database history and the checks' settings. */
+const RULES =
+  /^(AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|biome\.json$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
 const TEST_FILE = /(\.(test|spec)\.tsx?$|(^|\/)tests?(\.rs$|\/)|(^|\/)(e2e|live)\/)/;
 
 /** Changing or deleting existing tests could hide a problem; adding tests cannot. */
@@ -42,14 +44,17 @@ const weakensTests = (file: ChangedFile) =>
   file.status !== "added" &&
   (TEST_FILE.test(file.filename) || TEST_FILE.test(file.previousFilename ?? ""));
 
+const matches = (pattern: RegExp, file: ChangedFile) =>
+  pattern.test(file.filename) || pattern.test(file.previousFilename ?? "");
+
 export function protectedFiles(files: readonly ChangedFile[]): string[] {
+  return files.filter((file) => matches(PROTECTED, file)).map((file) => file.filename);
+}
+
+/** What a person should look at closely before it reaches production. */
+export function worthALook(files: readonly ChangedFile[]): string[] {
   return files
-    .filter(
-      (file) =>
-        PROTECTED.test(file.filename) ||
-        PROTECTED.test(file.previousFilename ?? "") ||
-        weakensTests(file),
-    )
+    .filter((file) => matches(PROTECTED, file) || matches(RULES, file) || weakensTests(file))
     .map((file) => file.filename);
 }
 

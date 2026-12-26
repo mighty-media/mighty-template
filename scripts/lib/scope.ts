@@ -24,7 +24,7 @@ const NOTHING = [
   /\.md$/,
   /^specs\//,
   /^(LICENSE|biome\.json|deny\.toml|\.editorconfig|\.gitattributes|\.gitignore)$/,
-  /^\.github\/(ISSUE_TEMPLATE|review|rulesets)\//,
+  /^\.github\/(ISSUE_TEMPLATE|review|rulesets|stores)\//,
   /^\.github\/[^/]+\.yml$/,
   /^\.github\/workflows\/(?!(ci|live)\.yml$)/,
   /^scripts\/test\//,

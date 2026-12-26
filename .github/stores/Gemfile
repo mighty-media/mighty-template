@@ -1,0 +1,5 @@
+# The tools of the jobs in stores.yml that hold a store's key (specs/0012). Locked, so that no new
+# release of a dependency runs next to a key unreviewed; Dependabot proposes updates.
+source "https://rubygems.org"
+
+gem "fastlane", "2.242.0"

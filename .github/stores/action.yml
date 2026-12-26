@@ -1,0 +1,32 @@
+name: Store tools
+description: Installs the locked Ruby tools of the store jobs (specs/0012).
+inputs:
+  gemfile:
+    description: Which tools, as a path from this folder
+    default: Gemfile
+runs:
+  using: composite
+  steps:
+    # Ruby 3.4 from the runner's tool cache: its own 3.2 is too old for a security fix in the lock.
+    # Then the Bundler of the lock file, and only what that names.
+    - shell: bash
+      run: |
+        ruby="$(find "$RUNNER_TOOL_CACHE/Ruby" -mindepth 3 -maxdepth 3 -path '*/3.4.*/x64/bin' |
+          sort -V | tail -n 1)"
+        [ -n "$ruby" ] || { echo "::error::This runner has no Ruby 3.4."; exit 1; }
+        echo "$ruby" >>"$GITHUB_PATH"
+        gemfile="$GITHUB_ACTION_PATH/$GEMFILE"
+        version="$(awk '/^BUNDLED WITH/ { getline; print $1 }' "$gemfile.lock")"
+        "$ruby/gem" install bundler --version "$version" --no-document
+        {
+          echo "BUNDLE_GEMFILE=$gemfile"
+          echo "BUNDLE_FROZEN=true"
+          echo "BUNDLE_PATH=$RUNNER_TEMP/bundle"
+        } >>"$GITHUB_ENV"
+      env:
+        GEMFILE: ${{ inputs.gemfile }}
+    - shell: bash
+      run: bundle install && bundle exec fastlane --version
+      env:
+        FASTLANE_OPT_OUT_USAGE: "1"
+        FASTLANE_SKIP_UPDATE_CHECK: "1"

@@ -1,9 +1,9 @@
 flowchart TB
   accTitle: From milestone to release
-  accDescr: Plan the milestone, bring all issues to dev and set the version, then an owner merges the release pull request, the release is published and dev is brought level with main.
+  accDescr: Plan the milestone, bring all issues to dev and set the version, then an owner merges the release pull request, the release is published, sent to the app stores, and dev is brought level with main.
   plan(Plan the milestone:<br/>issues and story):::person --> all(All issues On dev,<br/>set the version):::person
   all --> pr(Release pull request<br/>with the notes):::auto
   pr --> merge(An owner merges it):::person
-  merge --> rel(Tag, notes, changelog,<br/>images and apps):::auto
+  merge --> rel(Tag, notes, changelog,<br/>images, apps and stores):::auto
   merge --> sync(dev is brought<br/>level with main):::auto
   all -. an issue is not ready .-> next(Move it to the next milestone):::stop

@@ -1,0 +1,514 @@
+name: Stores
+# Sends a released version to the app stores that are switched on (specs/0012). A store is on when
+# its secret is in the environment "production"; without it its job only says what is missing.
+# release.yml starts this after publishing, and it can be started by hand for a released version. A
+# pull request that changes it tries what needs no account.
+#
+# The repository's scripts run only in "prepare", which has no secret of any store. Every store's job
+# gets that one secret, its official tool (Ruby tools locked in .github/stores) and the files.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to send, for example 0.2.0
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/stores.yml
+      - .github/stores/**
+      - scripts/package-app.ts
+      - scripts/lib/packaging.ts
+      - app.config.json
+      - apps/app/src-tauri/tauri.conf.json
+      - apps/app/src-tauri/icons/icon.png
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    name: Prepare the files
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+      android: ${{ steps.files.outputs.android }}
+      fdroid: ${{ steps.files.outputs.fdroid }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Which version
+        run: |
+          version="${INPUT:-$(jq -r .version apps/app/src-tauri/tauri.conf.json)}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version."; exit 1; }
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+        env:
+          INPUT: ${{ inputs.version }}
+      # Only the newest public release, so that no store ever goes back, and only files whose
+      # checksum is the published one.
+      - name: Released files
+        if: github.event_name != 'pull_request'
+        run: |
+          newest="$(gh release view --json tagName -q .tagName)"
+          if [ "$newest" != "v$VERSION" ]; then
+            echo "::error::Only the newest release, $newest, is sent: a store never goes back."
+            exit 1
+          fi
+          if [ "$(gh api "repos/$GH_REPO/releases/tags/v$VERSION" -q .immutable)" != true ]; then
+            echo "::warning::Release immutability is off (Settings → General → Releases): a file" \
+              "of a release could be swapped after its tests."
+          fi
+          gh release download "v$VERSION" --dir released \
+            --pattern SHA256SUMS --pattern '*.apk' --pattern '*.aab' --pattern '*.snap'
+          cd released
+          for file in *; do test "$file" = SHA256SUMS || grep -qF "  $file" SHA256SUMS; done
+          sha256sum --check --ignore-missing SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # A pull request has no release: stand-in checksums, and the smallest signed app there is,
+      # with the identifier of the real one.
+      - name: Stand-in files
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir released
+          slug="$(jq -r .slug app.config.json)"
+          for arch in x64 x86 arm64; do
+            echo "$(sha256sum <<<"$arch" | cut -d' ' -f1)  $slug-$VERSION-windows-$arch-setup.exe"
+          done >released/SHA256SUMS
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)"
+          platform="$(find "$ANDROID_HOME/platforms" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)"
+          identifier="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)"
+          cat >AndroidManifest.xml <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="$identifier" android:versionCode="1" android:versionName="$VERSION">
+            <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
+            <application android:hasCode="false"/>
+          </manifest>
+          EOF
+          "$tools/aapt2" link -o unsigned.apk --manifest AndroidManifest.xml -I "$platform/android.jar"
+          "$tools/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore app.jks -alias app -keyalg RSA -keysize 4096 -validity 2 \
+            -dname CN=app -storepass stand-in -keypass stand-in
+          "$tools/apksigner" sign --ks app.jks --ks-pass pass:stand-in \
+            --out "released/$slug-$VERSION-android-universal.apk" aligned.apk
+          rm -f released/*.idsig
+      - name: Where the F-Droid repository goes
+        id: pages
+        if: github.event_name != 'pull_request'
+        run: |
+          # Without Pages the answer is 404; any other failure stops the run.
+          if ! url="$(gh api "repos/$REPO/pages" -q 'select(.build_type == "workflow") | .html_url' \
+            2>error.txt)"; then
+            grep -q "HTTP 404" error.txt || { cat error.txt; exit 1; }
+            url=""
+          fi
+          [ -n "$url" ] || echo '::notice::F-Droid is off. Set GitHub Pages to "GitHub Actions".'
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+      - name: Description and licence of the repository
+        run: gh api "repos/$REPO" >repository.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+      # Without a token: the script needs none.
+      - name: Write the store files
+        id: files
+        run: |
+          SUMMARY="$(jq -r '.description // ""' repository.json)" \
+            LICENSE_ID="$(jq -r '.license.spdx_id // ""' repository.json)" \
+            bun scripts/package-app.ts stores "$VERSION" released/SHA256SUMS store
+          android=false
+          if compgen -G 'released/*.apk' >/dev/null; then
+            android=true
+          fi
+          fdroid=false
+          if [ "$android" = true ] && [ -d store/fdroid ]; then
+            fdroid=true
+            mkdir -p store/fdroid/repo
+            cp released/*.apk store/fdroid/repo/
+          fi
+          {
+            echo "version=$VERSION"
+            echo "android=$android"
+            echo "fdroid=$fdroid"
+          } >>"$GITHUB_OUTPUT"
+        env:
+          REPO: ${{ github.repository }}
+          PAGES_URL: ${{ github.event_name == 'pull_request' && 'https://example.invalid/' || steps.pages.outputs.url }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-winget
+          path: store/winget
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.files.outputs.fdroid == 'true'
+        with:
+          name: store-fdroid
+          path: store/fdroid
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request' && steps.files.outputs.android == 'true'
+        with:
+          name: store-android
+          path: |
+            released/*.apk
+            released/*.aab
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: store-snap
+          path: released/*.snap
+          if-no-files-found: error
+          retention-days: 1
+
+  # Without any key, so that a broken lock file shows in its pull request.
+  tools:
+    name: Install the store tools
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - uses: ./.github/stores
+      - run: bundle exec ruby -e 'require "fastlane"; require "supply"'
+      - uses: ./.github/stores
+        with:
+          gemfile: galaxy/Gemfile
+      - run: bundle exec ruby -e 'require "fastlane"; require "fastlane/plugin/galaxystore"'
+
+  # The repository's index is signed with the Android key.
+  fdroid:
+    name: Build the F-Droid repository
+    needs: prepare
+    if: needs.prepare.outputs.fdroid == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ github.event_name != 'pull_request' && 'production' || '' }}
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+    env:
+      HAS_KEY: ${{ github.event_name == 'pull_request' || secrets.ANDROID_KEYSTORE != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::F-Droid is off. It needs the Android key (ANDROID_KEYSTORE)."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-fdroid
+          path: fdroid
+      - if: env.HAS_KEY == 'true'
+        name: Install fdroidserver
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fdroidserver
+      - if: env.HAS_KEY == 'true' && github.event_name == 'pull_request'
+        name: Make a key that is thrown away
+        run: >-
+          keytool -genkeypair -keystore fdroid/upload.jks -alias upload -keyalg RSA -keysize 4096
+          -validity 2 -dname CN=check -storepass pull-request -keypass pull-request
+      - if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
+        name: Unpack the Android key
+        run: base64 -d <<<"$ANDROID_KEYSTORE" >fdroid/upload.jks
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      # The signed index names the checksum of the list of apps, so checking both proves the list.
+      - if: env.HAS_KEY == 'true'
+        id: build
+        name: Build and check the repository
+        working-directory: fdroid
+        run: |
+          trap 'rm -f upload.jks' EXIT
+          chmod 600 config.yml
+          fdroid update
+          jarsigner -verify repo/entry.jar | grep -q "jar verified"
+          test "$(unzip -p repo/entry.jar entry.json | jq -r .index.sha256)" = \
+            "$(sha256sum repo/index-v2.json | cut -d' ' -f1)"
+          jq -e --arg version "$VERSION" \
+            '[.packages[].versions[].manifest.versionName] == [$version]' repo/index-v2.json
+          echo "built=true" >>"$GITHUB_OUTPUT"
+        env:
+          KEYSTORE_PASSWORD: ${{ github.event_name == 'pull_request' && 'pull-request' || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+      # What actions/upload-pages-artifact does; deploy-pages takes exactly this.
+      - if: steps.build.outputs.built == 'true' && github.event_name != 'pull_request'
+        name: Pack the site
+        run: |
+          mkdir -p site/fdroid
+          cp -r fdroid/repo site/fdroid/repo
+          tar -C site -cf artifact.tar .
+      - if: steps.build.outputs.built == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  pages:
+    name: Publish the F-Droid repository
+    needs: fdroid
+    if: github.event_name != 'pull_request' && needs.fdroid.outputs.built == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  snap:
+    name: Snap Store
+    needs: prepare
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      HAS_KEY: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::The Snap Store is off. It needs SNAPCRAFT_STORE_CREDENTIALS."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-snap
+          path: snap
+      - if: env.HAS_KEY == 'true'
+        run: sudo snap install snapcraft --classic --channel=8.x/stable
+      - if: env.HAS_KEY == 'true'
+        name: Upload to stable
+        run: |
+          for file in snap/*.snap; do
+            if output="$(snapcraft upload --release=stable "$file" 2>&1)"; then
+              echo "$output"
+            else
+              echo "$output"
+              grep -q "already been uploaded" <<<"$output"
+              echo "::notice::$file is in the Snap Store already."
+            fi
+          done
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+
+  play:
+    name: Google Play
+    needs: prepare
+    if: github.event_name != 'pull_request' && needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      HAS_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT != '' }}
+      # No usage data and no update check: the job talks to the store only.
+      FASTLANE_OPT_OUT_USAGE: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::Google Play is off. It needs PLAY_SERVICE_ACCOUNT."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-android
+          path: android
+      - if: env.HAS_KEY == 'true'
+        uses: ./.github/stores
+      - if: env.HAS_KEY == 'true'
+        name: Upload the app bundle
+        run: |
+          apk=(android/*.apk)
+          aab=("$PWD"/android/*.aab)
+          aapt2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          badging="$("$aapt2" dump badging "${apk[0]}")"
+          PACKAGE="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")"
+          VERSION_CODE="$(sed -n "s/^package: .* versionCode='\([0-9]*\)'.*/\1/p" <<<"$badging")"
+          AAB="${aab[0]}"
+          export PACKAGE VERSION_CODE AAB
+          mkdir -p lane/fastlane && cd lane
+          cat >fastlane/Fastfile <<'RUBY'
+          lane :publish_play do
+            package = ENV.fetch("PACKAGE")
+            code = Integer(ENV.fetch("VERSION_CODE"))
+            track = ENV.fetch("TRACK")
+            # Google takes a version code only once, whatever the track.
+            holding = [track, "internal", "alpha", "beta", "production"].uniq.find do |name|
+              google_play_track_version_codes(package_name: package, track: name).include?(code)
+            end
+            if holding
+              UI.message("Version code #{code} is on the #{holding} track; move it in the Play console.")
+            else
+              upload_to_play_store(
+                package_name: package, aab: ENV.fetch("AAB"), track: track,
+                release_status: ENV.fetch("RELEASE_STATUS"),
+                skip_upload_apk: true, skip_upload_metadata: true, skip_upload_changelogs: true,
+                skip_upload_images: true, skip_upload_screenshots: true
+              )
+            end
+          end
+          RUBY
+          bundle exec fastlane publish_play
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          TRACK: ${{ vars.PLAY_TRACK || 'internal' }}
+          RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
+  galaxy:
+    name: Samsung Galaxy Store
+    needs: prepare
+    if: github.event_name != 'pull_request' && needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      HAS_KEY: ${{ secrets.GALAXY_STORE_ACCESS_TOKEN != '' }}
+      # No usage data and no update check: the job talks to the store only.
+      FASTLANE_OPT_OUT_USAGE: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: >-
+          echo "::notice::The Galaxy Store is off. It needs GALAXY_STORE_ACCESS_TOKEN,
+          GALAXY_STORE_SERVICE_ACCOUNT_ID and the variable GALAXY_STORE_CONTENT_ID."
+      - if: env.HAS_KEY == 'true'
+        name: Check the other settings
+        run: |
+          if [ -z "$ACCOUNT" ] || [ -z "$CONTENT_ID" ]; then
+            echo "::error::The Galaxy Store also needs GALAXY_STORE_SERVICE_ACCOUNT_ID and the" \
+              "variable GALAXY_STORE_CONTENT_ID."
+            exit 1
+          fi
+        env:
+          ACCOUNT: ${{ secrets.GALAXY_STORE_SERVICE_ACCOUNT_ID }}
+          CONTENT_ID: ${{ vars.GALAXY_STORE_CONTENT_ID }}
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-android
+          path: android
+      - if: env.HAS_KEY == 'true'
+        uses: ./.github/stores
+        with:
+          gemfile: galaxy/Gemfile
+      - if: env.HAS_KEY == 'true'
+        name: Upload and submit
+        run: |
+          apk=("$PWD"/android/*.apk)
+          APK="${apk[0]}"
+          export APK
+          mkdir -p lane/fastlane && cd lane
+          cat >fastlane/Fastfile <<'RUBY'
+          lane :publish_galaxy do
+            id = ENV.fetch("CONTENT_ID")
+            version = ENV.fetch("VERSION")
+            listings = galaxy_store_app_info(content_id: id, metadata_path: "listing")
+            holding = listings.select do |listing|
+              Array(listing["binaryList"]).any? { |binary| binary["versionName"] == version }
+            end
+            # REGISTERING and UPDATING are not submitted yet; every other state is.
+            if holding.any? { |listing| !%w[REGISTERING UPDATING].include?(listing["contentStatus"]) }
+              UI.message("Version #{version} is submitted already.")
+            else
+              if holding.empty?
+                galaxy_store_upload_apk(content_id: id, apk_path: ENV.fetch("APK"), gms: "N")
+              end
+              galaxy_store_submit_app(content_id: id)
+            end
+          end
+          RUBY
+          bundle exec fastlane publish_galaxy
+        env:
+          GALAXY_STORE_SERVICE_ACCOUNT_ID: ${{ secrets.GALAXY_STORE_SERVICE_ACCOUNT_ID }}
+          GALAXY_STORE_ACCESS_TOKEN: ${{ secrets.GALAXY_STORE_ACCESS_TOKEN }}
+          CONTENT_ID: ${{ vars.GALAXY_STORE_CONTENT_ID }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+  winget:
+    name: winget
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment: ${{ github.event_name != 'pull_request' && 'production' || '' }}
+    env:
+      HAS_KEY: ${{ github.event_name == 'pull_request' || secrets.WINGET_TOKEN != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::winget is off. It needs WINGET_TOKEN."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-winget
+          path: winget
+      - if: env.HAS_KEY == 'true'
+        name: Install wingetcreate and check the manifest
+        run: |
+          winget install --id Microsoft.WingetCreate --exact --version 1.12.13.0 `
+            --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          winget validate --manifest winget --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          wingetcreate info
+          exit $LASTEXITCODE
+      - if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
+        name: Open the pull request at microsoft/winget-pkgs
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          $id = (Get-ChildItem winget -Filter *.installer.yaml).BaseName -replace '\.installer$'
+          $folder = "manifests/$($id.Substring(0, 1).ToLower())/$($id.Replace('.', '/'))/$env:VERSION"
+          gh api "repos/microsoft/winget-pkgs/contents/$folder" --silent 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::notice::$id $env:VERSION is in winget already."
+            exit 0
+          }
+          $title = "$id version $env:VERSION"
+          $open = gh api -X GET search/issues -q .total_count `
+            -f "q=repo:microsoft/winget-pkgs is:pr is:open in:title `"$title`""
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ([int]$open -gt 0) {
+            Write-Host "::notice::A pull request for $title is open already."
+            exit 0
+          }
+          wingetcreate submit --prtitle $title --no-open --token $env:WINGET_TOKEN winget
+          exit $LASTEXITCODE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}

@@ -146,4 +146,5 @@ More in [specs/README.md](specs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Not included yet
 
-App store uploads, translations and analytics are planned; see the issues of the template.
+Translations and analytics are planned; see the issues of the template. Sending releases to app
+stores is [described here](apps/website/content/docs/native.mdx).

@@ -3,8 +3,8 @@
  * feedback the team planned over to GitHub. Both sides hold the link (a marker in the issue, the
  * issue's address in the post), so a run that repeats or breaks off never makes duplicates.
  *
- * Quackback's own GitHub integration is a paid plan and knows only open and closed; this uses its
- * REST API, which every plan has. Do not switch on both.
+ * Quackback's own GitHub integration knows only open and closed, so this uses its REST API to
+ * carry every stage. Do not let both create issues from the same board.
  */
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";

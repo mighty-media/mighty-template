@@ -1,6 +1,6 @@
 /** CI entry after green live tests on dev. Needs `REPO`, `GH_TOKEN` and `SHA`. */
 import { github } from "./lib/github.ts";
-import { openRelease } from "./lib/release-pr.ts";
+import { openRelease, startReview } from "./lib/release-pr.ts";
 
 const { REPO, SHA } = process.env;
 if (!REPO || !SHA) throw new Error("REPO and SHA are required");
@@ -11,10 +11,8 @@ const number = await openRelease(api, REPO.split("/")[0] as string, SHA).catch((
   console.log("::warning::Actions may not open pull requests here; open dev → main by hand.");
   return null;
 });
-// Workflows cannot start others by opening a pull request, so the review is started here.
-if (number !== null) {
-  await api.send("POST", "actions/workflows/review.yml/dispatches", {
-    ref: "dev",
-    inputs: { pr: String(number) },
-  });
+if (number !== null && !(await startReview(api, number))) {
+  console.log(
+    "::notice::The AI review is not on the default branch yet; it starts after this release.",
+  );
 }

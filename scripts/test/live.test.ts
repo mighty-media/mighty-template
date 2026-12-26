@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type Run as Command, github } from "../lib/github.ts";
 import type { Issue } from "../lib/issues.ts";
 import { failedJobs, type JobResult, report, status } from "../lib/live.ts";
-import { openRelease, releaseBody } from "../lib/release-pr.ts";
+import { openRelease, releaseBody, startReview } from "../lib/release-pr.ts";
 
 const run = (...results: JobResult[]) => ({
   sha: "0123456789abcdef",
@@ -82,5 +82,19 @@ describe("release pull request", () => {
     const { api, writes } = fake(() => commits("Merge pull request #1"));
     expect(await openRelease(api, "owner", "abc")).toBeNull();
     expect(writes).toEqual([]);
+  });
+
+  test("starts the AI review once it is on the default branch", async () => {
+    const known = fake(() => []);
+    expect(await startReview(known.api, 3)).toBe(true);
+    expect(known.writes[0]).toEqual([
+      "POST",
+      "repos/owner/app/actions/workflows/review.yml/dispatches",
+      { ref: "dev", inputs: { pr: "3" } },
+    ]);
+    const failing = (status: number) =>
+      github("owner/app", async () => ({ code: 1, out: "", err: `gh: HTTP ${status}` }));
+    expect(await startReview(failing(404), 3)).toBe(false);
+    expect(startReview(failing(500), 3)).rejects.toThrow("HTTP 500");
   });
 });

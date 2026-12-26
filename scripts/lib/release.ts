@@ -1,6 +1,6 @@
 /**
- * A merge into `main` is a release: a tag `vX.Y.Z` with notes made from the issues of the milestone
- * of the same name, which then closes. Running it again changes nothing.
+ * A merge into `main` is a release: a tag `vX.Y.Z` with notes made from the milestone of the same
+ * name (its description, then its issues), which then closes. Running it again changes nothing.
  */
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";
@@ -11,43 +11,104 @@ interface Milestone {
   readonly number: number;
   readonly title: string;
   readonly open_issues: number;
+  readonly description: string | null;
 }
 
-const has = (issue: Issue, names: readonly string[]) =>
-  issue.labels.some((label) => names.includes(label.name));
+/** What stands between these is written for users and goes into the portal changelog too. */
+export const PORTAL = { start: "<!-- portal-start -->", end: "<!-- portal-end -->" };
 
-/** Notes for people: what is new or better, and what is fixed. */
-export function releaseNotes(issues: readonly Issue[]): string {
+const has = (issue: Issue, label: string) => issue.labels.some((entry) => entry.name === label);
+
+export interface Release {
+  readonly repo: string;
+  readonly version: string;
+  /** The description of the milestone: what the release brings, in words for users. */
+  readonly story: string;
+  readonly issues: readonly Issue[];
+  /** The tag of the release before, for the list of all changes. */
+  readonly previous: string | null;
+}
+
+function sections(issues: readonly Issue[]): string[] {
   const shown = issues.filter(
     (issue) =>
-      !issue.pull_request && issue.state_reason !== "not_planned" && !has(issue, HIDDEN_LABELS),
+      !issue.pull_request &&
+      issue.state_reason !== "not_planned" &&
+      !HIDDEN_LABELS.some((label) => has(issue, label)),
   );
+  const fixed = shown.filter((issue) => has(issue, "bug"));
+  const other = shown.filter((issue) => !has(issue, "bug"));
+  const documented = other.filter((issue) => has(issue, "documentation"));
   const section = (heading: string, list: readonly Issue[]) => {
-    const lines = list.map((issue) => `- ${defuse(issue.title)}`);
+    const lines = list.map((issue) => `- ${defuse(issue.title)} (#${issue.number})`);
     return lines.length ? `## ${heading}\n\n${lines.join("\n")}` : "";
   };
   return [
     section(
-      "New and better",
-      shown.filter((issue) => !has(issue, ["bug"])),
+      "✨ New and better",
+      other.filter((issue) => !documented.includes(issue)),
     ),
-    section(
-      "Fixed",
-      shown.filter((issue) => has(issue, ["bug"])),
-    ),
+    section("🐛 Fixed", fixed),
+    section("📚 Documentation", documented),
+  ].filter(Boolean);
+}
+
+/** The notes on GitHub, empty when there is nothing to tell. */
+export function releaseNotes({ repo, version, story, issues, previous }: Release): string {
+  // A line `---` ends the story: what follows in the description is for the team.
+  const forUsers =
+    defuse(story)
+      .split(/^---\s*$/m)[0]
+      ?.trim() ?? "";
+  const told = [forUsers, ...sections(issues)].filter(Boolean);
+  if (told.length === 0) return "";
+  const home = `https://github.com/${repo}`;
+  const guide = `${home}/blob/v${version}/apps/website/content/docs/self-hosting.mdx`;
+  return [
+    `🎉 **Version ${version} is here!**`,
+    PORTAL.start,
+    ...told,
+    PORTAL.end,
+    "## 🚀 Get it",
+    `Run it on your own server with Docker: [self-hosting guide](${guide}).`,
+    previous ? `[All changes since ${previous}](${home}/compare/${previous}...v${version})` : "",
+    "## 💬 Tell us what you think",
+    `Found a bug or have an idea? The [README](${home}#readme) shows where to tell us.`,
   ]
     .filter(Boolean)
     .join("\n\n");
 }
 
-export async function exists(github: GitHub, tag: string): Promise<boolean> {
+/** `null` for a 404, which is how GitHub says that something does not exist. */
+async function find<T>(github: GitHub, path: string): Promise<T | null> {
   try {
-    await github.get(`releases/tags/${tag}`);
-    return true;
+    return await github.get<T>(path);
   } catch (error) {
     if (!(error as Error).message.includes("HTTP 404")) throw error;
-    return false;
+    return null;
   }
+}
+
+export async function exists(github: GitHub, tag: string): Promise<boolean> {
+  return (await find(github, `releases/tags/${tag}`)) !== null;
+}
+
+/** The notes `version` would get now, and its milestone. */
+export async function notesFor(github: GitHub, version: string) {
+  const milestones = await github.all<Milestone>("milestones?state=all");
+  const milestone = milestones.find((candidate) => candidate.title === version);
+  const issues = milestone
+    ? await github.all<Issue>(`issues?milestone=${milestone.number}&state=closed`)
+    : [];
+  const latest = await find<{ tag_name: string }>(github, "releases/latest");
+  const notes = releaseNotes({
+    repo: github.repo,
+    version,
+    story: milestone?.description ?? "",
+    issues,
+    previous: latest?.tag_name ?? null,
+  });
+  return { milestone, notes };
 }
 
 /** What the release job tells the image job: the version, but only when it is new. */
@@ -64,12 +125,7 @@ export async function publishRelease(
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`The version "${version}" is not x.y.z`);
   const tag = `v${version}`;
   if (await exists(github, tag)) return "exists";
-  const milestones = await github.all<Milestone>("milestones?state=all");
-  const milestone = milestones.find((candidate) => candidate.title === version);
-  const issues = milestone
-    ? await github.all<Issue>(`issues?milestone=${milestone.number}&state=closed`)
-    : [];
-  const notes = releaseNotes(issues);
+  const { milestone, notes } = await notesFor(github, version);
   await github.send("POST", "releases", {
     tag_name: tag,
     target_commitish: sha,

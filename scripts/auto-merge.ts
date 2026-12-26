@@ -3,7 +3,14 @@
  * that satisfies all rules. One per run, so that the next one is judged against a tested dev.
  * Needs `REPO` and `GH_TOKEN`.
  */
-import { type Candidate, type ChangedFile, MANIFEST, refusals } from "./lib/automerge.ts";
+import {
+  type Candidate,
+  type ChangedFile,
+  changesRequested,
+  MANIFEST,
+  type ReviewState,
+  refusals,
+} from "./lib/automerge.ts";
 import { newLibraries } from "./lib/dependencies.ts";
 import { github } from "./lib/github.ts";
 
@@ -64,14 +71,7 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
     "check_runs",
   );
   runs.sort((a, b) => a.started_at.localeCompare(b.started_at));
-  const reviews = await api.all<{ state: string; user: { login: string } | null }>(
-    `pulls/${pull.number}/reviews`,
-  );
-  // The last approval or request for changes of each reviewer counts.
-  const verdicts = new Map<string, string>();
-  for (const review of reviews) {
-    if (review.state !== "COMMENTED") verdicts.set(review.user?.login ?? "", review.state);
-  }
+  const reviews = await api.all<ReviewState>(`pulls/${pull.number}/reviews`);
   const changed = files.map(
     (file): ChangedFile => ({
       filename: file.filename,
@@ -90,7 +90,7 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
     newDependencies: await addedLibraries(pull, changed),
     checks: new Map(runs.map((run) => [run.name, run.conclusion])),
     statuses: await statusesOf(pull.head.sha),
-    changesRequested: [...verdicts.values()].includes("CHANGES_REQUESTED"),
+    changesRequested: changesRequested(reviews),
     devIsRed: red,
   };
 }

@@ -1,6 +1,7 @@
 name: CI
 # Every check of a change. It uses no secrets, so it is safe for pull requests from forks.
-# "approval" is the one required check; it passes only when all the others did.
+# The quick checks always run, the slow ones only when their part changed (specs/0046).
+# "approval" is the one required check; it passes only when none of the others failed.
 on:
   pull_request:
     branches: [main, dev]
@@ -17,6 +18,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which slow checks this change needs (scripts/lib/scope.ts).
+  scope:
+    name: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      containers: ${{ steps.scope.outputs.containers }}
+      native: ${{ steps.scope.outputs.native }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: scope
+        run: bun scripts/scope.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          SINCE: ${{ github.event.before }}
+
   check:
     name: Lint, types, unit and browser tests
     runs-on: ubuntu-24.04
@@ -93,6 +121,8 @@ jobs:
 
   native:
     name: Native shell (Rust)
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -128,6 +158,8 @@ jobs:
 
   docker:
     name: Containers, headers and page speed
+    needs: scope
+    if: needs.scope.outputs.containers == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -289,7 +321,7 @@ jobs:
     name: approval
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [check, function, native, docker, security, semgrep]
+    needs: [scope, check, function, native, docker, security, semgrep]
     if: always()
     steps:
       - name: main only takes releases from dev

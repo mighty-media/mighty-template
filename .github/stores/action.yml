@@ -7,12 +7,17 @@ inputs:
 runs:
   using: composite
   steps:
-    # The Bundler of the lock file, and only what it names.
+    # Ruby 3.4 from the runner's tool cache: its own 3.2 is too old for a security fix in the lock.
+    # Then the Bundler of the lock file, and only what that names.
     - shell: bash
       run: |
+        ruby="$(find "$RUNNER_TOOL_CACHE/Ruby" -mindepth 3 -maxdepth 3 -path '*/3.4.*/x64/bin' |
+          sort -V | tail -n 1)"
+        [ -n "$ruby" ] || { echo "::error::This runner has no Ruby 3.4."; exit 1; }
+        echo "$ruby" >>"$GITHUB_PATH"
         gemfile="$GITHUB_ACTION_PATH/$GEMFILE"
         version="$(awk '/^BUNDLED WITH/ { getline; print $1 }' "$gemfile.lock")"
-        gem install bundler --version "$version" --no-document --user-install
+        "$ruby/gem" install bundler --version "$version" --no-document
         {
           echo "BUNDLE_GEMFILE=$gemfile"
           echo "BUNDLE_FROZEN=true"

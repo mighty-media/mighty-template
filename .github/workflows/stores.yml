@@ -193,9 +193,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/stores
       - uses: ./.github/stores
+      - run: bundle exec ruby -e 'require "fastlane"; require "supply"'
       - uses: ./.github/stores
         with:
           gemfile: galaxy/Gemfile
+      - run: bundle exec ruby -e 'require "fastlane"; require "fastlane/plugin/galaxystore"'
 
   # The repository's index is signed with the Android key.
   fdroid:

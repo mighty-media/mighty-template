@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { github, type Run } from "../lib/github.ts";
-import { boardTitle, type IssueNode, QUERIES, syncBoard, track } from "../lib/project.ts";
+import {
+  boardNote,
+  boardTitle,
+  type IssueNode,
+  QUERIES,
+  syncBoard,
+  track,
+} from "../lib/project.ts";
 
 const column = (name: string) => ({ id: `option-${name}`, name });
 const columns = ["Backlog", "Spec", "Ready", "In review", "Done"].map(column);
@@ -31,6 +38,12 @@ function fake(options: {
   paged?: boolean;
   /** The token may not link the board to the repository. */
   linkRefused?: boolean;
+  /** Projects of the owner besides the board. */
+  others?: Record<string, unknown>[];
+  /** What the board's README says, and whether it was renamed. */
+  board?: { title?: string; readme?: string };
+  /** The token may not edit the board's README. */
+  noteRefused?: boolean;
 }) {
   const calls: { kind: string; input: Record<string, unknown> }[] = [];
   const project = {
@@ -39,12 +52,14 @@ function fake(options: {
     url: "https://github.com/orgs/owner/projects/7",
     title: "app board",
     closed: false,
+    readme: null,
     field: { id: "F1", options: columns },
+    ...options.board,
   };
   const data = (query: string, variables: Record<string, unknown>) => {
     if (query === QUERIES.find) {
       const last = !options.paged || variables.after === "page-2";
-      const nodes = options.exists && last ? [project] : [];
+      const nodes = [...(options.others ?? []), ...(options.exists && last ? [project] : [])];
       const projectsV2 = { pageInfo: { hasNextPage: !last, endCursor: "page-2" }, nodes };
       const owner = { id: "O1", login: "owner", __typename: "Organization", projectsV2 };
       return { repository: { id: "R1", visibility: "PUBLIC", owner } };
@@ -65,7 +80,7 @@ function fake(options: {
     if (args[0] === "graphql") {
       const kind = Object.entries(QUERIES).find(([, query]) => query === body.query)?.[0] ?? "?";
       calls.push({ kind, input: body.variables });
-      if (kind === "link" && options.linkRefused)
+      if ((kind === "link" && options.linkRefused) || (kind === "remember" && options.noteRefused))
         return { code: 1, out: "", err: "gh: Resource not accessible by personal access token" };
       return { code: 0, out: JSON.stringify({ data: data(body.query, body.variables) }), err: "" };
     }
@@ -109,6 +124,7 @@ describe("project board", () => {
       "describe",
       "link",
       "POST orgs/owner/projectsV2/7/views",
+      "remember",
       "issues",
       "issues",
       "add",
@@ -128,8 +144,40 @@ describe("project board", () => {
   test("looks through all projects of the owner, linked to the repository or not", async () => {
     const { api, calls } = fake({ exists: true, paged: true, issues: [] });
     await syncBoard(api, api, "owner/app");
-    expect(calls.map((call) => call.kind)).toEqual(["find", "find", "issues", "issues"]);
+    expect(calls.map((call) => call.kind)).toEqual([
+      "find",
+      "find",
+      "remember",
+      "issues",
+      "issues",
+    ]);
     expect(calls[1]?.input).toMatchObject({ after: "page-2" });
+  });
+
+  test("notes the repository on the board it found by name", async () => {
+    const { api, calls } = fake({ exists: true, issues: [], board: { readme: "Our board.\n" } });
+    await syncBoard(api, api, "owner/app");
+    expect(calls.find((call) => call.kind === "remember")?.input).toEqual({
+      projectId: "P1",
+      readme: `Our board.\n\n${boardNote("owner/app")}`,
+    });
+  });
+
+  test("finds a renamed board by its note, also before one with the old name", async () => {
+    const { api, calls } = fake({
+      exists: true,
+      issues: [],
+      others: [{ id: "P2", title: "app board", closed: false, readme: null }],
+      board: { title: "Our plans", readme: boardNote("owner/app") },
+    });
+    await syncBoard(api, api, "owner/app");
+    expect(calls.map((call) => call.kind)).toEqual(["find", "issues", "issues"]);
+  });
+
+  test("goes on when the board cannot be noted", async () => {
+    const { api, calls } = fake({ exists: true, noteRefused: true, issues: [node({})] });
+    await syncBoard(api, api, "owner/app");
+    expect(calls.map((call) => call.kind)).toContain("move");
   });
 
   test("keeps the board in step when the token may not link it to the repository", async () => {

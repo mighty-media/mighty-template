@@ -13,7 +13,7 @@ const CLOSED_DAYS = 30;
 const STATUS_FIELD = `field(name: "Status") {
   ... on ProjectV2SingleSelectField { id options { id name } }
 }`;
-const PROJECT = `id number url title closed ${STATUS_FIELD}`;
+const PROJECT = `id number url title closed readme ${STATUS_FIELD}`;
 
 export const QUERIES = {
   find: `query($owner: String!, $name: String!, $after: String) {
@@ -43,6 +43,9 @@ export const QUERIES = {
     updateProjectV2Field(input: { fieldId: $fieldId, singleSelectOptions: $options }) {
       projectV2Field { ... on ProjectV2SingleSelectField { id options { id name } } }
     }
+  }`,
+  remember: `mutation($projectId: ID!, $readme: String!) {
+    updateProjectV2(input: { projectId: $projectId, readme: $readme }) { projectV2 { id } }
   }`,
   describe: `mutation($projectId: ID!, $public: Boolean!, $about: String!) {
     updateProjectV2(input: { projectId: $projectId, public: $public, shortDescription: $about }) {
@@ -97,6 +100,7 @@ interface Project {
   url: string;
   title: string;
   closed: boolean;
+  readme: string | null;
   field: Field | null;
 }
 
@@ -132,6 +136,9 @@ export interface IssueNode {
 }
 
 export const boardTitle = (repo: string) => `${repo.split("/")[1]} board`;
+
+/** A hidden line in the board's README. By it the board is found again after a rename. */
+export const boardNote = (repo: string) => `<!-- synced with ${repo} -->`;
 
 /** What the board rules need to know about an issue, and its item if it is already on the board. */
 export function track(issue: IssueNode, projectId: string): Tracked & { itemId: string | null } {
@@ -204,23 +211,39 @@ const toBoard = (project: Project, field: Field): Board => ({
 });
 
 /**
- * The repository and its board, if it has one. All projects of the owner count, not only those
- * linked to the repository: linking needs rights on the repository, which the token need not have,
- * and a board that is not found would be made a second time.
+ * The repository and its board, if it has one: the project that carries the repository's note, else
+ * the one with the board's name. All projects of the owner count, not only those linked to the
+ * repository: linking needs rights on the repository, which the token need not have, and a board
+ * that is not found would be made a second time.
  */
 async function findProject(projects: GitHub, repo: string, title: string) {
   const [owner, name] = repo.split("/") as [string, string];
   let after: string | null = null;
+  let named: Project | undefined;
   for (;;) {
     const page: { repository: Repository } = await projects.graphql<{ repository: Repository }>(
       QUERIES.find,
       { owner, name, after },
     );
     const { nodes, pageInfo } = page.repository.owner.projectsV2;
-    const existing = nodes.find((project) => project.title === title && !project.closed);
-    if (existing || !pageInfo.hasNextPage) return { repository: page.repository, existing };
+    const open = nodes.filter((project) => !project.closed);
+    const noted = open.find((project) => project.readme?.includes(boardNote(repo)));
+    named ??= open.find((project) => project.title === title);
+    if (noted || !pageInfo.hasNextPage) {
+      return { repository: page.repository, existing: noted ?? named };
+    }
     after = pageInfo.endCursor;
   }
+}
+
+/** Without the note the board is only found by its name, so failing here is not worth stopping. */
+async function remember(projects: GitHub, repo: string, project: Project) {
+  const note = boardNote(repo);
+  if (project.readme?.includes(note)) return;
+  const readme = [project.readme?.trim(), note].filter(Boolean).join("\n\n");
+  await projects
+    .graphql(QUERIES.remember, { projectId: project.id, readme })
+    .catch((error) => console.log(`::warning::Could not note the board: ${error.message}`));
 }
 
 /** The board of this repository, created with all columns the first time. */
@@ -229,11 +252,14 @@ export async function findOrCreateBoard(projects: GitHub, repo: string): Promise
   const title = boardTitle(repo);
   const { repository, existing } = await findProject(projects, repo, title);
   const project = existing ?? (await createProject(projects, repository.owner.id, title));
-  if (!project.field) throw new Error(`The project "${title}" has no Status field`);
-  if (existing) return toBoard(project, project.field);
-  const field = await setColumns(projects, project.field.id);
-  await publish(projects, repository, project, name);
-  console.log(`Created the board ${project.url}`);
+  if (!project.field) throw new Error(`The project "${project.title}" has no Status field`);
+  let field = project.field;
+  if (!existing) {
+    field = await setColumns(projects, field.id);
+    await publish(projects, repository, project, name);
+    console.log(`Created the board ${project.url}`);
+  }
+  await remember(projects, repo, project);
   return toBoard(project, field);
 }
 

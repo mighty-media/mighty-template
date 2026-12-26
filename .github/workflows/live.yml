@@ -1,7 +1,9 @@
 name: Live tests
 # After every merge into dev the running system is tested: a fresh self-hosted stack in Docker, the
-# deployed dev site, and the desktop and mobile apps. A failure turns the commit red, opens an
-# issue and keeps dev from being released (scripts/lib/live.ts). Green, it proposes the release.
+# deployed dev site, and the desktop and mobile apps. Only the parts that changed since the last
+# green run are tested; before a release, all of them (scripts/lib/scope.ts). A failure turns the
+# commit red, opens an issue and keeps dev from being released (scripts/lib/live.ts). Green, it
+# proposes the release.
 on:
   push:
     branches: [dev]
@@ -32,8 +34,38 @@ env:
   MAESTRO_CLI_NO_ANALYTICS: "1"
 
 jobs:
+  scope:
+    name: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      web: ${{ steps.scope.outputs.web }}
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: scope
+        run: bun scripts/scope.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          # A run started by hand tests everything.
+          SINCE: ${{ github.event_name == 'push' && 'green' || '' }}
+
   web:
     name: Web, Docker and sync
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -85,7 +117,10 @@ jobs:
   # the environment "development"; without them the job only says so.
   deployed:
     name: Deployed dev site
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    needs: scope
+    if: >-
+      needs.scope.outputs.web == 'true' && github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: development
@@ -140,6 +175,8 @@ jobs:
 
   desktop:
     name: Desktop app (${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.apps == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -208,6 +245,8 @@ jobs:
 
   android:
     name: Android app
+    needs: scope
+    if: needs.scope.outputs.apps == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -265,8 +304,9 @@ jobs:
 
   ios:
     name: iOS app
+    needs: scope
     # macOS runners are free for public repositories only.
-    if: ${{ !github.event.repository.private }}
+    if: needs.scope.outputs.apps == 'true' && !github.event.repository.private
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -315,7 +355,7 @@ jobs:
 
   report:
     name: report
-    needs: [web, deployed, desktop, android, ios]
+    needs: [scope, web, deployed, desktop, android, ios]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -339,7 +379,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
 
   release-pr:
-    needs: [web, deployed, desktop, android, ios, report]
+    needs: [scope, web, deployed, desktop, android, ios, report]
     if: >-
       !failure() && !cancelled() && github.event_name != 'pull_request' &&
       github.ref == 'refs/heads/dev'

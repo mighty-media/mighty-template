@@ -67,6 +67,25 @@ bun run check
 bun run build && bun run test:e2e
 ```
 
+## Which checks run
+
+The quick checks run for every change: lint, types, unit and browser tests, the Appwrite function,
+secrets, licences and static analysis. The slow ones run only when their part changed
+(`scripts/lib/scope.ts`; a path nobody named counts for all of them):
+
+| Check                                     | Runs when this changed                                  |
+| ----------------------------------------- | ------------------------------------------------------- |
+| Containers, headers and page speed        | app, website, packages, backend, deploy or build files  |
+| Live tests in the browser and on the site | the same, without the website's texts                   |
+| Rust shell of the native apps             | `apps/app/src-tauri`                                    |
+| Live tests on desktop, Android and iOS    | the native shell, `core`, `data`, `platform`, the build |
+
+As long as the version in `tauri.conf.json` is not released yet, everything runs. So set the next
+version before you merge `dev` into `main` for a release.
+
+A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
+and leaves the rest to a person.
+
 ## Licence of contributions
 
 By contributing you agree that your contribution is licensed under the [EUPL-1.2](LICENSE), and

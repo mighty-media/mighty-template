@@ -52,6 +52,10 @@ This creates the branches `dev` and `main`, the labels, the environments, the br
 security features, and lists what it could not do. Some features (branch rules, CodeQL) are free
 only for public repositories.
 
+No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
+Import a ruleset**, once with `.github/rulesets/dev.json` and once with `main.json`. With them,
+only owners can merge into `main` (tick the bypass box when merging), and only from `dev`.
+
 ## 5. Create the Appwrite projects
 
 Make two projects: one for testing (`my-app-dev`) and one for your users (`my-app`). In each:

@@ -17,11 +17,11 @@ Thank you! You can help in several ways, not only with code.
 
 A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 
-| Branch                       | Meaning                                                  |
-| ---------------------------- | -------------------------------------------------------- |
-| `main`                       | Production. Only receives releases from `dev`.           |
-| `dev`                        | Where work comes together. Tested live after each merge. |
-| `feat/…`, `fix/…`, `chore/…` | Short-lived, one topic, created from `dev`.              |
+| Branch                       | Meaning                                                   |
+| ---------------------------- | --------------------------------------------------------- |
+| `main`                       | Production. Only releases from `dev`, merged by an owner. |
+| `dev`                        | Where work comes together. Tested live after each merge.  |
+| `feat/…`, `fix/…`, `chore/…` | Short-lived, one topic, created from `dev`.               |
 
 ## How to make a change
 

@@ -36,6 +36,10 @@ const words = (title: string) => defuse(title).replace(/[\\<[\]]/g, "\\$&");
 /** Said when nothing is public, so that hidden work never fills the gap. */
 const QUIET = "Small improvements and fixes behind the scenes.";
 
+const APPS = "Apps for Linux, Windows, macOS and Android";
+/** Android files need a key (release.yml), so a release may hold none. */
+const APPS_WITHOUT_ANDROID = "Apps for Linux, Windows and macOS";
+
 export interface Release {
   readonly repo: string;
   readonly version: string;
@@ -81,7 +85,7 @@ export function releaseNotes({ repo, version, story, issues, previous }: Release
     ...(told.length > 0 ? told : [QUIET]),
     PORTAL.end,
     "## 🚀 Get it",
-    `Apps for Linux, Windows, macOS and Android are under **Assets** below. [Which file is mine?](${home}/blob/v${version}/apps/website/content/docs/native.mdx)`,
+    `${APPS} are under **Assets** below. [Which file is mine?](${home}/blob/v${version}/apps/website/content/docs/native.mdx)`,
     `Run it on your own server with Docker: [self-hosting guide](${guide}).`,
     previous ? `[All changes since ${previous}](${home}/compare/${previous}...v${version})` : "",
     "## 💬 Tell us what you think",
@@ -132,6 +136,14 @@ interface Draft {
   readonly id: number;
   readonly tag_name: string;
   readonly draft: boolean;
+  readonly body: string | null;
+  readonly assets: readonly { readonly name: string }[];
+}
+
+/** The notes are written before the builds, so only now is it known which files there are. */
+function forFiles({ body, assets }: Draft): { body?: string } {
+  if (!body || assets.some((asset) => asset.name.endsWith(".apk"))) return {};
+  return { body: body.replace(APPS, APPS_WITHOUT_ANDROID) };
 }
 
 /** A draft has no tag yet, so GitHub only finds it in the list. */
@@ -176,7 +188,8 @@ export async function publishRelease(github: GitHub, version: string): Promise<v
   if (!(await exists(github, tag))) {
     const draft = await findDraft(github, tag);
     if (!draft) throw new Error(`There is no draft of ${tag} to publish`);
-    await github.send("PATCH", `releases/${draft.id}`, { draft: false, make_latest: "true" });
+    const change = { draft: false, make_latest: "true", ...forFiles(draft) };
+    await github.send("PATCH", `releases/${draft.id}`, change);
   }
   // Also when the release is already public: an earlier run may have stopped in between.
   const { milestone } = await notesFor(github, version);

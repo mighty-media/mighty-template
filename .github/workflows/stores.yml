@@ -221,6 +221,7 @@ jobs:
           path: fdroid
       - if: env.HAS_KEY == 'true'
         name: Install fdroidserver
+        # Not pinned: apt drops old versions, so a pin would break with Ubuntu's next fix.
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends fdroidserver

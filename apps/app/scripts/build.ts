@@ -27,7 +27,7 @@ if (!process.env.TAURI_ENV_PLATFORM) {
     // Fonts of other alphabets load when a page needs them, instead of on every first visit.
     .filter((file) => !/-(cyrillic(-ext)?|greek(-ext)?|vietnamese)-.*\.woff2$/.test(file))
     // Windows lists paths with backslashes; the worker compares them with URLs.
-    .map((file) => `/${file.replaceAll("\\", "/")}`)
+    .map((file) => `/${file.replace(/\\/g, "/")}`)
     .sort();
   const shell = await Bun.file(`${output}_shell.html`).text();
   const hash = new Bun.CryptoHasher("sha256").update(shell);

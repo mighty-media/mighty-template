@@ -17,6 +17,7 @@ import {
   decide,
   discussionPrompt,
   escalation,
+  failure,
   fitDiff,
   freeModels,
   judgePrompt,
@@ -37,6 +38,7 @@ import {
   userPrompt,
   VERDICT_SCHEMA,
   type Verdict,
+  waitSeconds,
 } from "./lib/review.ts";
 
 const env = process.env;
@@ -86,18 +88,19 @@ async function chat(service: string, url: string, key: string, body: object): Pr
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
       body: JSON.stringify(body),
     });
+    const answer = await response.text();
     if (response.ok) {
-      const data = (await response.json()) as Completion;
+      const data = JSON.parse(answer) as Completion;
       // A provider can fail after the status line was sent.
-      if (data.error) throw new Error(`${service} answered an error`);
+      if (data.error) throw new Error(failure(service, response.status, answer));
       return data;
     }
-    // The per-minute limit resets quickly, so waiting is enough.
-    const wait = Math.min(Number(response.headers.get("retry-after")) || 60, MAX_WAIT_S) * 1000;
-    if (response.status !== 429 || attempt === ATTEMPTS || Date.now() + wait >= deadline) {
-      throw new Error(`${service} answered ${response.status}`);
+    // The per-minute limit resets quickly, so waiting is enough; a used-up quota does not.
+    const wait = waitSeconds(response.status, response.headers.get("retry-after"), MAX_WAIT_S);
+    if (wait === null || attempt === ATTEMPTS || Date.now() + wait * 1000 >= deadline) {
+      throw new Error(failure(service, response.status, answer));
     }
-    await Bun.sleep(wait);
+    await Bun.sleep(wait * 1000);
   }
 }
 

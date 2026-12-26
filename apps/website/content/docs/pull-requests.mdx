@@ -41,6 +41,13 @@ The exact rules are in
 The job **`approval`** sums them up: it is green only when none of the others failed. It also
 refuses a pull request into `main` that does not come from `dev`.
 
+### What belongs together
+
+The **`gate`** also reads [`TOGETHER.md`](https://github.com/mighty-media/mighty-template/blob/dev/TOGETHER.md),
+the list of things that describe each other, such as the pipeline and these pages. When one changes
+without the other, it refuses until the pull request updates both, or says why not with a line
+`Unchanged: name — reason`. Dependabot is exempt.
+
 ### Features need a spec
 
 The **`gate`** looks at pull requests whose title starts with `feat:`. It asks for:
@@ -68,8 +75,8 @@ something that can be verified in the change; anything else is a hint for a pers
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.
 - If no reviewer answers, the status is an error and nothing merges. Run the check again.
-- A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when set
-  after the latest push, so every new push needs it again.
+- A maintainer or admin can overrule it with the label `override: ai-review`. The label also counts
+  for every later push, so remove it once that pull request no longer needs it.
 - With the repository variable `REVIEW_CLAUDE=sensitive`, Claude reads only risky changes and
   releases. A reviewer without a key is left out.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
@@ -95,7 +102,7 @@ only breaks in combination.
 ### Needs a person
 
 - anything in `.github/`, `scripts/`, `deploy/`, and `bunfig.toml`, `biome.json`, `deny.toml`,
-- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`,
 - a new library, a new, moved or removed package, a file outside the known folders,
 - a change to an existing database migration (new ones are fine),
 - a branch of a person or of Dependabot.

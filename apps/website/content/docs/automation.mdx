@@ -20,7 +20,7 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | Workflow | Starts when | What it does |
 | -------- | ----------- | ------------ |
 | CI | a pull request or push to `dev` or `main` | tests and security checks |
-| Gate | a pull request into `dev` | asks features for spec, design and docs |
+| Gate | a pull request into `dev` | asks features for spec, design and docs, and every change for what belongs together |
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
 | Auto merge | a check finished, and hourly | merges agents' pull requests into `dev` |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |

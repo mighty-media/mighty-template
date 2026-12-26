@@ -1,0 +1,46 @@
+import { describe, expect, test } from "bun:test";
+import { type GateInput, gate, parseSpec } from "../lib/gate.ts";
+
+const template = await Bun.file(new URL("../../specs/0000-template.md", import.meta.url)).text();
+const complete = [
+  "---\nissue: 12\nstatus: approved\ndesign: none\n---\n# T",
+  ..."Problem Design Behaviour Algorithm Abstraction Verification"
+    .split(" ")
+    .map((section) => `## ${section}\n\nText.`),
+].join("\n\n");
+
+const input = (change: Partial<GateInput>): GateInput => ({
+  title: "feat: search",
+  body: "Spec: `specs/0012-search.md`",
+  files: ["packages/core/src/note.ts"],
+  readBase: async () => complete,
+  labels: async () => [],
+  ...change,
+});
+
+describe("spec gate", () => {
+  test("ignores changes that are not features", async () => {
+    expect(await gate(input({ title: "fix: typo", body: "" }))).toEqual([]);
+  });
+
+  test("wants a spec that is already merged", async () => {
+    expect(await gate(input({ body: "" }))).toHaveLength(1);
+    expect(await gate(input({ readBase: async () => null }))).toEqual([
+      "specs/0012-search.md is not on the base branch yet. Merge the spec first.",
+    ]);
+    expect(await gate(input({ title: "feat(app)!: search" }))).toEqual([]);
+  });
+
+  test("refuses a draft with empty sections, such as the template", async () => {
+    const problems = await gate(input({ readBase: async () => template }));
+    expect(problems[0]).toContain('status "draft"');
+    expect(parseSpec(complete).empty).toEqual([]);
+    expect(parseSpec("").empty).toHaveLength(6);
+  });
+
+  test("wants an approved design for visible changes", async () => {
+    const files = ["apps/app/src/routes/index.tsx"];
+    expect((await gate(input({ files })))[0]).toContain("design: approved");
+    expect(await gate(input({ files, labels: async () => ["design: approved"] }))).toEqual([]);
+  });
+});

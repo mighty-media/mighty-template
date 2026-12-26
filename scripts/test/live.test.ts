@@ -104,7 +104,11 @@ describe("release pull request", () => {
     const done = await releasePreview(world(true, []), "0.2.0");
     expect(done).toContain("already released");
     const bare = await releasePreview(world(false, []), "0.3.0");
-    expect(bare).toContain("GitHub writes the notes");
+    expect(bare).toContain("Small improvements and fixes behind the scenes.");
+    const huge = [{ number: 3, title: "x".repeat(40_000), labels: [] }];
+    const long = await releasePreview(world(false, huge), "0.2.0");
+    expect(long).toContain("shortened here");
+    expect(long.length).toBeLessThan(31_000);
   });
 
   test("does nothing without changes", async () => {

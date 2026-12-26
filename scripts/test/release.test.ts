@@ -94,7 +94,14 @@ describe("release", () => {
     expect(notes).not.toContain("hidden");
     expect(notes).not.toContain("team only");
     expect(releaseNotes(facts([issue("Dark mode")], { previous: null }))).not.toContain("compare");
-    expect(releaseNotes(facts([]))).toBe("");
+    expect(releaseNotes(facts([issue("Tidy up", { labels: [{ name: "internal" }] })]))).toContain(
+      "<!-- portal-start -->\n\nSmall improvements and fixes behind the scenes.\n\n<!-- portal-end -->",
+    );
+  });
+
+  test("keeps titles from turning into links, pictures or tags", () => {
+    const notes = releaseNotes(facts([issue("![x](https://example.com/p.png) <img> a\\")]));
+    expect(notes).toContain("- !\\[x\\](https://example.com/p.png) \\<img> a\\\\ (#1)");
   });
 
   test("publishes a release with its notes and closes the finished milestone", async () => {
@@ -118,10 +125,12 @@ describe("release", () => {
     ]);
   });
 
-  test("lets GitHub write the notes without a milestone, and keeps an unfinished one", async () => {
+  test("writes the notes itself without a milestone, and keeps an unfinished one", async () => {
     const bare = fake();
     await publishRelease(bare.api, "0.3.0", "abc");
-    expect(bare.writes[0]?.body.generate_release_notes).toBe(true);
+    // GitHub's own notes would list every pull request, hidden work included.
+    expect(bare.writes[0]?.body.generate_release_notes).toBeUndefined();
+    expect(bare.writes[0]?.body.body).toContain("behind the scenes");
     expect(bare.writes).toHaveLength(1);
     const unfinished = fake({ open: 1 });
     await publishRelease(unfinished.api, "0.2.0", "abc");

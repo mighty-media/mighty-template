@@ -3,7 +3,9 @@ import { changelogText, syncChangelog } from "../lib/changelog.ts";
 import { github, type Run } from "../lib/github.ts";
 import type { ChangelogEntry, Quackback } from "../lib/roadmap.ts";
 
-const PUBLISHED = new Date(Date.now() - 60_000).toISOString();
+// GitHub writes dates without milliseconds, Quackback with them.
+const PUBLISHED = new Date(Date.now() - 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+const STORED = new Date(PUBLISHED).toISOString();
 const NOTES = [
   "🎉 **Version 0.2.0 is here!**",
   "<!-- portal-start -->",
@@ -56,7 +58,11 @@ function fake(releases: unknown[], entries: ChangelogEntry[] = []) {
       ? releases
       : path.includes("/milestones?")
         ? [{ number: 4, title: "0.2.0" }]
-        : [{ body: "<!-- roadmap-post: post_a -->" }, { body: null }];
+        : [
+            { body: "<!-- roadmap-post: post_a -->", labels: [] },
+            { body: null, labels: [] },
+            { body: "<!-- roadmap-post: post_b -->", labels: [{ name: "security" }] },
+          ];
     return { code: 0, out: JSON.stringify(answer), err: "" };
   };
   return { api, github: github("owner/app", run), published, marks, listed: () => listed };
@@ -85,7 +91,7 @@ describe("changelog", () => {
   });
 
   test("uses an entry left behind, and does not announce an old release", async () => {
-    const left = await sync(fake([release()], [entry({})]));
+    const left = await sync(fake([release()], [entry({ publishedAt: STORED })]));
     expect(left.published).toEqual([]);
     expect(left.marks[0]?.[1]).toEndWith("<!-- changelog: changelog_1 -->");
     const old = release({
@@ -105,6 +111,14 @@ describe("changelog", () => {
     ]);
   });
 
+  test("leaves a person's entry or draft of the same name alone", async () => {
+    for (const publishedAt of [null, "2026-01-01T00:00:00.000Z"]) {
+      const world = await sync(fake([release()], [entry({ publishedAt })]));
+      expect(world.published).toHaveLength(1);
+      expect(world.marks[0]?.[1]).toEndWith("<!-- changelog: changelog_2 -->");
+    }
+  });
+
   test("leaves marked and draft releases alone, without asking the portal", async () => {
     const marked = release({ body: `${NOTES}\n\n<!-- changelog: changelog_1 -->` });
     const world = await sync(fake([marked, release({ draft: true })]));
@@ -115,7 +129,10 @@ describe("changelog", () => {
     const hostile = `New<!-- changelog: --> words @octocat ${"x".repeat(130_000)}`;
     const world = await sync(fake([release({ body: hostile })]));
     expect(world.published[0]?.content).toStartWith("New words @\u200boctocat x");
-    expect(world.marks[0]?.[1].length).toBeLessThan(125_000);
+    expect(world.marks[0]?.[1].length).toBeLessThanOrEqual(125_000);
+    expect(world.marks[0]?.[1]).toEndWith("<!-- changelog: changelog_2 -->");
+    const long = await sync(fake([release({ body: "x".repeat(124_000) })]));
+    expect(long.marks[0]?.[1]).toStartWith(`${"x".repeat(124_000)}\n\n<!--`);
   });
 
   test("takes only the part for users, or all notes without it", () => {

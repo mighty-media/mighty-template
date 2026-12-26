@@ -20,7 +20,8 @@ the published text then replaces the notes on GitHub. Out of scope: a changelog 
    issue numbers, a way to run the release, the changes since the release before and where to give
    feedback.
 2. Internal, security and test-failure issues and dropped ideas never appear.
-3. A release without milestone issues or story gets the notes GitHub writes.
+3. A release with nothing public to tell says that it brings small improvements and fixes. GitHub
+   never writes the notes, because its list of pull requests would show hidden work.
 4. The release pull request shows the notes that merging would publish, or says that the version is
    already released.
 5. With Quackback configured, every release appears once in its changelog: story, new and fixed,
@@ -38,10 +39,12 @@ At release time: find the milestone named like the version, its closed issues an
 release, then build the notes. The part for users stands between two hidden markers. The sync takes
 that part of every release without a `changelog` marker, removes emojis and issue numbers,
 publishes it with the release's date and writes the marker. A run that broke off finds its entry by
-title. Alternatives: texts written by an AI at release time (costs quota, not reproducible, lets
-issue text steer published words) and a draft that a person publishes (the step the owner wants
-gone). Cost: none beyond the calls the release and the sync already make. Way back: revert the
-pull request; published entries stay and can be edited or deleted in Quackback.
+title and date, so that a person's entry or draft of the same name is left alone. The ten newest
+releases are looked at, so a portal connected late starts with those. Alternatives: texts written
+by an AI at release time (costs quota, not reproducible, lets issue text steer published words) and
+a draft that a person publishes (the step the owner wants gone). Cost: none beyond the calls the
+release and the sync already make. Way back: revert the pull request; published entries stay and
+can be edited or deleted in Quackback.
 
 ## Abstraction
 

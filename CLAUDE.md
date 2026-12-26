@@ -64,6 +64,29 @@ decision and its reason as a comment at the code.
   previous release, because installed apps update late.
 - Features do not import each other.
 
+## Clean code
+
+Code is read far more often than it is written. These principles apply to every change.
+
+- **Readability first.** Names say what things are and do. A reader should not need the history.
+- **Small functions, one job each** (single responsibility). If a function needs a comment to
+  separate its parts, split it. Keep files focused on one topic.
+- **KISS** (keep it simple): the simplest solution that meets the spec wins over a clever one.
+- **YAGNI** (you aren't gonna need it): build what the spec asks for, not what might come later.
+- **DRY** (don't repeat yourself): every fact and rule lives in one place. Extract on the second
+  use, not before.
+- **SOLID**: one reason to change per module; extend by adding code rather than editing callers;
+  every implementation of an interface behaves the same; keep interfaces small; depend on
+  interfaces at boundaries, not on a concrete service.
+- **Separation of concerns**: screens, rules, data and device code live in their own packages (see
+  Architecture rules).
+- **Composition over inheritance.** Combine small parts instead of building class trees.
+- **Pure core, side effects at the edges.** Rules are pure functions that are easy to test.
+- **Fail fast.** Check input at the border and stop with a clear error instead of guessing.
+- **Least privilege** and **defense in depth**: give every part only the access it needs, and do
+  not rely on one safeguard alone.
+- **Boy scout rule**: leave touched code a little cleaner, without growing the pull request.
+
 ## Code
 
 - Everything in English: code, comments, commits, pull requests, issues, documentation. Texts
@@ -95,8 +118,9 @@ decision and its reason as a comment at the code.
 
 - Branch from `dev`, pull request into `dev`. `main` is production and only a human merges there.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- AI agents may merge into `dev` when every check passes. Protected files (workflows, review
-  rules, `CLAUDE.md`, `VALUES.md`, `LICENSE`, migrations, changed tests) are merged by a human.
+- AI agents may merge into `dev` when every check passes. Protected files (`.github/`,
+  `scripts/`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, migrations, lint and test settings, changed
+  tests) are merged by a human.
 - Never force push shared branches.
 
 ## Saving tokens

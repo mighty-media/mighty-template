@@ -1,8 +1,8 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
 import { accessibleShade } from "./lib/color.ts";
 
-// The backgrounds of `packages/ui/src/styles.css`.
-const LIGHT = ["#ffffff", "#fafafb"];
+// The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
+const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];
 const DARK = ["#19191c", "#222226"];
 export interface Identity {
   readonly name: string;

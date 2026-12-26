@@ -16,6 +16,7 @@ import {
   type Runtime,
 } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
+import { RUNTIME } from "./lib/appwrite-console.ts";
 import { pooledUrl } from "./lib/database.ts";
 import { migrate } from "./migrate.ts";
 
@@ -31,7 +32,7 @@ const env = process.env;
 const endpoint = env.APPWRITE_ENDPOINT || env.VITE_APPWRITE_ENDPOINT;
 const project = env.APPWRITE_PROJECT_ID || env.VITE_APPWRITE_PROJECT_ID;
 const key = env.APPWRITE_API_KEY;
-const runtime = env.APPWRITE_RUNTIME || "rust-1.99";
+const runtime = env.APPWRITE_RUNTIME || RUNTIME;
 const specification = env.APPWRITE_DATABASE_SPECIFICATION || "s-1vcpu-1gb";
 if (!endpoint || !project || !key) {
   console.error("Set APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID and APPWRITE_API_KEY");
@@ -79,6 +80,12 @@ async function ensureFunction() {
     await functions.get({ functionId: FUNCTION_ID });
     await functions.update(settings);
   } catch (error) {
+    // Self-hosted servers enable only some runtimes, and Rust is not one of them by default.
+    if (error instanceof AppwriteException && error.type === "function_runtime_unsupported") {
+      throw new Error(
+        `Add ${runtime} to _APP_FUNCTIONS_RUNTIMES in Appwrite's .env and restart it`,
+      );
+    }
     if (!isStatus(error, 404)) throw error;
     await functions.create(settings);
     console.log("created function");

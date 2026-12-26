@@ -21,8 +21,9 @@ Judge every change against these rules. CLAUDE.md and VALUES.md apply too.
 8. Architecture: `core` imports nothing, `data` and `platform` have no React, the UI never writes
    SQL or calls the backend directly, features do not import each other.
 9. Compatibility: migrations only add, and installed apps of the previous release keep working.
-10. Quality: small functions, clear names, comments say why, errors are values with fixed codes,
-    no magic numbers, no `any`.
+10. Clean code (see CLAUDE.md): small functions with one job, clear names, KISS, YAGNI, DRY,
+    SOLID, separation of concerns; comments say why; errors are values with fixed codes; no magic
+    numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test
     is skipped or weakened.
 12. Docs change together with behaviour.

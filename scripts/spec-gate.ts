@@ -1,22 +1,23 @@
-/** CI entry of the spec gate. Needs `PR_TITLE`, `PR_BODY`, `BASE_SHA`, `REPO` and `gh`. */
-import { $ } from "bun";
+/** CI entry of the spec gate. Needs `REPO`, `PR_NUMBER` and `GH_TOKEN`. */
 import { gate } from "./lib/gate.ts";
+import { github } from "./lib/github.ts";
 
-const { PR_TITLE = "", PR_BODY = "", BASE_SHA, REPO } = process.env;
-if (!BASE_SHA || !REPO) throw new Error("BASE_SHA and REPO are required");
+const { REPO, PR_NUMBER } = process.env;
+if (!REPO || !PR_NUMBER) throw new Error("REPO and PR_NUMBER are required");
+const api = github(REPO);
 
-const changed = await $`git diff --name-only ${BASE_SHA}...HEAD`.text();
+const pull = await api.get<{ title: string; body: string | null; base: { sha: string } }>(
+  `pulls/${PR_NUMBER}`,
+);
+const files = await api.all<{ filename: string }>(`pulls/${PR_NUMBER}/files`);
 const problems = await gate({
-  title: PR_TITLE,
-  body: PR_BODY,
-  files: changed.split("\n").filter(Boolean),
-  readBase: async (path) => {
-    const result = await $`git show ${`${BASE_SHA}:${path}`}`.nothrow().quiet();
-    return result.exitCode === 0 ? result.stdout.toString() : null;
-  },
+  title: pull.title,
+  body: pull.body ?? "",
+  files: files.map((file) => file.filename),
+  readBase: (path) => api.file(path, pull.base.sha),
   labels: async (issue) => {
-    const names = await $`gh api ${`repos/${REPO}/issues/${issue}`} --jq .labels[].name`.text();
-    return names.split("\n").filter(Boolean);
+    const { labels } = await api.get<{ labels: { name: string }[] }>(`issues/${issue}`);
+    return labels.map((label) => label.name);
   },
 });
 for (const problem of problems) console.log(`::error::${problem}`);

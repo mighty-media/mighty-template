@@ -13,7 +13,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   files: [file("packages/core/src/note.ts"), file("packages/core/test/search.test.ts", "added")],
   checks: new Map([
     ["approval", "success"],
-    ["ai-review", "success"],
+    ["gate", "success"],
   ]),
   statuses: new Map([["ai-consensus", "success"]]),
   changesRequested: false,
@@ -32,6 +32,8 @@ describe("auto merge", () => {
       file("CLAUDE.md"),
       file("appwrite/migrations/0002_x.sql", "added"),
       file("scripts/lib/automerge.ts"),
+      file("scripts/appwrite-deploy.ts"),
+      file("appwrite.review.json", "added"),
       file("apps/app/playwright.config.ts"),
       file("packages/core/test/core.test.ts"),
       file("functions/api/tests.rs"),

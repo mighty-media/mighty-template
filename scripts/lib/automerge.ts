@@ -24,12 +24,17 @@ export interface Candidate {
   readonly devIsRed: boolean;
 }
 
+/** The job names of CI and of the spec gate. */
+const REQUIRED_CHECKS = ["approval", "gate"];
 /** Branches that agents and translation tools use. People merge their own branches. */
 const AGENT_BRANCH = /^(claude|agent|translations|docs-snapshot)([/-]|$)/;
 const HOLD_LABELS = ["hold", "needs: human"];
-/** The rules themselves, the gates and the database history are only changed with a person. */
+/**
+ * The rules themselves, the gates and the database history are only changed with a person. All of
+ * `scripts/` belongs to the gates or runs with deployment keys.
+ */
 const PROTECTED =
-  /^(\.github\/|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|scripts\/(lib\/)?(gate|automerge|review|auto-merge|spec-gate|budgets|license|license-check|lighthouse)\.ts$|biome\.json$|bunfig\.toml$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
+  /^(\.github\/|scripts\/|CLAUDE\.md$|VALUES\.md$|LICENSE$|appwrite\/migrations\/|appwrite\.review\.json$|biome\.json$|bunfig\.toml$|deny\.toml$|.*playwright[^/]*\.config\.ts$)/;
 const TEST_FILE = /(\.(test|spec)\.tsx?$|(^|\/)tests?(\.rs$|\/)|(^|\/)(e2e|live)\/)/;
 
 /** Changing or deleting existing tests could hide a problem; adding tests cannot. */
@@ -63,7 +68,7 @@ export function refusals(pull: Candidate): string[] {
     const other = pull.files.filter((file) => !file.filename.startsWith("messages/"));
     if (other.length) reasons.push("translations may only change messages/");
   }
-  for (const check of ["approval", "ai-review"]) {
+  for (const check of REQUIRED_CHECKS) {
     if (pull.checks.get(check) !== "success") reasons.push(`check "${check}" has not passed`);
   }
   if (pull.statuses.get("ai-consensus") !== "success") reasons.push("no AI consensus");

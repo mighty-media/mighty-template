@@ -1,58 +1,254 @@
 name: CI
+# Every check of a change. It uses no secrets, so it is safe for pull requests from forks.
+# "approval" is the one required check; it passes only when all the others did.
 on:
   pull_request:
+    branches: [main, dev]
   push:
     branches: [main, dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer commit replaces an older run of a pull request; runs on main and dev always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    name: Lint, types, unit and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: 1.4.5
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/ms-playwright
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
-      - run: bun run test
+      - name: Unit tests, at least 90 % coverage
+        run: bun run test
       - run: bun run build
       - run: bunx playwright install --with-deps chromium
         working-directory: apps/app
       - run: bun run test:e2e
         env:
           CI: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-test-results
+          path: apps/*/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  function:
+    name: Appwrite function (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          # Only reachable from this job, and it holds made-up test data.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: functions/api
+      - run: cargo fmt --check
+        working-directory: functions/api
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: functions/api
+      - run: cargo test --locked
+        working-directory: functions/api
 
   native:
-    runs-on: ubuntu-latest
+    name: Native shell (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: 1.4.5
-      - uses: dtolnay/rust-toolchain@stable
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: |
-            apps/app/src-tauri
-            functions/delete-account
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev
+          workspaces: apps/app/src-tauri
+      - name: System libraries of the webview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev
       - run: bun install --frozen-lockfile
       # The Tauri macros need the built frontend.
       - run: bun run build
         working-directory: apps/app
         env:
           TAURI_ENV_PLATFORM: linux
-      - run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+      - run: cargo fmt --check
         working-directory: apps/app/src-tauri
-      - run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
-        working-directory: functions/delete-account
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: apps/app/src-tauri
+      - run: cargo test --locked
+        working-directory: apps/app/src-tauri
+
+  docker:
+    name: Containers, headers and page speed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGE_PREFIX: ci
+      HTTP_PORT: "8080"
+      HTTPS_PORT: "8443"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the app image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: app
+          tags: ci-app:latest
+          load: true
+          build-args: COMMIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=images
+          cache-to: type=gha,scope=images,mode=max
+      - name: Build the website image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: website
+          tags: ci-website:latest
+          load: true
+          build-args: COMMIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=images
+      - name: Build the setup image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: setup
+          tags: ci-setup:latest
+          load: true
+          cache-from: type=gha,scope=images
+      - name: Start app, website and HTTPS
+        run: |
+          docker compose -f deploy/compose.yml up -d --no-build --wait app website
+          docker compose -f deploy/compose.yml --profile https up -d --no-build https
+      - name: Served revision and security headers
+        run: |
+          curl -fsS http://localhost:3000/app-config.js | grep -F "$GITHUB_SHA"
+          curl -fsS http://localhost:3001/ | grep -F "content=\"$GITHUB_SHA\""
+          for url in http://localhost:3000/ http://localhost:3001/docs; do
+            curl -fsSI "$url" | grep -i '^content-security-policy:'
+          done
+          curl -fsSk --retry 10 --retry-delay 2 --retry-all-errors \
+            --resolve app.localhost:8443:127.0.0.1 https://app.localhost:8443/app-config.js
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Page speed, accessibility, best practices and SEO
+        run: |
+          bun scripts/lighthouse.ts http://localhost:3000 / /read/psalms/23
+          bun scripts/lighthouse.ts http://localhost:3001 / /docs /docs/backend
+      - name: Container logs
+        if: failure()
+        run: docker compose -f deploy/compose.yml --profile https logs --no-color
+
+  security:
+    name: Secrets, vulnerabilities and licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh gitleaks trivy actionlint cargo-deny
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: No secrets in any commit
+        run: gitleaks git --redact --no-banner .
+      - name: Known vulnerabilities and unsafe settings
+        run: >-
+          trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed
+          --skip-version-check --exit-code 1 --skip-dirs '**/node_modules' .
+      - name: Workflow mistakes
+        run: actionlint
+      - run: bun install --frozen-lockfile
+      - run: bun audit --audit-level=high
+      - name: Licences compatible with the EUPL
+        run: bun scripts/license-check.ts
+      - name: Rust advisories, licences and sources
+        run: |
+          for crate in functions/api apps/app/src-tauri; do
+            cargo-deny --manifest-path "$crate/Cargo.toml" --all-features check
+          done
+
+  semgrep:
+    name: Static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          semgrep scan --error --metrics=off --config p/default --config p/typescript
+          --config p/rust --config p/secrets --config p/github-actions --config p/dockerfile
+
+  approval:
+    name: approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [check, function, native, docker, security, semgrep]
+    if: always()
+    steps:
+      - name: main only takes releases from dev
+        if: >-
+          github.event_name == 'pull_request' && github.base_ref == 'main' &&
+          (github.head_ref != 'dev' ||
+          github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Changes reach main through dev, where they are live tested first."
+          exit 1
+      - name: Every check passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

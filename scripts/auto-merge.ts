@@ -3,31 +3,16 @@
  * that satisfies all rules. One per run, so that the next one is judged against a tested dev.
  * Needs `REPO` and `GH_TOKEN`.
  */
-import { $ } from "bun";
 import { type Candidate, type ChangedFile, refusals } from "./lib/automerge.ts";
+import { github } from "./lib/github.ts";
 
 const repo = process.env.REPO;
 if (!repo) throw new Error("REPO is required");
+const api = github(repo);
 
 /** Workflows that "push" would have started; merges by Actions do not trigger them. */
-const AFTER_MERGE = ["ci.yml", "deploy.yml", "live.yml"];
+const AFTER_MERGE = ["ci.yml", "live.yml"];
 const HISTORY = 20;
-
-const api = async <T>(path: string): Promise<T> =>
-  JSON.parse(await $`gh api ${path}`.quiet().text());
-
-async function pages<T>(path: string, key?: string): Promise<T[]> {
-  const all: T[] = [];
-  for (let page = 1; ; page++) {
-    const separator = path.includes("?") ? "&" : "?";
-    const answer = await api<T[] | Record<string, T[]>>(
-      `${path}${separator}per_page=100&page=${page}`,
-    );
-    const items = Array.isArray(answer) ? answer : (answer[key ?? ""] ?? []);
-    all.push(...items);
-    if (items.length < 100) return all;
-  }
-}
 
 interface Pull {
   number: number;
@@ -39,15 +24,15 @@ interface Pull {
 }
 
 async function statusesOf(ref: string): Promise<Map<string, string>> {
-  const { statuses } = await api<{ statuses: { context: string; state: string }[] }>(
-    `repos/${repo}/commits/${ref}/status?per_page=100`,
+  const { statuses } = await api.get<{ statuses: { context: string; state: string }[] }>(
+    `commits/${ref}/status?per_page=100`,
   );
   return new Map(statuses.map((status) => [status.context, status.state]));
 }
 
 /** The newest commit on dev with a finished live test decides. */
 async function devIsRed(): Promise<boolean> {
-  const commits = await api<{ sha: string }[]>(`repos/${repo}/commits?sha=dev&per_page=${HISTORY}`);
+  const commits = await api.get<{ sha: string }[]>(`commits?sha=dev&per_page=${HISTORY}`);
   for (const { sha } of commits) {
     const state = (await statusesOf(sha)).get("live-tests");
     if (state === "success") return false;
@@ -57,16 +42,16 @@ async function devIsRed(): Promise<boolean> {
 }
 
 async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
-  const files = await pages<{ filename: string; status: string; previous_filename?: string }>(
-    `repos/${repo}/pulls/${pull.number}/files`,
+  const files = await api.all<{ filename: string; status: string; previous_filename?: string }>(
+    `pulls/${pull.number}/files`,
   );
-  const runs = await pages<{ name: string; conclusion: string | null; started_at: string }>(
-    `repos/${repo}/commits/${pull.head.sha}/check-runs`,
+  const runs = await api.all<{ name: string; conclusion: string | null; started_at: string }>(
+    `commits/${pull.head.sha}/check-runs`,
     "check_runs",
   );
   runs.sort((a, b) => a.started_at.localeCompare(b.started_at));
-  const reviews = await pages<{ state: string; user: { login: string } | null }>(
-    `repos/${repo}/pulls/${pull.number}/reviews`,
+  const reviews = await api.all<{ state: string; user: { login: string } | null }>(
+    `pulls/${pull.number}/reviews`,
   );
   // The last approval or request for changes of each reviewer counts.
   const verdicts = new Map<string, string>();
@@ -95,20 +80,23 @@ async function candidate(pull: Pull, red: boolean): Promise<Candidate> {
 }
 
 const red = await devIsRed();
-for (const pull of await pages<Pull>(`repos/${repo}/pulls?state=open&base=dev`)) {
+for (const pull of await api.all<Pull>("pulls?state=open&base=dev")) {
   const reasons = refusals(await candidate(pull, red));
   if (reasons.length) {
     console.log(`#${pull.number}: ${reasons.join("; ")}`);
     continue;
   }
-  const title = `${pull.title} (#${pull.number})`;
   // The sha makes GitHub refuse if someone pushed in the meantime.
-  await $`gh api -X PUT ${`repos/${repo}/pulls/${pull.number}/merge`} -f merge_method=squash -f sha=${pull.head.sha} -f commit_title=${title}`.quiet();
+  await api.send("PUT", `pulls/${pull.number}/merge`, {
+    merge_method: "squash",
+    sha: pull.head.sha,
+    commit_title: `${pull.title} (#${pull.number})`,
+  });
   console.log(`#${pull.number}: merged`);
   for (const workflow of AFTER_MERGE) {
-    await $`gh api -X POST ${`repos/${repo}/actions/workflows/${workflow}/dispatches`} -f ref=dev`
-      .quiet()
-      .nothrow();
+    await api
+      .send("POST", `actions/workflows/${workflow}/dispatches`, { ref: "dev" })
+      .catch((error) => console.log(`::warning::${workflow} was not started: ${error.message}`));
   }
   break;
 }

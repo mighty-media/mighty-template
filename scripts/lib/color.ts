@@ -15,25 +15,35 @@ export function contrast(first: string, second: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const toHex = (values: readonly number[]) =>
+  `#${values.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
+
 const mix = (hex: string, other: number, share: number) =>
-  `#${channels(hex)
-    .map((value) => Math.round(value + (other - value) * share))
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("")}`;
+  toHex(channels(hex).map((value) => value + (other - value) * share));
+
+/** `color` painted with `share` opacity over `background`. */
+export function blend(color: string, background: string, share: number): string {
+  const under = channels(background);
+  return toHex(channels(color).map((value, i) => (under[i] ?? 0) * (1 - share) + value * share));
+}
 
 /** Text on these backgrounds needs this contrast (WCAG AA). */
 const AA = 4.5;
 const STEP = 0.02;
+/** Highlighted menu entries write the brand color on a light tint of itself. */
+const TINT = 0.1;
 
 /**
- * The closest shade of `color` that is readable on all backgrounds: darker for light ones, lighter
- * for dark ones.
+ * The closest shade of `color` that is readable on all backgrounds and on its own tint over them:
+ * darker for light backgrounds, lighter for dark ones.
  */
 export function accessibleShade(color: string, backgrounds: readonly string[]): string {
   const towards = luminance(backgrounds[0] ?? "#ffffff") > 0.18 ? 0 : 255;
   for (let share = 0; share <= 1; share += STEP) {
     const shade = mix(color, towards, share);
-    if (backgrounds.every((background) => contrast(shade, background) >= AA)) return shade;
+    const readable = (background: string) =>
+      contrast(shade, background) >= AA && contrast(shade, blend(shade, background, TINT)) >= AA;
+    if (backgrounds.every(readable)) return shade;
   }
   return towards === 0 ? "#000000" : "#ffffff";
 }

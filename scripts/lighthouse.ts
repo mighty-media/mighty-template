@@ -6,7 +6,7 @@
  */
 import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
-import { BUDGETS, type Category, failures, type Scores } from "./lib/budgets.ts";
+import { BUDGETS, type Category, failures, type Scores, summary } from "./lib/budgets.ts";
 
 const RUNS = 3;
 const [base, ...paths] = process.argv.slice(2);
@@ -38,7 +38,8 @@ try {
     }
     const missed = failures(runs);
     failed ||= missed.length > 0;
-    console.log(missed.length ? `✘ ${url}\n  ${missed.join("\n  ")}` : `✓ ${url}`);
+    console.log(`${missed.length ? "✘" : "✓"} ${url} (${summary(runs)})`);
+    for (const line of missed) console.log(`  ${line}`);
   }
 } finally {
   chrome.kill();

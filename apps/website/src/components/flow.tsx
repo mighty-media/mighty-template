@@ -10,7 +10,13 @@ const ACTORS = {
 
 /** A process from top to bottom, as a plain list that screen readers and phones handle. */
 export function Flow({ children }: { children: ReactNode }) {
-  return <ol className="not-prose my-6 flex list-none flex-col p-0">{children}</ol>;
+  // Safari stops announcing a list without bullets unless the role says so.
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: needed for VoiceOver, see above.
+    <ol role="list" className="not-prose my-6 flex list-none flex-col p-0">
+      {children}
+    </ol>
+  );
 }
 
 export function FlowStep({

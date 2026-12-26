@@ -27,8 +27,7 @@ description: What happens on a pull request, what has to pass and who may merge.
 ## The checks
 
 CI runs on every pull request into `dev` and `main`. The fast checks always run. The slow ones run
-only when the change can affect them: an unknown path runs everything, and so does a version that
-is not released yet.
+only when their part changed, and everything runs while the version is not released yet.
 
 | Check | What it covers | Runs |
 | ----- | -------------- | ---- |
@@ -36,8 +35,19 @@ is not released yet.
 | Appwrite function | Format, Clippy and tests of the Rust server code against PostgreSQL | Always |
 | Secrets, vulnerabilities and licences | Leaked keys, known holes, workflow mistakes, licences that fit the EUPL | Always |
 | Static analysis | Semgrep rules for TypeScript, Rust, Docker and workflows | Always |
-| Containers, headers and page speed | Docker images, security headers, Lighthouse for speed, accessibility and SEO | App, website, packages, functions, deployment or build files changed |
-| Native shell | Format, Clippy and tests of the Tauri shell | Native shell, data, platform, core or build setup changed |
+| Containers, headers and page speed | Docker images, security headers, Lighthouse for speed, accessibility and SEO | App, website, packages, backend, deployment or build files changed |
+| Native shell | Format, Clippy and tests of the Tauri shell | `apps/app/src-tauri` or the CI setup changed |
+
+The **live tests** after a merge into `dev` follow the same idea and test what changed since their
+last green run:
+
+| Live tests | Run when this changed |
+| ---------- | --------------------- |
+| Browser, Docker and the deployed dev site | app, website, packages, backend, deployment or build files, but not the website's texts |
+| Desktop, Android and iOS apps | the native shell, `core`, `data`, `platform` or build files |
+
+The exact rules are in
+[`scripts/lib/scope.ts`](https://github.com/mighty-media/mighty-template/blob/dev/scripts/lib/scope.ts).
 
 The job **`approval`** sums them up: it is green only when none of the others failed. It also
 refuses a pull request into `main` that does not come from `dev`.

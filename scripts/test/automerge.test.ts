@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type Candidate, protectedFiles, refusals, worthALook } from "../lib/automerge.ts";
+import {
+  type Candidate,
+  changesRequested,
+  protectedFiles,
+  refusals,
+  worthALook,
+} from "../lib/automerge.ts";
 
 const file = (filename: string, status = "modified") => ({ filename, status });
 
@@ -117,4 +123,16 @@ describe("auto merge", () => {
       "translations may only change messages/",
     ]);
   });
+});
+
+test("only a person's latest request for changes holds a merge back", () => {
+  const review = (login: string, state: string, type = "User") => ({
+    state,
+    user: { login, type },
+  });
+  expect(changesRequested([review("bot", "CHANGES_REQUESTED", "Bot")])).toBe(false);
+  expect(changesRequested([review("ann", "CHANGES_REQUESTED")])).toBe(true);
+  const later = [review("ann", "CHANGES_REQUESTED"), review("ann", "APPROVED")];
+  expect(changesRequested([...later, review("ann", "COMMENTED")])).toBe(false);
+  expect(changesRequested([{ state: "CHANGES_REQUESTED", user: null }])).toBe(true);
 });

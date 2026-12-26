@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type Run as Command, github } from "../lib/github.ts";
 import type { Issue } from "../lib/issues.ts";
 import { failedJobs, type JobResult, report, status } from "../lib/live.ts";
-import { openRelease, releaseBody, startReview } from "../lib/release-pr.ts";
+import { openRelease, releaseBody, releasePreview, startReview } from "../lib/release-pr.ts";
 
 const run = (...results: JobResult[]) => ({
   sha: "0123456789abcdef",
@@ -74,17 +74,42 @@ describe("release pull request", () => {
     const answers = (open: unknown[]) => (path: string) =>
       path.includes("compare") ? commits("feat: a\n\nbody", "Merge branch 'x'") : open;
     const fresh = fake(answers([]));
-    expect(await openRelease(fresh.api, "owner", "abc")).toBe(12);
+    expect(await openRelease(fresh.api, "owner", "abc", "0.2.0")).toBe(12);
     expect(fresh.writes[0]).toMatchObject(["POST", "repos/owner/app/pulls", { base: "main" }]);
     expect(JSON.stringify(fresh.writes[0])).toContain("`AGENTS.md`");
     const again = fake(answers([{ number: 3 }]));
-    expect(await openRelease(again.api, "owner", "abc")).toBe(3);
+    expect(await openRelease(again.api, "owner", "abc", "0.2.0")).toBe(3);
     expect(again.writes[0]?.[1]).toBe("repos/owner/app/pulls/3");
+  });
+
+  test("shows the notes that merging would publish, or says that nothing is released", async () => {
+    const world = (released: boolean, issues: unknown[]) =>
+      github("owner/app", async (args) => {
+        const path = args[0] ?? "";
+        const missing = { code: 1, out: "", err: "HTTP 404" };
+        if (path.includes("releases/tags/"))
+          return released ? { code: 0, out: "{}", err: "" } : missing;
+        if (path.includes("releases/latest")) return missing;
+        const answer = path.includes("/milestones?")
+          ? [{ number: 1, title: "0.2.0", description: "Night at last." }]
+          : issues;
+        return { code: 0, out: JSON.stringify(answer), err: "" };
+      });
+    const open = await releasePreview(
+      world(false, [{ number: 3, title: "Dark", labels: [] }]),
+      "0.2.0",
+    );
+    expect(open).toContain("Night at last.");
+    expect(open).toContain("- Dark (#3)");
+    const done = await releasePreview(world(true, []), "0.2.0");
+    expect(done).toContain("already released");
+    const bare = await releasePreview(world(false, []), "0.3.0");
+    expect(bare).toContain("GitHub writes the notes");
   });
 
   test("does nothing without changes", async () => {
     const { api, writes } = fake(() => commits("Merge pull request #1"));
-    expect(await openRelease(api, "owner", "abc")).toBeNull();
+    expect(await openRelease(api, "owner", "abc", "0.2.0")).toBeNull();
     expect(writes).toEqual([]);
   });
 

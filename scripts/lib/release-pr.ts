@@ -4,19 +4,34 @@
  */
 import { type ChangedFile, worthALook } from "./automerge.ts";
 import type { GitHub } from "./github.ts";
+import { exists, notesFor } from "./release.ts";
 
 const TITLE = "chore: release dev into main";
+/** GitHub refuses descriptions over 65,536 characters. */
+const MAX_PREVIEW = 30_000;
 
 export function releaseBody(
   subjects: readonly string[],
   sha: string,
   careful: readonly string[] = [],
+  preview = "",
 ): string {
   const list = subjects.map((subject) => `- ${subject}`).join("\n");
   const look = careful.length
     ? `\n\nRules, checks, tests or migrations changed, please look closely:\n\n${careful.map((file) => `- \`${file}\``).join("\n")}`
     : "";
-  return `Changes since the last release:\n\n${list}${look}\n\nThe live tests passed on ${sha.slice(0, 7)}. Merge with a merge commit.`;
+  const body = `Changes since the last release:\n\n${list}${look}\n\nThe live tests passed on ${sha.slice(0, 7)}. Merge with a merge commit.`;
+  return preview ? `${body}\n\n---\n\n${preview}` : body;
+}
+
+/** What merging publishes, so that a person reads it before users do. */
+export async function releasePreview(github: GitHub, version: string): Promise<string> {
+  if (await exists(github, `v${version}`)) {
+    return `Version ${version} is already released, so merging this releases nothing new.`;
+  }
+  const { notes } = await notesFor(github, version);
+  const text = notes.slice(0, MAX_PREVIEW) || "GitHub writes the notes from the pull requests.";
+  return `Merging releases version ${version} with these notes (change the milestone description to change the text):\n\n${text}`;
 }
 
 /** The number of the release pull request, or `null` when there is nothing to release. */
@@ -24,6 +39,7 @@ export async function openRelease(
   github: GitHub,
   owner: string,
   sha: string,
+  version: string,
 ): Promise<number | null> {
   const compare = await github.get<{
     commits: { commit: { message: string } }[];
@@ -40,7 +56,8 @@ export async function openRelease(
       previousFilename: file.previous_filename,
     }),
   );
-  const body = releaseBody(subjects, sha, worthALook(files));
+  const preview = await releasePreview(github, version);
+  const body = releaseBody(subjects, sha, worthALook(files), preview);
   const [open] = await github.get<{ number: number }[]>(
     `pulls?state=open&base=main&head=${owner}:dev`,
   );

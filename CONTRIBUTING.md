@@ -42,15 +42,19 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 A release is the pull request from `dev` into `main`. It opens by itself after green live tests
 and a person approves it.
 
-- **Every release has a milestone**, named by its version `x.y.z`. Its description says what the
-  release brings; its issues are its scope. An idea without a planned release has no milestone.
+- **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
+  idea without a planned release has no milestone.
+- **The story of a release** is the milestone's description: a few friendly paragraphs for users,
+  in English. It opens the release notes and the changelog, so write it before you merge; the
+  release pull request shows the result. What follows a line `---` is for the team only.
 - **When to release:** every issue of the milestone is closed (merged into `dev`), the live tests
   on `dev` are green and the version in `apps/app/src-tauri/tauri.conf.json` (and `Cargo.toml`)
   matches the milestone. An issue that is not ready moves to the next milestone.
 - **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
   time. `1.0.0` is the first release for real users of an app made from this template; after that,
   `x` changes when something breaks for those users or their data.
-- **What a release does:** a tag and notes on GitHub, and the `app`, `website` and `setup` images
+- **What a release does:** a tag and notes on GitHub (the story, what is new and what is fixed),
+  an entry in the portal's changelog made from them, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.
 - **After the release:** the workflow closes the milestone. Set the next version only when its
   milestone is complete: a new version that reaches `main` is released at once.
@@ -62,6 +66,25 @@ bun run format
 bun run check
 bun run build && bun run test:e2e
 ```
+
+## Which checks run
+
+The quick checks run for every change: lint, types, unit and browser tests, the Appwrite function,
+secrets, licences and static analysis. The slow ones run only when their part changed
+(`scripts/lib/scope.ts`; a path nobody named counts for all of them):
+
+| Check                                     | Runs when this changed                                  |
+| ----------------------------------------- | ------------------------------------------------------- |
+| Containers, headers and page speed        | app, website, packages, backend, deploy or build files  |
+| Live tests in the browser and on the site | the same, without the website's texts                   |
+| Rust shell of the native apps             | `apps/app/src-tauri`                                    |
+| Live tests on desktop, Android and iOS    | the native shell, `core`, `data`, `platform`, the build |
+
+As long as the version in `tauri.conf.json` is not released yet, everything runs. So set the next
+version before you merge `dev` into `main` for a release.
+
+A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
+and leaves the rest to a person.
 
 ## Licence of contributions
 

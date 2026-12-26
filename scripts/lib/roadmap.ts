@@ -117,9 +117,14 @@ export function quackback(settings: RoadmapSettings, request: typeof fetch = fet
     boards: async () => (await call<{ id: string; slug: string }[]>("GET", "boards")).data,
     posts: (boardId: string) => every<Post>(`posts?boardId=${boardId}&limit=100`),
     changelog: () => every<ChangelogEntry>("changelog?limit=100"),
-    /** Without a publish date it stays a draft until a person publishes it. */
-    draft: async (entry: { title: string; content: string; linkedPostIds: readonly string[] }) =>
-      (await call<{ id: string }>("POST", "changelog", entry)).data,
+    /** A publish date makes the entry visible; `notify` also tells the subscribers. */
+    publish: async (entry: {
+      title: string;
+      content: string;
+      publishedAt: string;
+      notify: boolean;
+      linkedPostIds: readonly string[];
+    }) => (await call<{ id: string }>("POST", "changelog", entry)).data,
     create: async (post: { boardId: string; title: string; content: string; statusId: string }) =>
       (await call<{ id: string }>("POST", "posts", post)).data,
     update: async (id: string, change: { statusId?: string; content?: string }) =>

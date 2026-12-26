@@ -35,13 +35,16 @@ describe("reconcile", () => {
     expect(reconcile(dragged("Blocked"))).toEqual([]);
   });
 
-  test("shows merged work on dev until a person drags it to done", () => {
+  test("keeps merged work on dev, even when its card was put into Done", () => {
     const merged = { labels: ["status: on dev"], open: false };
     expect(reconcile(issue({ ...merged, card: null }))).toEqual([
       { kind: "card", column: "On dev" },
     ]);
-    const released = issue({ ...merged, card: { column: "Done", movedAt: at(11) } });
-    expect(reconcile(released)).toEqual([{ kind: "label", column: "Done" }]);
+    // GitHub's own workflow "Item closed" moves it there right after the merge.
+    const moved = issue({ ...merged, card: { column: "Done", movedAt: at(11) } });
+    expect(reconcile(moved)).toEqual([{ kind: "card", column: "On dev" }]);
+    const released = issue({ labels: [], open: false, card: { column: "On dev", movedAt: at(9) } });
+    expect(reconcile(released)).toEqual([{ kind: "card", column: "Done" }]);
   });
 
   test("reopens an issue whose card was dragged out of done", () => {

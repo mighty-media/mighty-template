@@ -1,38 +1,54 @@
 import { describe, expect, test } from "bun:test";
-import { syncChangelog } from "../lib/changelog.ts";
+import { changelogText, syncChangelog } from "../lib/changelog.ts";
 import { github, type Run } from "../lib/github.ts";
 import type { ChangelogEntry, Quackback } from "../lib/roadmap.ts";
+
+const PUBLISHED = new Date(Date.now() - 60_000).toISOString();
+const NOTES = [
+  "🎉 **Version 0.2.0 is here!**",
+  "<!-- portal-start -->",
+  "Night at last.",
+  "## 🐛 Fixed",
+  "- Sync (#3)",
+  "<!-- portal-end -->",
+  "## 🚀 Get it",
+].join("\n\n");
 
 const release = (over: Record<string, unknown> = {}) => ({
   id: 1,
   tag_name: "v0.2.0",
   name: "Version 0.2.0",
-  body: "## Fixed\n\n- Sync",
+  body: NOTES,
   draft: false,
+  published_at: PUBLISHED,
   ...over,
 });
 
 const entry = (over: Partial<ChangelogEntry>): ChangelogEntry => ({
   id: "changelog_1",
   title: "Version 0.2.0",
-  content: "## Fixed\n\n- Sync",
+  content: "Fixed",
   publishedAt: null,
   ...over,
 });
 
-function fake(releases: unknown[], entries: ChangelogEntry[]) {
-  const drafts: unknown[] = [];
-  const notes: unknown[] = [];
+function fake(releases: unknown[], entries: ChangelogEntry[] = []) {
+  const published: Record<string, unknown>[] = [];
+  const marks: [string, string][] = [];
+  let listed = 0;
   const api = {
-    changelog: async () => entries,
-    draft: async (created: unknown) => {
-      drafts.push(created);
+    changelog: async () => {
+      listed++;
+      return entries;
+    },
+    publish: async (created: Record<string, unknown>) => {
+      published.push(created);
       return { id: "changelog_2" };
     },
   } as unknown as Quackback;
   const run: Run = async (args, input) => {
     if (args[0] === "-X") {
-      notes.push([args[2], JSON.parse(input ?? "{}").body]);
+      marks.push([args[2] ?? "", JSON.parse(input ?? "{}").body]);
       return { code: 0, out: "", err: "" };
     }
     const path = args[0] as string;
@@ -43,7 +59,7 @@ function fake(releases: unknown[], entries: ChangelogEntry[]) {
         : [{ body: "<!-- roadmap-post: post_a -->" }, { body: null }];
     return { code: 0, out: JSON.stringify(answer), err: "" };
   };
-  return { api, github: github("owner/app", run), drafts, notes };
+  return { api, github: github("owner/app", run), published, marks, listed: () => listed };
 }
 
 const sync = async (world: ReturnType<typeof fake>) => {
@@ -52,56 +68,58 @@ const sync = async (world: ReturnType<typeof fake>) => {
 };
 
 describe("changelog", () => {
-  test("drafts an entry for a new release and marks the release", async () => {
-    const world = await sync(fake([release()], []));
-    expect(world.drafts).toEqual([
-      { title: "Version 0.2.0", content: "## Fixed\n\n- Sync", linkedPostIds: ["post_a"] },
+  test("publishes a new release without emojis and marks it, leaving its notes as they are", async () => {
+    const world = await sync(fake([release()]));
+    expect(world.published).toEqual([
+      {
+        title: "Version 0.2.0",
+        content: "Night at last.\n\n## Fixed\n\n- Sync",
+        publishedAt: PUBLISHED,
+        notify: true,
+        linkedPostIds: ["post_a"],
+      },
     ]);
-    expect(world.notes).toEqual([
-      ["repos/owner/app/releases/1", "## Fixed\n\n- Sync\n\n<!-- changelog: changelog_2 -->"],
+    expect(world.marks).toEqual([
+      ["repos/owner/app/releases/1", `${NOTES}\n\n<!-- changelog: changelog_2 -->`],
     ]);
   });
 
-  test("uses a draft left behind, and works without a milestone", async () => {
+  test("uses an entry left behind, and does not announce an old release", async () => {
     const left = await sync(fake([release()], [entry({})]));
-    expect(left.drafts).toEqual([]);
-    expect(left.notes[0]).toEqual([
-      "repos/owner/app/releases/1",
-      "## Fixed\n\n- Sync\n\n<!-- changelog: changelog_1 -->",
+    expect(left.published).toEqual([]);
+    expect(left.marks[0]?.[1]).toEndWith("<!-- changelog: changelog_1 -->");
+    const old = release({
+      tag_name: "v9.0.0",
+      name: "🚀 Big one",
+      body: null,
+      published_at: "2026-01-01T00:00:00Z",
+    });
+    expect((await sync(fake([old]))).published).toEqual([
+      {
+        title: "Big one",
+        content: "Big one",
+        publishedAt: "2026-01-01T00:00:00Z",
+        notify: false,
+        linkedPostIds: [],
+      },
     ]);
-    const other = await sync(fake([release({ tag_name: "v9.0.0", name: null, body: null })], []));
-    expect(other.drafts).toEqual([{ title: "v9.0.0", content: "v9.0.0", linkedPostIds: [] }]);
   });
 
-  test("takes no hidden comment, mention or endless text from the portal", async () => {
-    const marked = release({ body: "old\n\n<!-- changelog: changelog_1 -->" });
-    const content = `New<!-- changelog: changelog_9 --> words @octocat ${"x".repeat(130_000)}`;
-    const hostile = entry({ content, publishedAt: "2026-01-01T00:00:00Z" });
-    const [[, body]] = (await sync(fake([marked], [hostile]))).notes as [[string, string]];
-    expect(body.startsWith("New words @\u200boctocat x")).toBe(true);
-    expect(body.match(/<!--/g)).toHaveLength(1);
-    expect(body.endsWith("\n\n<!-- changelog: changelog_1 -->")).toBe(true);
-    expect(body.length).toBeLessThan(125_000);
-    // What it wrote is what it reads next time, so it writes only once.
-    const again = await sync(fake([release({ body })], [hostile]));
-    expect(again.notes).toEqual([]);
+  test("leaves marked and draft releases alone, without asking the portal", async () => {
+    const marked = release({ body: `${NOTES}\n\n<!-- changelog: changelog_1 -->` });
+    const world = await sync(fake([marked, release({ draft: true })]));
+    expect([world.published, world.marks, world.listed()]).toEqual([[], [], 0]);
   });
 
-  test("brings the published text back, and nothing else", async () => {
-    const marked = release({ body: "old\n\n<!-- changelog: changelog_1 -->" });
-    const published = entry({ content: "New words\n", publishedAt: "2026-01-01T00:00:00Z" });
-    const world = await sync(fake([marked], [published]));
-    expect(world.notes).toEqual([
-      ["repos/owner/app/releases/1", "New words\n\n<!-- changelog: changelog_1 -->"],
-    ]);
-    for (const quiet of [
-      fake([marked], [entry({ content: "New words" })]),
-      fake([marked], []),
-      fake([release({ body: "New words\n\n<!-- changelog: changelog_1 -->" })], [published]),
-      fake([release({ draft: true })], []),
-    ]) {
-      await sync(quiet);
-      expect([quiet.drafts, quiet.notes]).toEqual([[], []]);
-    }
+  test("keeps hidden comments and mentions out, and the notes short enough to mark", async () => {
+    const hostile = `New<!-- changelog: --> words @octocat ${"x".repeat(130_000)}`;
+    const world = await sync(fake([release({ body: hostile })]));
+    expect(world.published[0]?.content).toStartWith("New words @\u200boctocat x");
+    expect(world.marks[0]?.[1].length).toBeLessThan(125_000);
+  });
+
+  test("takes only the part for users, or all notes without it", () => {
+    expect(changelogText(NOTES)).toBe("Night at last.\n\n## Fixed\n\n- Sync");
+    expect(changelogText("## ⚠️ Hi 👩‍💻👍🏽 there © 2026 (#12)")).toBe("## Hi there © 2026");
   });
 });

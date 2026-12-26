@@ -1,5 +1,5 @@
 name: "Team: bug"
-description: Something does not work
+description: Something does not work, for developers and AI agents
 labels: [bug, "status: backlog"]
 body:
   - type: textarea

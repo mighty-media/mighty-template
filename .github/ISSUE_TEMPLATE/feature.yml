@@ -1,5 +1,5 @@
 name: "Team: feature"
-description: An idea or a need
+description: An idea or a need, for developers and AI agents
 labels: [enhancement, "status: backlog"]
 body:
   - type: textarea

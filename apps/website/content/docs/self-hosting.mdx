@@ -11,7 +11,7 @@ You need a server with Docker and two domain names pointing at it (app and websi
 docker run -it --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$(pwd)"/appwrite:/usr/src/code/appwrite:rw \
-  --entrypoint="install" appwrite/appwrite:2.8.2
+  --entrypoint="install" appwrite/appwrite:2.8.2 --database=postgresql
 ```
 
 In `appwrite/.env`, set `_APP_FUNCTIONS_RUNTIMES="rust-1.99"` (the server function is written in

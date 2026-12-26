@@ -31,3 +31,7 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
 14. Foundation (AGENTS.md): BLOCK a change that adds a tool, library, service or package, or
     changes the structure, the process or the rules in substance, without an issue and an
     approved spec that justify it. Fixes of what is there are fine.
+15. Translations (`messages/`): check each new or changed text for meaning, tone, grammar and
+    placeholders against the English text. BLOCK a wrong, offensive or misleading one and name its
+    key, so that a person corrects it. A Bible text comes from a licensed translation of that
+    language and is never translated anew.

@@ -2,6 +2,10 @@
 
 Thank you! You can help in several ways, not only with code.
 
+- **Translate:** this is especially valuable, and you need no programming. Translating in the
+  browser is planned; until then, tell us your language in the
+  [support portal](https://support.mighty-media.org). The AI reviewers check every translation for
+  meaning and fit, and a person corrects what they flag.
 - **Report a problem or wish:** in the [support portal](https://support.mighty-media.org). That
   is the way in for everyone; GitHub issues are for the team and its agents. Please remove
   personal data from texts and screenshots. Security problems go privately, see
@@ -10,6 +14,8 @@ Thank you! You can help in several ways, not only with code.
 - **Write code or docs:** read on.
 
 ## Branches
+
+A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 
 | Branch                       | Meaning                                                  |
 | ---------------------------- | -------------------------------------------------------- |
@@ -56,6 +62,13 @@ bun run format
 bun run check
 bun run build && bun run test:e2e
 ```
+
+## Licence of contributions
+
+By contributing you agree that your contribution is licensed under the [EUPL-1.2](LICENSE), and
+that the maintainers may also publish it through app stores (Apple App Store, Google Play,
+Microsoft Store, Snap Store and others) under the terms of those stores, as part of this project
+and of the apps they build from it. Contribute only what you have the right to license this way.
 
 ## Protected files
 

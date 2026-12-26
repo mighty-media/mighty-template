@@ -44,7 +44,8 @@ it in an issue and wait. If it is unclear whether something belongs to the found
 
 ## How work happens
 
-1. **Issue first, then build.** Every idea, wish and bug. Status is a `status: …` label.
+1. **Issue first, then build.** Every idea, wish and bug, written with the fields of the templates
+   in `.github/ISSUE_TEMPLATE/`. Status is a `status: …` label.
 2. **Think before code.** A feature needs an approved spec in `specs/` that is already on `dev`,
    written in this order: problem, behaviour, design, algorithm, abstraction, security,
    performance, verification. See [specs/README.md](specs/README.md). `fix`, `docs`, `test` and

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Everything the web view is allowed to ask the native side.",
+  "windows": ["main"],
+  "permissions": ["core:default", "notification:default", "allow-db-query", "allow-db-batch"]
+}

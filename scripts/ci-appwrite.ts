@@ -9,7 +9,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { $ } from "bun";
-import { enableRuntime, prepareProject } from "./lib/appwrite-console.ts";
+import { enableRuntime, isUp, prepareProject } from "./lib/appwrite-console.ts";
 
 /** The self-hosted release the live tests run against. */
 const VERSION = process.env.APPWRITE_VERSION || "2.8.2";
@@ -33,12 +33,7 @@ await Bun.write(settings, enableRuntime(await Bun.file(settings).text()));
 await $`docker compose -f ${`${directory}/appwrite/docker-compose.yml`} up -d`;
 
 const endpoint = `http://${address}/v1`;
-for (let attempt = 1; ; attempt++) {
-  const up = await fetch(`${endpoint}/health/version`).then(
-    (response) => response.ok,
-    () => false,
-  );
-  if (up) break;
+for (let attempt = 1; !(await isUp(endpoint)); attempt++) {
   if (attempt === START_ATTEMPTS) throw new Error(`Appwrite did not answer at ${endpoint}`);
   await Bun.sleep(POLL_MS);
 }

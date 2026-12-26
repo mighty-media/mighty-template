@@ -1,7 +1,17 @@
 /**
- * Prepares a fresh self-hosted Appwrite for the live tests through its console API: an account, a
- * team, a project, an API key and the web platform of the app.
+ * Prepares a fresh self-hosted Appwrite for the live tests, the way its console would: an account,
+ * a team, a project, an API key and the web platform of the app.
  */
+import {
+  Account,
+  Client,
+  ID,
+  Locale,
+  Organization,
+  Project,
+  ProjectKeyScopes,
+  Teams,
+} from "node-appwrite";
 
 /**
  * The runtime the function is built with. Appwrite Cloud offers it; a self-hosted server must
@@ -15,52 +25,61 @@ export const enableRuntime = (settings: string): string =>
 
 /** What `appwrite-deploy.ts` needs, nothing more. Keep in step with `deploy/.env.example`. */
 export const KEY_SCOPES = [
-  "functions.read",
-  "functions.write",
-  "execution.write",
-  "users.read",
-  "users.write",
+  ProjectKeyScopes.FunctionsRead,
+  ProjectKeyScopes.FunctionsWrite,
+  ProjectKeyScopes.ExecutionWrite,
+  ProjectKeyScopes.UsersRead,
+  ProjectKeyScopes.UsersWrite,
 ];
+/** The longest Appwrite allows, and longer than any CI job that uses the key. */
+const KEY_SECONDS = 3600;
 const PROJECT_ID = "live";
 
-export async function prepareProject(endpoint: string, request: typeof fetch = fetch) {
-  let cookie = "";
+const connect = (endpoint: string, project: string) =>
+  new Client().setEndpoint(endpoint).setProject(project);
 
-  async function post<T>(path: string, body: unknown, headers?: Record<string, string>) {
-    const response = await request(`${endpoint}${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(cookie && { cookie }), ...headers },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      throw new Error(`POST ${path}: ${response.status} ${await response.text()}`);
-    }
-    const session = response.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
-    if (session) cookie = session;
-    return (await response.json()) as T;
-  }
+/** Whether the server answers yet. Asks for something that needs neither account nor key. */
+export const isUp = (endpoint: string): Promise<boolean> =>
+  new Locale(connect(endpoint, "console")).get().then(
+    () => true,
+    () => false,
+  );
 
+/**
+ * The one call without the SDK: `node-appwrite` hands back the body of an answer, but the console
+ * signs its user in with a cookie, which only the headers carry.
+ */
+async function signIn(endpoint: string, email: string, password: string): Promise<string> {
+  const response = await fetch(`${endpoint}/account/sessions/email`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-appwrite-project": "console" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) throw new Error(`Sign-in: ${response.status} ${await response.text()}`);
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+}
+
+export async function prepareProject(endpoint: string) {
   // Throwaway credentials: the server lives only as long as the runner.
   const email = `ci-${crypto.randomUUID()}@example.com`;
   const password = crypto.randomUUID();
-  await post("/account", { userId: "unique()", email, password });
-  await post("/account/sessions/email", { email, password });
-  const team = await post<{ $id: string }>("/teams", { teamId: "unique()", name: "CI" });
-  await post("/projects", { projectId: PROJECT_ID, name: "Live tests", teamId: team.$id });
+  await new Account(connect(endpoint, "console")).create({ userId: ID.unique(), email, password });
+  const cookie = await signIn(endpoint, email, password);
+  const owner = connect(endpoint, "console").addHeader("cookie", cookie);
+
+  const team = await new Teams(owner).create({ teamId: ID.unique(), name: "CI" });
+  await new Organization(owner.setOrganization(team.$id)).createProject({
+    projectId: PROJECT_ID,
+    name: "Live tests",
+  });
   // Keys and platforms belong to the project, which the console addresses in "admin" mode.
-  const admin = { "x-appwrite-project": PROJECT_ID, "x-appwrite-mode": "admin" };
-  const key = await post<{ secret: string }>(
-    "/project/keys",
-    { keyId: "unique()", name: "CI", scopes: KEY_SCOPES },
-    admin,
+  const admin = new Project(
+    connect(endpoint, PROJECT_ID).addHeader("cookie", cookie).addHeader("x-appwrite-mode", "admin"),
   );
-  await post(
-    "/project/platforms/web",
-    { platformId: "unique()", name: "App", hostname: "localhost" },
-    admin,
-  );
+  const key = await admin.createEphemeralKey({ scopes: KEY_SCOPES, duration: KEY_SECONDS });
+  await admin.createWebPlatform({ platformId: ID.unique(), name: "App", hostname: "localhost" });
   return { project: PROJECT_ID, key: key.secret };
 }

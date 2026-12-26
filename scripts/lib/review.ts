@@ -206,6 +206,28 @@ function section(review: Review): string {
 
 export const MARKER = "<!-- ai-review -->";
 
+export const OVERRIDE_LABEL = "override: ai-review";
+
+/** An entry of a pull request's event list. */
+export interface LabelEvent {
+  readonly event: string;
+  readonly created_at: string;
+  readonly label?: { readonly name: string };
+  readonly actor: { readonly login: string; readonly type: string };
+}
+
+/**
+ * The person who last added the override label, if they did so after the last push. What arrived
+ * later they have not seen, so it goes to the reviewers again.
+ */
+export function overruler(events: readonly LabelEvent[], pushedAt: string | undefined) {
+  const added = events.findLast(
+    (event) => event.event === "labeled" && event.label?.name === OVERRIDE_LABEL,
+  );
+  if (!pushedAt || added?.actor.type !== "User") return null;
+  return Date.parse(added.created_at) > Date.parse(pushedAt) ? added.actor.login : null;
+}
+
 export function renderComment(
   first: readonly Review[],
   final: readonly Review[],

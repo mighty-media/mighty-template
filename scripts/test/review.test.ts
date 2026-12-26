@@ -5,6 +5,7 @@ import {
   fitDiff,
   isSensitive,
   needsDiscussion,
+  overruler,
   parseVerdict,
   type Review,
   renderComment,
@@ -92,5 +93,29 @@ describe("diff and prompts", () => {
     const same = [block];
     expect(renderComment(same, same, [])).not.toContain("First opinions");
     expect(renderComment([failed], [failed], [])).toContain("⚠️ no review");
+  });
+});
+
+describe("override", () => {
+  const added = (created_at: string, type = "User", name = "override: ai-review") => ({
+    event: "labeled",
+    created_at,
+    label: { name },
+    actor: { login: "maintainer", type },
+  });
+
+  test("counts only when a person added the label after the last push", () => {
+    const events = [added("2026-12-26T10:00:00Z")];
+    expect(overruler(events, "2026-12-26T09:00:00Z")).toBe("maintainer");
+    expect(overruler(events, "2026-12-26T11:00:00Z")).toBeNull();
+    expect(overruler(events, undefined)).toBeNull();
+    expect(overruler([added("2026-12-26T10:00:00Z", "Bot")], "2026-12-26T09:00:00Z")).toBeNull();
+    const other = [added("2026-12-26T10:00:00Z", "User", "hold")];
+    expect(overruler(other, "2026-12-26T09:00:00Z")).toBeNull();
+  });
+
+  test("looks at the newest time the label was added", () => {
+    const events = [added("2026-12-26T08:00:00Z"), added("2026-12-26T10:00:00Z")];
+    expect(overruler(events, "2026-12-26T09:00:00Z")).toBe("maintainer");
   });
 });

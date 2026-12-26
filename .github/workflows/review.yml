@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 20
     environment: ai
     permissions:
+      actions: read
       contents: read
       issues: write
       pull-requests: write

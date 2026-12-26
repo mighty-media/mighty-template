@@ -15,8 +15,11 @@ import {
   discussionPrompt,
   fitDiff,
   isSensitive,
+  type LabelEvent,
   MARKER,
   needsDiscussion,
+  OVERRIDE_LABEL,
+  overruler,
   type PullRequest,
   parseVerdict,
   type Review,
@@ -33,7 +36,6 @@ const repo = env.REPO;
 if (!repo) throw new Error("REPO is required");
 const api = github(repo);
 
-const OVERRIDE_LABEL = "override: ai-review";
 /** The free Groq tier allows 8,000 tokens a minute, which includes the answer. */
 const GROQ_DIFF_CHARS = 14_000;
 const GROQ_RULES_CHARS = 3_000;
@@ -148,22 +150,25 @@ async function reviewersFor(base: string, changed: readonly string[]): Promise<R
   return reviewers;
 }
 
+/** When CI last started for a commit, which is when it was last pushed. */
+async function pushedAt(sha: string): Promise<string | undefined> {
+  const { workflow_runs } = await api.get<{ workflow_runs: { created_at: string }[] }>(
+    `actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=100`,
+  );
+  return workflow_runs
+    .map((run) => run.created_at)
+    .sort()
+    .at(-1);
+}
+
 /** Only a person with admin or maintain rights may overrule the reviewers. */
 async function overruledBy(number: number, pull: Pull): Promise<string | null> {
   if (!pull.labels.some((label) => label.name === OVERRIDE_LABEL)) return null;
-  const events = await api.all<{
-    event: string;
-    label?: { name: string };
-    actor: { login: string; type: string };
-  }>(`issues/${number}/events`);
-  const added = events.findLast(
-    (event) => event.event === "labeled" && event.label?.name === OVERRIDE_LABEL,
-  );
-  if (added?.actor.type !== "User") return null;
-  const { role_name } = await api.get<{ role_name: string }>(
-    `collaborators/${added.actor.login}/permission`,
-  );
-  return role_name === "admin" || role_name === "maintain" ? added.actor.login : null;
+  const events = await api.all<LabelEvent>(`issues/${number}/events`);
+  const login = overruler(events, await pushedAt(pull.head.sha));
+  if (!login) return null;
+  const { role_name } = await api.get<{ role_name: string }>(`collaborators/${login}/permission`);
+  return role_name === "admin" || role_name === "maintain" ? login : null;
 }
 
 async function postComment(number: number, body: string) {
@@ -222,8 +227,14 @@ async function reviewPull(number: number): Promise<boolean> {
   }
 
   const overruled = await overruledBy(number, pull);
+  const stale = !overruled && pull.labels.some((label) => label.name === OVERRIDE_LABEL);
   const notes = [
     ...(overruled ? [`Overruled by a maintainer (${overruled}) with \`${OVERRIDE_LABEL}\`.`] : []),
+    ...(stale
+      ? [
+          `\`${OVERRIDE_LABEL}\` does not count here: a maintainer has to add it after the last push.`,
+        ]
+      : []),
     ...(reviewers.length
       ? []
       : [

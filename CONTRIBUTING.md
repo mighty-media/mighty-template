@@ -85,6 +85,8 @@ version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
 and leaves the rest to a person.
+A maintainer can overrule it with the label `override: ai-review`, which counts for the version
+they saw: after a new push it has to be added again.
 
 ## Licence of contributions
 

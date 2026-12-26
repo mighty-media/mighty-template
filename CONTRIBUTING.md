@@ -101,9 +101,11 @@ version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
 and leaves the rest to a person. Two free models, Groq and one on OpenRouter, read every pull request
-and talk it over when one wants to block. Claude reads one only when it goes into `main`, changes a
+and talk it over when one wants to block; Cloudflare steps in for one that is silent. A
+change passes only with two verdicts. Claude reads one only when it goes into `main`, changes a
 [protected file](#protected-files), the server, data access, permissions, privacy, a package
-manifest or a lockfile, or when the free models disagree or one does not answer; then Claude decides.
+manifest or a lockfile, or when the free models disagree or fewer than two answered; then Claude
+decides.
 A maintainer can overrule the review with the label `override: ai-review`, which counts for the
 version they saw: after a new push it has to be added again.
 

@@ -16,6 +16,9 @@ little risk. Out of scope: the rules that reviewers judge by.
 
 ## Behaviour
 
+[0079](0079-review-reserves.md) replaces criteria 1 and 2 below: it adds reserve reviewers and asks for
+two verdicts.
+
 1. Two free reviewers, Groq and a free model on OpenRouter, review every pull request and talk it
    over when one of them wants to block.
 2. Claude reads a pull request only when it goes into `main`, touches a sensitive file, the free
@@ -37,7 +40,9 @@ Nothing visible in the apps changes (`design: none`).
 Free reviewers answer at once, then talk it over if needed. `escalation` lists the reasons for
 Claude; with none, their result stands. Claude gets the change and their answers, and `decide`
 takes its verdict. OpenRouter tries the models of `OPENROUTER_MODELS` in order (default GLM 5.3,
-then Nemotron 3 Ultra, neither of them Groq's model).
+Gemma 4 31B, then Nemotron 3.5 Super, none of them Groq's model, each from another provider, so
+that a busy free endpoint does not silence the reviewer). A service that asks for a short pause is
+asked again, at most three times in all; a longer pause means a used-up quota.
 
 Not chosen: a third reviewer only as a referee (Claude would still read everything), Gemini (asks
 for payment data), Mistral (its free mode refuses API calls), letting the free reviewers overrule
@@ -53,7 +58,7 @@ format. The sensitive files build on the protected files of the auto merge.
 
 ## Security
 
-The keys live in the environment `ai`, which only runs on `main` can use. Models not ending in
+Where the keys live is described in [0079](0079-review-reserves.md). Models not ending in
 `:free` are never used, so it cannot cost money. The diff is public; free models may train on it.
 Free models are easier to talk into passing by text in a diff: whatever touches security, data,
 permissions or the pipeline therefore goes to Claude, and Claude is told to treat the other answers

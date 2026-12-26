@@ -1,6 +1,7 @@
 name: AI review
 # Runs from the default branch, never from the pull request: a change cannot replace its own
-# reviewers, and the reviewer keys stay in the environment "ai", out of reach of other branches.
+# reviewers. The reviewer keys are secrets of the organisation or of the environment "ai"; only the
+# latter are out of reach of other branches.
 # It starts after CI passed, so that no quota is spent on changes that fail anyway. It does not use
 # "pull_request_target", which GitHub blocks in public repositories by default.
 on:
@@ -11,7 +12,9 @@ on:
     inputs:
       pr:
         description: Pull request number
-        required: true
+      probe:
+        description: Only ask which free reviewers answer
+        type: boolean
 
 permissions:
   contents: read
@@ -28,7 +31,7 @@ jobs:
       (github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: ai
     permissions:
       contents: read
@@ -53,13 +56,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr }}
+          PROBE: ${{ inputs.probe }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           CLAUDE_REVIEW_MODEL: ${{ vars.CLAUDE_REVIEW_MODEL }}
           REVIEW_CLAUDE: ${{ vars.REVIEW_CLAUDE }}
           OPENROUTER_MODELS: ${{ vars.OPENROUTER_MODELS }}
+          CLOUDFLARE_MODEL: ${{ vars.CLOUDFLARE_MODEL }}

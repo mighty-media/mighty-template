@@ -21,6 +21,9 @@ export interface Verdict {
 
 export type Result = "pass" | "block" | "none";
 
+/** Verdicts a change needs to pass by itself, Claude's included. */
+export const VERDICTS_NEEDED = 2;
+
 export interface Review {
   readonly reviewer: string;
   /** `null` when the reviewer could not answer; `error` says why. */
@@ -91,8 +94,15 @@ export function consensus(reviews: readonly Review[]): Result {
   return verdicts.includes("BLOCK") ? "block" : "pass";
 }
 
-/** Free models with long context and unlike Groq's, so that they do not share its mistakes. */
-const FREE_MODELS = ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+/**
+ * Free models with long context and unlike Groq's, so that they do not share its mistakes. Free
+ * endpoints are often busy, so each has another provider: OpenRouter tries them in turn.
+ */
+const FREE_MODELS = [
+  "z-ai/glm-5.3:free",
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+];
 
 /** The models the OpenRouter reviewer may use, in order: the configured ones, and only free ones. */
 export function freeModels(setting = ""): string[] {
@@ -119,15 +129,26 @@ export function waitSeconds(
 const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk)[-_][A-Za-z0-9_-]{8,}/g;
 const REASON_CHARS = 300;
 
-/** Why a service refused, in its own words where its answer has them. */
-export function failure(service: string, status: number, body: string): string {
-  let reason = "";
+/** The words of an error answer: each service puts them elsewhere. */
+function reasonOf(body: string): string {
   try {
-    reason = String(JSON.parse(body)?.error?.message ?? "");
+    // OpenAI-compatible services say `error`, Cloudflare `errors`. OpenRouter
+    // often says only "Provider returned error", so the provider it asked and its words follow.
+    const { error, errors } = JSON.parse(body);
+    const { provider_name, raw } = error?.metadata ?? {};
+    return [error?.message, provider_name, raw, errors?.[0]?.message]
+      .filter((part) => typeof part === "string" && part !== "")
+      .join(": ");
   } catch {
     // Not every error is JSON; the status then has to do.
+    return "";
   }
-  const words = reason.replace(IDENTIFIERS, "…").replace(/\s+/g, " ").trim().slice(0, REASON_CHARS);
+}
+
+/** Why a service refused, in its own words where its answer has them. */
+export function failure(service: string, status: number, body: string): string {
+  const reason = reasonOf(body).replace(IDENTIFIERS, "…").replace(/\s+/g, " ").trim();
+  const words = reason.slice(0, REASON_CHARS);
   return words ? `${service} answered ${status}: ${words}` : `${service} answered ${status}`;
 }
 
@@ -176,10 +197,7 @@ export function escalation({ base, files, free, always }: Case): string[] {
     ...(always ? ["`REVIEW_CLAUDE` is `always`"] : []),
     ...(base === "main" ? ["it releases to `main`"] : []),
     ...(sensitive.length ? [`it changes ${listed(sensitive)}`] : []),
-    ...(free.length < 2 ? ["there are not two free reviewers"] : []),
-    ...free
-      .filter((review) => !review.verdict)
-      .map((review) => `${review.reviewer} did not answer`),
+    ...(answered(free).length < VERDICTS_NEEDED ? ["there are not two free verdicts"] : []),
     ...(verdicts.size > 1 ? ["the free reviewers disagree"] : []),
   ];
 }
@@ -188,14 +206,43 @@ export function escalation({ base, files, free, always }: Case): string[] {
  * Claude decides when it answered. When it was needed and did not, nothing merges by itself.
  * Otherwise a block of a free reviewer stands.
  */
+function opinion(free: readonly Review[], claude: Review | undefined, needed: boolean): Result {
+  if (claude?.verdict) return claude.verdict.verdict === "BLOCK" ? "block" : "pass";
+  if (claude && needed) return "none";
+  return consensus(free);
+}
+
+/** The outcome. One verdict is enough to block, but a change passes only with two. */
 export function decide(
   free: readonly Review[],
   claude: Review | undefined,
   needed: boolean,
 ): Result {
-  if (claude?.verdict) return claude.verdict.verdict === "BLOCK" ? "block" : "pass";
-  if (claude && needed) return "none";
-  return consensus(free);
+  const result = opinion(free, claude, needed);
+  if (result !== "pass") return result;
+  const verdicts = answered(claude ? [claude, ...free] : free).length;
+  return verdicts >= VERDICTS_NEEDED ? "pass" : "none";
+}
+
+/** The commit status that says whether the reviewers let a change pass. */
+export const CONSENSUS = "ai-consensus";
+
+/** A commit status as GitHub lists them, newest first. */
+export interface CommitStatus {
+  readonly id: number;
+  readonly context: string;
+  readonly state: string;
+}
+
+/**
+ * Whether another run blocked the commit while this one was at work, even if a success followed. That
+ * verdict stands: a run that finishes late must not pass what another one blocked.
+ */
+export function blockedMeanwhile(before: readonly CommitStatus[], after: readonly CommitStatus[]) {
+  const known = new Set(before.map((status) => status.id));
+  return after.some(
+    (status) => status.context === CONSENSUS && status.state === "failure" && !known.has(status.id),
+  );
 }
 
 /** A changed file as GitHub lists it; unlike a diff header, the names are never quoted. */

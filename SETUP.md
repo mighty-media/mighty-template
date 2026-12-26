@@ -52,6 +52,10 @@ This creates the branches `dev` and `main`, the labels, the environments, the br
 security features, and lists what it could not do. Some features (branch rules, CodeQL) are free
 only for public repositories.
 
+No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
+Import a ruleset**, once with `.github/rulesets/dev.json` and once with `main.json`. With them,
+only owners can merge into `main` (tick the bypass box when merging), and only from `dev`.
+
 ## 5. Create the Appwrite projects
 
 Make two projects: one for testing (`my-app-dev`) and one for your users (`my-app`). In each:
@@ -85,14 +89,15 @@ the website. Choose the branch `dev` for the test project and `main` for the oth
 
 In your repository: **Settings → Environments**.
 
-| Environment   | Add                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY` |
-| `ai`          | secret `GROQ_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                         |
-| `roadmap`     | secret `PROJECT_TOKEN` for the board; optionally Quackback: see [Board and roadmap](apps/website/content/docs/planning.mdx)           |
+| Environment   | Add                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
+| `ai`          | secret `GROQ_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                                             |
+| `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
 
-After adding a reviewer key, run `bun run bootstrap` again, so that the branch rules require the AI
-review.
+After adding a reviewer key or the support portal, run `bun run bootstrap` again: the branch rules
+then require the AI review, and GitHub issues close to the public, so that users write to the
+portal.
 
 ## 8. Check that it works
 
@@ -100,19 +105,27 @@ review.
    **Checks** you see CI, the spec gate and the AI review.
 2. After the merge, **Actions → Live tests** tests the running app. When everything is green, a
    pull request "release dev into main" appears.
-3. Approve and merge it. That is a release.
+3. Approve and merge it. That is a release: under **Releases** you find it with its version.
+
+## More reviews and reports (optional, free for public repositories)
+
+- **Appwrite Reviews**, Appwrite's AI review: in the Appwrite Console, switch it on for this
+  repository (Repositories tab) with the strength **Basic**. The 100 free credits a month are then
+  about ten reviews. It reads `AGENTS.md`.
+- **Codecov**, coverage on every pull request: install the app from
+  [codecov.io](https://about.codecov.io/) and add the repository. CI uploads without a token.
 
 ## Your first feature
 
-1. Open an issue with the **Feature** form.
-2. Visible change? Draw it in OpenPencil and add the label `design: approved` when you like it.
-3. Copy [specs/0000-template.md](specs/0000-template.md) to `specs/<issue number>-name.md`, fill
-   every section and open a `docs:` pull request.
-4. Build it in a `feat:` pull request with a line `Spec: specs/<issue number>-name.md`.
+1. Open an issue with the **Team: feature** form.
+2. Copy [specs/0000-template.md](specs/0000-template.md) to `specs/<issue number>-name.md` and
+   write the problem and the behaviour.
+3. Visible change? Draw it in OpenPencil and add the label `design: approved` when you like it.
+4. Fill in the other sections and open a `docs:` pull request.
+5. Build it in a `feat:` pull request with a line `Spec: specs/<issue number>-name.md`.
 
 More in [specs/README.md](specs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Not included yet
 
-Releases with version numbers and app store uploads, translations and analytics are planned; see
-the issues of the template.
+App store uploads, translations and analytics are planned; see the issues of the template.

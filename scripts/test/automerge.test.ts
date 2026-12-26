@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Candidate, protectedFiles, refusals } from "../lib/automerge.ts";
+import { type Candidate, protectedFiles, refusals, worthALook } from "../lib/automerge.ts";
 
 const file = (filename: string, status = "modified") => ({ filename, status });
 
@@ -18,6 +18,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   statuses: new Map([["ai-consensus", "success"]]),
   changesRequested: false,
   devIsRed: false,
+  newDependencies: [],
   ...change,
 });
 
@@ -26,24 +27,66 @@ describe("auto merge", () => {
     expect(refusals(candidate())).toEqual([]);
   });
 
-  test("keeps rules, migrations and existing tests for people", () => {
+  test("keeps the foundation for people", () => {
     const guarded = [
       file(".github/workflows/ci.yml"),
-      file("CLAUDE.md"),
-      file("appwrite/migrations/0002_x.sql", "added"),
       file("scripts/lib/automerge.ts"),
       file("scripts/appwrite-deploy.ts"),
-      file("appwrite.review.json", "added"),
+      file("bunfig.toml"),
+      file("biome.json"),
+      file("deploy/compose.yml"),
+      file("AGENTS.md"),
+      file("VALUES.md"),
+      { filename: "docs.md", status: "renamed", previousFilename: ".github/x.yml" },
+    ];
+    expect(protectedFiles(guarded)).toHaveLength(guarded.length);
+    expect(protectedFiles([file("README.md"), file("packages/core/test/core.test.ts")])).toEqual(
+      [],
+    );
+  });
+
+  test("keeps the structure for people", () => {
+    const moved = [
+      file("packages/search/package.json", "added"),
+      file("services/mail/main.py", "added"),
+      file("vite.config.ts", "added"),
+      file("packages/three/package.json", "removed"),
+    ];
+    expect(protectedFiles(moved)).toHaveLength(moved.length);
+    const work = [
+      file("apps/app/src/features/search.tsx", "added"),
+      file("appwrite/migrations/0002_search.sql", "added"),
+      file("specs/0002-search.md", "added"),
+      file("packages/core/package.json"),
+    ];
+    expect(protectedFiles(work)).toEqual([]);
+  });
+
+  test("leaves a rewritten migration to a person, not a new one", () => {
+    const old = "appwrite/migrations/0001_notes.sql";
+    for (const status of ["modified", "removed"]) {
+      expect(refusals(candidate({ files: [file(old, status)] }))).toEqual([
+        `rewrites migrations: ${old}`,
+      ]);
+    }
+    const added = file("appwrite/migrations/0002_search.sql", "added");
+    expect(refusals(candidate({ files: [added] }))).toEqual([]);
+  });
+
+  test("names rules, migrations and changed tests for a closer look", () => {
+    const risky = [
+      file("AGENTS.md"),
+      file("CLAUDE.md"),
+      file("appwrite/migrations/0002_x.sql", "added"),
+      file("scripts/appwrite-deploy.ts"),
       file("apps/app/playwright.config.ts"),
       file("packages/core/test/core.test.ts"),
       file("functions/api/tests.rs"),
       file("apps/app/e2e/app.spec.ts", "removed"),
       { filename: "docs.md", status: "renamed", previousFilename: "VALUES.md" },
     ];
-    expect(protectedFiles(guarded)).toHaveLength(guarded.length);
-    expect(protectedFiles([file("apps/app/e2e/new.spec.ts", "added"), file("README.md")])).toEqual(
-      [],
-    );
+    expect(worthALook(risky)).toHaveLength(risky.length);
+    expect(worthALook([file("apps/app/e2e/new.spec.ts", "added"), file("README.md")])).toEqual([]);
   });
 
   test("gives every reason", () => {
@@ -54,14 +97,15 @@ describe("auto merge", () => {
         branch: "feature",
         draft: true,
         labels: ["hold"],
-        files: [file("CLAUDE.md")],
+        files: [file(".github/workflows/ci.yml")],
         checks: new Map([["approval", "failure"]]),
         statuses: new Map(),
         changesRequested: true,
         devIsRed: true,
+        newDependencies: ["left-pad (package.json)"],
       }),
     );
-    expect(reasons).toHaveLength(11);
+    expect(reasons).toHaveLength(12);
   });
 
   test("lets only repairs onto a red dev, and translations only change messages", () => {

@@ -5,7 +5,7 @@
 import { reconcile, type Tracked } from "./board.ts";
 import type { GitHub } from "./github.ts";
 import { close, type Issue, reopen, setStage } from "./issues.ts";
-import { COLUMNS, type Column, DONE, STAGES } from "./stages.ts";
+import { COLUMNS, type Column, DONE, isStatusLabel, STAGES } from "./stages.ts";
 
 /** How far back closed issues are looked at; older ones are settled. */
 const CLOSED_DAYS = 30;
@@ -46,8 +46,11 @@ export const QUERIES = {
         nodes {
           id number state createdAt closedAt
           labels(first: 30) { nodes { name } }
-          timelineItems(last: 20, itemTypes: [LABELED_EVENT]) {
-            nodes { ... on LabeledEvent { createdAt label { name } } }
+          timelineItems(last: 20, itemTypes: [LABELED_EVENT, UNLABELED_EVENT]) {
+            nodes {
+              ... on LabeledEvent { createdAt label { name } }
+              ... on UnlabeledEvent { createdAt label { name } }
+            }
           }
           projectItems(first: 10) {
             nodes {
@@ -118,15 +121,15 @@ export function track(issue: IssueNode, projectId: string): Tracked & { itemId: 
   const labels = issue.labels.nodes.map((label) => label.name);
   const item = issue.projectItems.nodes.find((node) => node.project.id === projectId);
   const open = issue.state === "OPEN";
-  // The newest time a current label was added; without a status label, the issue's birth.
-  const labelled = issue.timelineItems.nodes
-    .filter((event) => event.label.name.startsWith("status: "))
-    .filter((event) => labels.includes(event.label.name))
+  // The newest change of a status label (the release removes one) or the closing; else its birth.
+  const changes = issue.timelineItems.nodes
+    .filter((event) => isStatusLabel(event.label.name))
     .map((event) => event.createdAt);
+  if (!open && issue.closedAt) changes.push(issue.closedAt);
   return {
     labels,
     open,
-    stagedAt: (!open && issue.closedAt) || labelled.sort().at(-1) || issue.createdAt,
+    stagedAt: changes.sort().at(-1) ?? issue.createdAt,
     card: item
       ? { column: item.status?.name ?? null, movedAt: item.status?.updatedAt ?? null }
       : null,

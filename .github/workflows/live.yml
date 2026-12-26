@@ -92,11 +92,12 @@ jobs:
     env:
       APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT }}
       APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID }}
-      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+      # The key itself only reaches the deploy step: app code of the live tests never sees it.
+      HAS_APPWRITE_KEY: ${{ secrets.APPWRITE_API_KEY != '' }}
       APP_URL: ${{ vars.DEV_APP_URL }}
       WEBSITE_URL: ${{ vars.DEV_WEBSITE_URL }}
     steps:
-      - if: env.APPWRITE_API_KEY == '' && env.APP_URL == '' && env.WEBSITE_URL == ''
+      - if: env.HAS_APPWRITE_KEY != 'true' && env.APP_URL == '' && env.WEBSITE_URL == ''
         run: echo "::notice::No dev deployment is configured yet (see SETUP.md)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,8 +107,10 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - name: Database and function of the dev project
-        if: env.APPWRITE_API_KEY != ''
-        run: bun run appwrite:deploy
+        if: env.HAS_APPWRITE_KEY == 'true'
+        run: bun scripts/appwrite-deploy.ts
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
       - name: Wait until the new revision is online
         run: |
           if [ -n "$APP_URL" ]; then
@@ -238,11 +241,19 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: .github/scripts/install-tool.sh maestro
+      # The runner has 4 cores. With the action's default of 2 cores and the 2.5 GB the emulator
+      # picks, adb can lose a software-rendered image in the middle of a test. No cameras: the
+      # tests use none, and they cost CPU.
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+            -camera-back none -camera-front none
           script: .github/scripts/android-test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

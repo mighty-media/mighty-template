@@ -5,12 +5,14 @@ import {
   defuse,
   MAX_NEW_ISSUES,
   type Post,
-  postStatus,
+  postContent,
+  postStatuses,
   type Quackback,
   quackback,
   roadmapSettings,
   syncRoadmap,
 } from "../lib/roadmap.ts";
+import { STAGES } from "../lib/stages.ts";
 
 const settings = { url: "https://ideas.example.com", key: "qb_test", board: "features" };
 
@@ -21,7 +23,7 @@ const issue = (over: Partial<Issue>): Issue => ({
   title: "Dark mode",
   body: "Please",
   html_url: "https://github.com/owner/app/issues/1",
-  labels: [{ name: "roadmap" }],
+  labels: [{ name: "status: backlog" }],
   ...over,
 });
 
@@ -33,13 +35,21 @@ const post = (over: Partial<Post>): Post => ({
   ...over,
 });
 
-function fake(issues: Issue[], posts: Post[]) {
+const BUILT_IN = ["planned", "in-progress", "complete", "closed"];
+const COLUMN_SLUGS = STAGES.map((stage) => stage.column.toLowerCase().replaceAll(" ", "_"));
+
+function fake(issues: Issue[], posts: Post[], slugs = [...BUILT_IN, ...COLUMN_SLUGS]) {
   const writes: unknown[][] = [];
   const api: Quackback = {
-    statuses: async () =>
-      ["planned", "in_progress", "complete", "closed"].map((slug) => ({ id: `s-${slug}`, slug })),
+    statuses: async () => slugs.map((slug) => ({ id: `s-${slug.replaceAll("-", "_")}`, slug })),
+    createStatus: async (status) => {
+      writes.push(["status", status]);
+      return { id: `s-${status.slug}` };
+    },
     boards: async () => [{ id: "board-1", slug: "features" }],
     posts: async () => posts,
+    changelog: async () => [],
+    draft: async () => ({ id: "changelog_new" }),
     create: async (created) => {
       writes.push(["create", created]);
       return { id: "post_new" };
@@ -70,14 +80,49 @@ describe("roadmap", () => {
     expect(roadmapSettings({ ...env, QUACKBACK_URL: "http://localhost:3000" })).not.toBeNull();
   });
 
-  test("maps the stage of an issue to a roadmap status", () => {
-    expect(postStatus(issue({}))).toBe("planned");
-    expect(postStatus(issue({ labels: [{ name: "status: on dev" }] }))).toBe("in_progress");
-    expect(postStatus(issue({ state: "closed", state_reason: "completed" }))).toBe("complete");
-    expect(postStatus(issue({ state: "closed", state_reason: "not_planned" }))).toBe("closed");
+  test("maps the stage of an issue to a roadmap status, with a built-in one as fallback", () => {
+    const onDev = [{ name: "status: on dev" }];
+    expect(postStatuses(issue({}))).toEqual(["backlog", "planned"]);
+    expect(postStatuses(issue({ labels: onDev }))).toEqual(["on_dev", "in_progress"]);
+    const merged = issue({ state: "closed", state_reason: "completed", labels: onDev });
+    expect(postStatuses(merged)).toEqual(["on_dev", "in_progress"]);
+    const released = issue({ state: "closed", state_reason: "completed" });
+    expect(postStatuses(released)).toEqual(["complete"]);
+    expect(postStatuses(issue({ state: "closed", state_reason: "not_planned" }))).toEqual([
+      "closed",
+    ]);
   });
 
-  test("publishes a labelled issue and remembers the post", async () => {
+  test("shows what the issue says, without hidden parts or mentions", () => {
+    const body = "Dark mode @me <!-- x -->\n\nProgress on GitHub: https://elsewhere.example";
+    expect(postContent(issue({ body }))).toBe(
+      "Dark mode @\u200bme\n\nProgress on GitHub: https://github.com/owner/app/issues/1",
+    );
+  });
+
+  test("adds the missing stage statuses, and uses built-in ones if it may not", async () => {
+    const fresh = fake([issue({})], [], BUILT_IN);
+    await sync(fresh);
+    const added = fresh.writes.filter(([kind]) => kind === "status");
+    expect(added.map(([, status]) => (status as { slug: string }).slug)).toEqual(
+      COLUMN_SLUGS.filter((slug) => slug !== "in_progress"),
+    );
+    expect(added[0]?.[1]).toEqual({
+      name: "Backlog",
+      slug: "backlog",
+      color: "#d4d4d8",
+      category: "active",
+      showOnRoadmap: true,
+    });
+    const refused = fake([issue({})], [], BUILT_IN);
+    refused.api.createStatus = async () => {
+      throw new Error("HTTP 403");
+    };
+    await sync(refused);
+    expect(refused.writes[0]?.[1]).toMatchObject({ statusId: "s-planned" });
+  });
+
+  test("publishes an issue and remembers the post", async () => {
     const world = fake([issue({})], []);
     await sync(world);
     expect(world.writes[0]).toEqual([
@@ -85,8 +130,8 @@ describe("roadmap", () => {
       {
         boardId: "board-1",
         title: "Dark mode",
-        content: "Progress on GitHub: https://github.com/owner/app/issues/1",
-        statusId: "s-planned",
+        content: "Please\n\nProgress on GitHub: https://github.com/owner/app/issues/1",
+        statusId: "s-backlog",
       },
     ]);
     const [, path, change] = world.writes[1] as [string, string, { body: string }];
@@ -112,7 +157,7 @@ describe("roadmap", () => {
   test("moves the post along with its issue", async () => {
     const marked = issue({
       body: "x\n<!-- roadmap-post: post_a -->",
-      labels: [{ name: "roadmap" }, { name: "status: in progress" }],
+      labels: [{ name: "status: in progress" }],
     });
     const world = fake([marked], [post({})]);
     await sync(world);
@@ -120,6 +165,30 @@ describe("roadmap", () => {
     const gone = fake([marked], []);
     await sync(gone);
     expect(gone.writes).toEqual([]);
+  });
+
+  test("leaves out internal work, pull requests and what was dropped unseen", async () => {
+    const world = fake(
+      [
+        issue({ labels: [{ name: "internal" }] }),
+        issue({ number: 2, labels: [{ name: "security" }] }),
+        issue({ number: 3, pull_request: {} }),
+        issue({ number: 4, state: "closed", state_reason: "not_planned" }),
+      ],
+      [],
+    );
+    await sync(world);
+    expect(world.writes).toEqual([]);
+  });
+
+  test("keeps planned on a post whose issue still waits", async () => {
+    const waiting = issue({ body: "<!-- roadmap-post: post_a -->" });
+    const world = fake([waiting], [post({})]);
+    await sync(world);
+    expect(world.writes).toEqual([]);
+    const moved = fake([waiting], [post({ statusId: "s-complete" })]);
+    await sync(moved);
+    expect(moved.writes).toEqual([["update", "post_a", { statusId: "s-backlog" }]]);
   });
 
   test("turns planned feedback into issues, a few at a time", async () => {
@@ -132,7 +201,7 @@ describe("roadmap", () => {
     expect(created).toHaveLength(MAX_NEW_ISSUES);
     const body = (created[0]?.[2] ?? {}) as { title: string; body: string; labels: string[] };
     expect(body.title).toBe("Ping @\u200bowner");
-    expect(body.labels).toEqual(["roadmap", "status: backlog"]);
+    expect(body.labels).toEqual(["status: backlog"]);
     expect(body.body).toContain("> hi  there");
     expect(body.body).toContain("<!-- roadmap-post: post_0 -->");
     expect(world.writes).toContainEqual([
@@ -164,14 +233,25 @@ describe("roadmap", () => {
     expect(seen[1]).toBe(
       "GET https://ideas.example.com/api/v1/posts?boardId=board-1&limit=100&cursor=c1",
     );
+    expect(await api.changelog()).toHaveLength(2);
     await expect(api.boards()).rejects.toThrow("HTTP 500");
     await api.statuses();
+    await api.createStatus({
+      name: "n",
+      slug: "n",
+      color: "#000000",
+      category: "active",
+      showOnRoadmap: true,
+    });
     await api.create({ boardId: "board-1", title: "t", content: "c", statusId: "s" });
     await api.update("post_a", { statusId: "s" });
-    expect(seen.slice(-3)).toEqual([
+    await api.draft({ title: "t", content: "c", linkedPostIds: [] });
+    expect(seen.slice(-5)).toEqual([
       "GET https://ideas.example.com/api/v1/statuses",
+      "POST https://ideas.example.com/api/v1/statuses",
       "POST https://ideas.example.com/api/v1/posts",
       "PATCH https://ideas.example.com/api/v1/posts/post_a",
+      "POST https://ideas.example.com/api/v1/changelog",
     ]);
   });
 });

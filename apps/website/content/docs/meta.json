@@ -1,6 +1,7 @@
 {
   "pages": [
     "index",
+    "contributing",
     "new-app",
     "planning",
     "architecture",

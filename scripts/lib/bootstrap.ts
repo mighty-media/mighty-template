@@ -14,11 +14,14 @@ export interface Ruleset {
   }[];
 }
 
-/** Each environment may only be used by workflows that run on this branch. */
+/**
+ * Each environment may only be used by workflows that run on this branch. The review and the board
+ * start from the default branch `main`, so that their code and keys are only used as released.
+ */
 export const ENVIRONMENTS = [
-  { name: "ai", branch: "dev" },
+  { name: "ai", branch: "main" },
   { name: "development", branch: "dev" },
-  { name: "roadmap", branch: "dev" },
+  { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
 ] as const;
 
@@ -67,6 +70,27 @@ async function ensureEnvironment(github: GitHub, name: string, branch: string): 
 async function hasReviewer(github: GitHub): Promise<boolean> {
   const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/ai/secrets");
   return secrets.some((secret) => REVIEWER_SECRETS.includes(secret.name));
+}
+
+/** Whether the public support portal is set up, which takes over ideas and bugs. */
+async function hasPortal(github: GitHub): Promise<boolean> {
+  const { variables } = await github.get<{ variables: { name: string }[] }>(
+    "environments/roadmap/variables",
+  );
+  return variables.some((variable) => variable.name === "QUACKBACK_URL");
+}
+
+/** Only the team opens issues here then. Without a portal, people could report nothing. */
+async function restrictIssues(github: GitHub): Promise<void> {
+  const { node_id } = await github.get<{ node_id: string }>("");
+  await github.graphql(
+    `mutation ($id: ID!) {
+      updateRepository(input: { repositoryId: $id, issueCreationPolicy: COLLABORATORS_ONLY }) {
+        clientMutationId
+      }
+    }`,
+    { id: node_id },
+  );
 }
 
 /** Without a reviewer key the check "ai-consensus" would block every merge. */
@@ -132,9 +156,9 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
     const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));
     protectedBranches &&= done;
   }
-  await step("Merge settings and default branch dev", () =>
+  await step("Merge settings and default branch main", () =>
     github.send("PATCH", "", {
-      default_branch: "dev",
+      default_branch: "main",
       allow_squash_merge: true,
       allow_merge_commit: true,
       allow_rebase_merge: false,
@@ -151,5 +175,8 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
     }),
   );
   for (const [what, task] of SECURITY) await step(what, () => task(github));
+  if (await hasPortal(github).catch(() => false)) {
+    await step("Only collaborators open issues", () => restrictIssues(github));
+  } else manual.push("When the support portal runs, run this again to close public issues");
   return manual;
 }

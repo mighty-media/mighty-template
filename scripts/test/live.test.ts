@@ -64,15 +64,19 @@ describe("live test report", () => {
 describe("release pull request", () => {
   const commits = (...messages: string[]) => ({
     commits: messages.map((message) => ({ commit: { message } })),
+    files: [{ filename: "AGENTS.md", status: "modified" }],
   });
 
   test("lists the changes and is opened once, then updated", async () => {
     expect(releaseBody(["feat: a"], "0123456789")).toContain("- feat: a");
+    expect(releaseBody(["feat: a"], "0123456789")).not.toContain("look closely");
+    expect(releaseBody([], "0123456789", ["AGENTS.md"])).toContain("closely:\n\n- `AGENTS.md`");
     const answers = (open: unknown[]) => (path: string) =>
       path.includes("compare") ? commits("feat: a\n\nbody", "Merge branch 'x'") : open;
     const fresh = fake(answers([]));
     expect(await openRelease(fresh.api, "owner", "abc")).toBe(12);
     expect(fresh.writes[0]).toMatchObject(["POST", "repos/owner/app/pulls", { base: "main" }]);
+    expect(JSON.stringify(fresh.writes[0])).toContain("`AGENTS.md`");
     const again = fake(answers([{ number: 3 }]));
     expect(await openRelease(again.api, "owner", "abc")).toBe(3);
     expect(again.writes[0]?.[1]).toBe("repos/owner/app/pulls/3");
@@ -85,15 +89,19 @@ describe("release pull request", () => {
   });
 
   test("starts the AI review once it is on the default branch", async () => {
-    const known = fake(() => []);
+    const known = fake(() => ({ default_branch: "main" }));
     expect(await startReview(known.api, 3)).toBe(true);
     expect(known.writes[0]).toEqual([
       "POST",
       "repos/owner/app/actions/workflows/review.yml/dispatches",
-      { ref: "dev", inputs: { pr: "3" } },
+      { ref: "main", inputs: { pr: "3" } },
     ]);
     const failing = (status: number) =>
-      github("owner/app", async () => ({ code: 1, out: "", err: `gh: HTTP ${status}` }));
+      github("owner/app", async (args) =>
+        args[0] === "-X"
+          ? { code: 1, out: "", err: `gh: HTTP ${status}` }
+          : { code: 0, out: '{"default_branch":"main"}', err: "" },
+      );
     expect(await startReview(failing(404), 3)).toBe(false);
     expect(startReview(failing(500), 3)).rejects.toThrow("HTTP 500");
   });

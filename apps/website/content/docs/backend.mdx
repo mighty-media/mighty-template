@@ -7,14 +7,14 @@ Appwrite provides accounts, a PostgreSQL database and a function written in Rust
 (`functions/api`). The function is the only server code of the app: it syncs data and deletes
 accounts.
 
-## Who can see what
+## 👀 Who can see what
 
 The function takes the user only from the session that Appwrite verified
 (`x-appwrite-user-id`), never from the request, and scopes every query to that user. Clients do not
 reach the database themselves. Appwrite and whoever runs the server can read the data: it is
 encrypted in transit, not end to end.
 
-## One command keeps it up to date
+## 🔁 One command keeps it up to date
 
 ```bash
 APPWRITE_ENDPOINT=… APPWRITE_PROJECT_ID=… APPWRITE_API_KEY=… bun run appwrite:deploy

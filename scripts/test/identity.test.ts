@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { rewrites, slugify, validate } from "../identity.ts";
+import { repositoryFromRemote, rewrites, slugify, validate } from "../identity.ts";
 
 const identity = {
   name: "My App",
@@ -32,5 +32,40 @@ describe("new-app", () => {
       expect(after).not.toBe(before);
       expect(after).not.toContain(brandColor);
     }
+  });
+
+  test("reads the repository from a GitHub remote", () => {
+    for (const url of ["https://github.com/Me/My.App.git", "git@github.com:Me/My.App.git\n"]) {
+      expect(repositoryFromRemote(url)).toBe("Me/My.App");
+    }
+    expect(repositoryFromRemote("https://example.com/me/app.git")).toBeUndefined();
+    expect(repositoryFromRemote("")).toBeUndefined();
+  });
+
+  test("a new app runs its own images under its own project name", async () => {
+    const compose = await Bun.file(`${root}deploy/compose.yml`).text();
+    const own = validate({ ...identity, repository: "Me/My.App" });
+    const after = rewrites(own, "#000000")["deploy/compose.yml"]?.(compose) ?? "";
+    expect(after).toContain("ghcr.io/me/my.app}-app");
+    expect(after).toContain(":-my-app}-database");
+    expect(after).not.toContain("mighty-template}");
+    expect(after).not.toContain("mighty-media");
+    expect(validate(identity).repository).toBe("{{github-owner}}/my-app");
+  });
+
+  test("a new app has its own support portal and asks for none of our donations", async () => {
+    const files = rewrites(validate(identity), "#000000");
+    const after = async (path: string) =>
+      files[path]?.(await Bun.file(`${root}${path}`).text()) ?? "";
+    for (const path of ["README.md", "CONTRIBUTING.md", ".github/ISSUE_TEMPLATE/config.yml"]) {
+      const text = await after(path);
+      expect(text).toContain("https://support.myapp.com");
+      expect(text).not.toContain("support.mighty-media.org");
+    }
+    expect(await after("README.md")).not.toContain("Support the project");
+    expect(await after("README.md")).not.toContain("mighty-media/mighty-template");
+    expect(await after("README.md")).toContain("github.com/{{github-owner}}/my-app/");
+    expect(await after("README.md")).not.toContain("ko-fi");
+    expect(await after(".github/FUNDING.yml")).not.toContain("blessed49");
   });
 });

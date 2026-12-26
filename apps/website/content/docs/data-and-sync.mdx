@@ -3,7 +3,7 @@ title: Data and sync
 description: Offline first with a full version history.
 ---
 
-## Versions, not rows
+## 🧬 Versions, not rows
 
 Every change adds a **version**. Nothing is overwritten.
 
@@ -12,7 +12,7 @@ Every change adds a **version**. Nothing is overwritten.
   stays in the history, and the next save settles the conflict.
 - Restoring copies an old version forward. Deleting is a version too.
 
-## Sync
+## 🔄 Sync
 
 1. Unsent versions are pushed. Ids are created on the device, so sending twice is harmless.
 2. Versions the server received since the last run are pulled, with a few minutes of overlap.
@@ -20,7 +20,7 @@ Every change adds a **version**. Nothing is overwritten.
 Sync runs on start, after changes, when the app or the network comes back and every five minutes
 while it is visible.
 
-## SQLite per platform
+## 💾 SQLite per platform
 
 | Platform | Engine | Note |
 |---|---|---|
@@ -30,13 +30,13 @@ while it is visible.
 
 Browsers may delete local data under storage pressure. Installed apps do not.
 
-## Adding your own data
+## 🧩 Adding your own data
 
 Pick a new `kind`, write a type with `encode` and `decode` functions in `packages/core` like
 `profile.ts`, and use `documents.save` and `documents.list`. History and sync work without further code. A schema change
 goes into a **new** entry in `migrations.ts`.
 
-## Known limits
+## 🚧 Known limits
 
 - The history grows without bound. Thin out old versions before you expect heavy editing.
 - Changes made on other devices arrive with the next sync, not in real time.

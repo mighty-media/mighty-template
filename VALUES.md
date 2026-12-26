@@ -85,12 +85,6 @@ _So we respect people's time and attention, and our own. No endless feeds made t
 may say no and take a break. We measure success by the good that was done, not by the minutes
 spent._
 
-## A blessing
-
-> May the LORD bless you and keep you; may the LORD cause His face to shine upon you and be
-> gracious to you; may the LORD lift up His countenance toward you and give you peace.
-> — Numbers 6:24–26
-
 ---
 
 ## What this means for every change

@@ -91,8 +91,15 @@ export function consensus(reviews: readonly Review[]): Result {
   return verdicts.includes("BLOCK") ? "block" : "pass";
 }
 
-/** Free models with long context and unlike Groq's, so that they do not share its mistakes. */
-const FREE_MODELS = ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+/**
+ * Free models with long context and unlike Groq's, so that they do not share its mistakes. Free
+ * endpoints are often busy, so each has another provider: OpenRouter tries them in turn.
+ */
+const FREE_MODELS = [
+  "z-ai/glm-5.3:free",
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+];
 
 /** The models the OpenRouter reviewer may use, in order: the configured ones, and only free ones. */
 export function freeModels(setting = ""): string[] {
@@ -119,11 +126,17 @@ export function waitSeconds(
 const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk)[-_][A-Za-z0-9_-]{8,}/g;
 const REASON_CHARS = 300;
 
-/** Why a service refused, in its own words where its answer has them. */
+/**
+ * Why a service refused, in its own words where its answer has them. OpenRouter often says only
+ * "Provider returned error", so the provider it asked and that provider's words follow.
+ */
 export function failure(service: string, status: number, body: string): string {
   let reason = "";
   try {
-    reason = String(JSON.parse(body)?.error?.message ?? "");
+    const error = JSON.parse(body)?.error;
+    reason = [error?.message, error?.metadata?.provider_name, error?.metadata?.raw]
+      .filter((part) => typeof part === "string" && part !== "")
+      .join(": ");
   } catch {
     // Not every error is JSON; the status then has to do.
   }

@@ -65,14 +65,16 @@ Fixes, docs, tests and chores pass without a spec. How specs are written is in
 Two free reviewers, Groq and a free model on OpenRouter, judge every change against the rules in
 [`.github/review/rules.md`](https://github.com/mighty-media/mighty-template/blob/dev/.github/review/rules.md):
 values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
-foundation and translations. When one of them wants to block, they talk it over.
+foundation and translations. When one of them wants to block, they talk it over. Free endpoints are
+often busy, so OpenRouter is given models of three providers and tries them in turn.
 
 Claude reads a change only when they may not settle it alone, and then Claude decides:
 
 - it goes into `main`,
-- it changes something that [needs a person](#needs-a-person) (a spec does not count), the server
-  (`functions/`, `appwrite/`), data access or device permissions (`packages/data`,
-  `packages/platform`, `apps/app/src-tauri`), a privacy page, a package manifest or a lockfile,
+- it changes something that [needs a person](#needs-a-person) (specs aside, as a person reads them
+  anyway), the server (`functions/`, `appwrite/`), data access or device permissions
+  (`packages/data`, `packages/platform`, `apps/app/src-tauri`), a privacy page, a package manifest
+  or a lockfile,
 - the free reviewers disagree, or one of them does not answer.
 
 ![Two free reviewers read the change; Claude decides when it is sensitive or they disagree; a block turns ai-consensus red](/diagrams/review.svg)

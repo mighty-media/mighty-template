@@ -130,7 +130,7 @@ async function openRouter(system: string, prompt: string): Promise<Verdict> {
   const data = await chat("OpenRouter", url, env.OPENROUTER_API_KEY as string, {
     models,
     temperature: 0,
-    max_tokens: OPENROUTER_TOKENS,
+    max_completion_tokens: OPENROUTER_TOKENS,
     reasoning: { effort: "high" },
     response_format: { type: "json_object" },
     messages: messages(system, prompt),

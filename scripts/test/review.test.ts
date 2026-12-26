@@ -205,7 +205,8 @@ describe("free reviewers first, Claude when needed", () => {
   });
 
   test("uses only free models, the configured ones first", () => {
-    expect(freeModels()).toHaveLength(2);
+    // One busy or closed provider must not silence the reviewer.
+    expect(new Set(freeModels().map((model) => model.split("/")[0])).size).toBe(3);
     expect(freeModels("").every((model) => model.endsWith(":free"))).toBe(true);
     expect(freeModels(" a/b:free , c/d , e/f:free")).toEqual(["a/b:free", "e/f:free"]);
     expect(freeModels("c/d")).toEqual([]);
@@ -232,10 +233,24 @@ describe("a service that refuses", () => {
     );
   });
 
+  test("names the provider behind OpenRouter and what it said", () => {
+    const body = JSON.stringify({
+      error: {
+        message: "Provider returned error",
+        metadata: { provider_name: "Nvidia", raw: "Not found for account user_abc123def" },
+      },
+    });
+    expect(failure("OpenRouter", 404, body)).toBe(
+      "OpenRouter answered 404: Provider returned error: Nvidia: Not found for account …",
+    );
+  });
+
   test("keeps the reason short, and does without one", () => {
     expect(failure("Groq", 429, answer("x\n".repeat(500))).length).toBeLessThan(350);
     expect(failure("Groq", 502, "<html>Bad gateway</html>")).toBe("Groq answered 502");
     expect(failure("Groq", 500, "null")).toBe("Groq answered 500");
+    const nested = JSON.stringify({ error: { message: { code: 1 } } });
+    expect(failure("Groq", 400, nested)).toBe("Groq answered 400");
   });
 });
 

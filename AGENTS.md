@@ -16,8 +16,8 @@ foundation is:
 
 - **the stack:** TanStack Start and React, Fumadocs, Tauri 2, Bun, Rust for server code, SQLite
   with our own sync, Appwrite with PostgreSQL, GitHub, Quackback, Fink and Betterlytics,
-- **the structure:** the folders and packages in the [README](README.md#where-everything-is) and
-  the boundaries between them,
+- **the structure:** the folders and packages in
+  [Architecture](apps/website/content/docs/architecture.mdx#folders) and the boundaries between them,
 - **the way of working:** spec first, checks and reviews, branches and releases,
 - **the rules:** this file, [VALUES.md](VALUES.md) and the licence.
 

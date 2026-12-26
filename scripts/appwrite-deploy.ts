@@ -5,6 +5,8 @@
  *   bun run appwrite:deploy                      uses DATABASE_URL or the existing database
  *   bun run appwrite:deploy --create-database    creates managed PostgreSQL first (costs money)
  */
+
+import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import {
   AppwriteException,
@@ -102,7 +104,7 @@ async function setVariable(name: string, value: string) {
 
 async function deployCode(): Promise<string> {
   const archive = `${env.TMPDIR ?? "/tmp"}/api-function.tar.gz`;
-  const source = new URL("../functions/api/", import.meta.url).pathname;
+  const source = fileURLToPath(new URL("../functions/api/", import.meta.url));
   await $`tar -czf ${archive} --exclude=target -C ${source} .`;
   const deployment = await functions.createDeployment({
     functionId: FUNCTION_ID,

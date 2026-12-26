@@ -4,6 +4,7 @@ import {
   decide,
   discussionPrompt,
   escalation,
+  failure,
   fitDiff,
   freeModels,
   isSensitive,
@@ -18,6 +19,7 @@ import {
   systemPrompt,
   touchedPaths,
   userPrompt,
+  waitSeconds,
 } from "../lib/review.ts";
 
 const ok = { verdict: "PASS", summary: "ok", findings: [] } as const;
@@ -207,6 +209,33 @@ describe("free reviewers first, Claude when needed", () => {
     expect(freeModels("").every((model) => model.endsWith(":free"))).toBe(true);
     expect(freeModels(" a/b:free , c/d , e/f:free")).toEqual(["a/b:free", "e/f:free"]);
     expect(freeModels("c/d")).toEqual([]);
+  });
+});
+
+describe("a service that refuses", () => {
+  const answer = (message: string) => JSON.stringify({ error: { message } });
+
+  test("waits only where the pause it asks for fits", () => {
+    expect(waitSeconds(429, "20", 90)).toBe(20);
+    expect(waitSeconds(429, null, 90)).toBe(60);
+    expect(waitSeconds(429, "600", 90)).toBeNull();
+    expect(waitSeconds(413, "20", 90)).toBeNull();
+  });
+
+  test("says why, without the identifiers of the account or a key", () => {
+    const body = answer("Rate limit reached in organization `org_01abcDEF23` on tokens per day");
+    expect(failure("Groq", 429, body)).toBe(
+      "Groq answered 429: Rate limit reached in organization `…` on tokens per day",
+    );
+    expect(failure("OpenRouter", 401, answer("Bad key sk-or-v1-0123456789abcdef"))).toBe(
+      "OpenRouter answered 401: Bad key …",
+    );
+  });
+
+  test("keeps the reason short, and does without one", () => {
+    expect(failure("Groq", 429, answer("x\n".repeat(500))).length).toBeLessThan(350);
+    expect(failure("Groq", 502, "<html>Bad gateway</html>")).toBe("Groq answered 502");
+    expect(failure("Groq", 500, "null")).toBe("Groq answered 500");
   });
 });
 

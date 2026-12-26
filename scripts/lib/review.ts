@@ -103,6 +103,34 @@ export function freeModels(setting = ""): string[] {
   return (wanted.length ? wanted : FREE_MODELS).filter((model) => model.endsWith(":free"));
 }
 
+/** Seconds to wait before asking a service again, or `null` when waiting cannot help. */
+export function waitSeconds(
+  status: number,
+  retryAfter: string | null,
+  most: number,
+): number | null {
+  if (status !== 429) return null;
+  const asked = Number(retryAfter) || 60;
+  // A longer pause means an hourly or daily quota is used up: a shorter wait would be wasted.
+  return asked <= most ? asked : null;
+}
+
+/** Ids of accounts and keys, which services put into their errors: the logs here are public. */
+const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk)[-_][A-Za-z0-9_-]{8,}/g;
+const REASON_CHARS = 300;
+
+/** Why a service refused, in its own words where its answer has them. */
+export function failure(service: string, status: number, body: string): string {
+  let reason = "";
+  try {
+    reason = String(JSON.parse(body)?.error?.message ?? "");
+  } catch {
+    // Not every error is JSON; the status then has to do.
+  }
+  const words = reason.replace(IDENTIFIERS, "…").replace(/\s+/g, " ").trim().slice(0, REASON_CHARS);
+  return words ? `${service} answered ${status}: ${words}` : `${service} answered ${status}`;
+}
+
 /** Generated or binary files that reviewers need not read. */
 const SKIPPED = /(^|\/)(bun\.lock|Cargo\.lock|routeTree\.gen\.ts)$|\.(svg|png|ico|icns|woff2?)$/;
 /** What serves, stores or allows, what the privacy pages say and what picks the installed code. */

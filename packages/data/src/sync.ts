@@ -3,25 +3,39 @@ import type { DocumentStore } from "./documents.ts";
 import type { Settings } from "./settings.ts";
 
 export interface RemoteStore {
-  /** Must succeed when the version already exists. */
-  push(version: Version): Promise<void>;
-  /** Versions the server accepted at or after `since`, one page at a time. */
-  pull(since: number, after: string | null): Promise<RemotePage>;
+  /** Must succeed when a version already exists. */
+  push(versions: readonly Version[]): Promise<void>;
+  /** Versions the server accepted after `cursor`, oldest first, one page at a time. */
+  pull(cursor: number): Promise<RemotePage>;
 }
 
 export interface RemotePage {
   readonly versions: readonly Version[];
-  /** Server receive time of the last row. */
-  readonly receivedAt: number;
-  /** Cursor for the next page, `null` when done. */
-  readonly next: string | null;
+  /** Pass back to get what came after this page. */
+  readonly cursor: number;
+  readonly more: boolean;
 }
 
-/**
- * Rows can become visible slightly out of order when several devices write at once. Re-reading a
- * few minutes costs little, because receiving a known version does nothing.
- */
-export const PULL_OVERLAP_MS = 5 * 60_000;
+/** The function takes at most 100 versions; a request body should also stay small. */
+const PUSH_COUNT = 50;
+const PUSH_CHARS = 500_000;
+
+/** Splits pending versions so that one request never gets too big. */
+export function toRequests(versions: readonly Version[]): Version[][] {
+  const requests: Version[][] = [];
+  let chars = 0;
+  for (const version of versions) {
+    const last = requests.at(-1);
+    if (last && last.length < PUSH_COUNT && chars + version.content.length <= PUSH_CHARS) {
+      last.push(version);
+      chars += version.content.length;
+    } else {
+      requests.push([version]);
+      chars = version.content.length;
+    }
+  }
+  return requests;
+}
 
 export class SyncEngine {
   private running: Promise<SyncResult> | null = null;
@@ -47,27 +61,26 @@ export class SyncEngine {
 
     let pushed = 0;
     for (let batch = await this.documents.pending(); batch.length > 0; ) {
-      for (const version of batch) {
-        await this.remote.push(version);
-        await this.documents.markSynced(version.id);
-        pushed++;
+      for (const request of toRequests(batch)) {
+        await this.remote.push(request);
+        for (const version of request) await this.documents.markSynced(version.id);
+        pushed += request.length;
       }
       batch = await this.documents.pending();
     }
 
-    const cursorKey = `sync_cursor:${owner}`;
+    const cursorKey = `sync_seq:${owner}`;
     let cursor = Number((await this.settings.get(cursorKey)) ?? 0);
-    const since = Math.max(0, cursor - PULL_OVERLAP_MS);
     let pulled = 0;
-    let after: string | null = null;
-    do {
-      const page = await this.remote.pull(since, after);
+    let more = true;
+    while (more) {
+      const page = await this.remote.pull(cursor);
       // The account may have changed while waiting for the network.
       if (this.ownerId() !== owner) break;
       pulled += await this.documents.receive(page.versions);
-      cursor = Math.max(cursor, page.receivedAt);
-      after = page.next;
-    } while (after);
+      cursor = page.cursor;
+      more = page.more;
+    }
     await this.settings.set(cursorKey, String(cursor));
     return { pushed, pulled };
   }

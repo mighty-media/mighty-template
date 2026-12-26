@@ -1,10 +1,10 @@
 /** Client-only wiring of database, account and sync. Nothing here runs on the server. */
 import { DocumentStore, LocalContent, migrate, Settings, SyncEngine } from "@repo/data";
-import { createAppwriteRemote } from "@repo/data/appwrite";
+import { callApi, createFunctionRemote } from "@repo/data/remote";
 import { createTauriDriver } from "@repo/data/tauri";
 import { createWebDriver } from "@repo/data/web";
 import { isTauri } from "@repo/platform";
-import { Account, Client, Functions, ID, TablesDB } from "appwrite";
+import { Account, Client, Functions, ID } from "appwrite";
 import pack from "../content/pack.json";
 import { config } from "./config";
 
@@ -58,7 +58,7 @@ async function create() {
     new SyncEngine(
       documents,
       settings,
-      createAppwriteRemote(new TablesDB(client)),
+      createFunctionRemote(new Functions(client)),
       () => user?.id ?? "",
     );
 
@@ -104,10 +104,7 @@ async function create() {
     },
     async deleteAccount() {
       const { client } = requireAccount();
-      const execution = await new Functions(client).createExecution({
-        functionId: "delete-account",
-      });
-      if (execution.responseStatusCode !== 200) throw new Error("The account was not deleted");
+      await callApi(new Functions(client), "/account/delete", {});
       const id = user?.id;
       await setUser(null);
       if (id) await documents.forget(id);

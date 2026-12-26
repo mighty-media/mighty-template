@@ -1,0 +1,112 @@
+//! Maps a request to the store. Errors are fixed codes, never database messages.
+
+use crate::db;
+use crate::store::{self, Error, Version};
+use appwrite::{client::Client as Appwrite, services::users::Users};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::env;
+
+pub struct Request<'a> {
+    pub user: &'a str,
+    pub method: &'a str,
+    pub path: &'a str,
+    pub body: &'a str,
+    /// Short lived key with the function's scopes, set by Appwrite.
+    pub api_key: &'a str,
+}
+
+#[derive(Debug)]
+pub struct Failure {
+    pub status: u16,
+    pub code: &'static str,
+    pub detail: Option<String>,
+}
+
+impl Failure {
+    fn client(status: u16, code: &'static str) -> Self {
+        Failure {
+            status,
+            code,
+            detail: None,
+        }
+    }
+
+    pub fn internal(detail: String) -> Self {
+        Failure {
+            status: 500,
+            code: "internal",
+            detail: Some(detail),
+        }
+    }
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Invalid(code) => Failure::client(400, code),
+            Error::Database(error) => Failure::internal(error.to_string()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct PushBody {
+    versions: Vec<Version>,
+}
+
+#[derive(Deserialize)]
+struct PullBody {
+    cursor: i64,
+}
+
+fn parse<'a, T: Deserialize<'a>>(body: &'a str) -> Result<T, Failure> {
+    serde_json::from_str(body).map_err(|_| Failure::client(400, "bad_json"))
+}
+
+pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
+    if request.user.is_empty() {
+        return Err(Failure::client(401, "not_signed_in"));
+    }
+    if request.method != "POST" {
+        return Err(Failure::client(405, "use_post"));
+    }
+    if !matches!(
+        request.path,
+        "/sync/push" | "/sync/pull" | "/account/delete"
+    ) {
+        return Err(Failure::client(404, "unknown_path"));
+    }
+    let url = env::var("DATABASE_URL")
+        .map_err(|_| Failure::internal("DATABASE_URL is not set".into()))?;
+    let mut database = db::connect(&url).await.map_err(Failure::internal)?;
+    match request.path {
+        "/sync/push" => {
+            let body: PushBody = parse(request.body)?;
+            store::push(&mut database, request.user, &body.versions).await?;
+            Ok(json!({ "accepted": body.versions.len() }))
+        }
+        "/sync/pull" => {
+            let body: PullBody = parse(request.body)?;
+            let page = store::pull(&database, request.user, body.cursor).await?;
+            serde_json::to_value(page).map_err(|error| Failure::internal(error.to_string()))
+        }
+        _ => {
+            store::delete_owner(&database, request.user).await?;
+            // The account goes last, so that a failed run can simply be repeated.
+            delete_account(request.user, request.api_key).await?;
+            Ok(json!({ "deleted": true }))
+        }
+    }
+}
+
+async fn delete_account(user: &str, api_key: &str) -> Result<(), Failure> {
+    let client = Appwrite::new()
+        .set_endpoint(env::var("APPWRITE_FUNCTION_API_ENDPOINT").unwrap_or_default())
+        .set_project(env::var("APPWRITE_FUNCTION_PROJECT_ID").unwrap_or_default())
+        .set_key(api_key);
+    Users::new(&client)
+        .delete(user)
+        .await
+        .map_err(|error| Failure::internal(error.to_string()))
+}

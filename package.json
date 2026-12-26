@@ -19,7 +19,8 @@
     "test:e2e": "bun --filter '@app/*' test:e2e",
     "check": "bun run lint && bun run typecheck && bun run test",
     "new-app": "bun scripts/new-app.ts",
-    "appwrite:provision": "bun scripts/provision-appwrite.ts"
+    "appwrite:deploy": "bun scripts/appwrite-deploy.ts",
+    "db:migrate": "bun scripts/migrate.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

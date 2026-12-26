@@ -26,6 +26,23 @@ export interface Candidate {
   readonly newDependencies: readonly string[];
 }
 
+export interface ReviewState {
+  readonly state: string;
+  readonly user: { readonly login: string; readonly type: string } | null;
+}
+
+/** Whether a person still asks for changes. Review bots only comment; the AI has its own status. */
+export function changesRequested(reviews: readonly ReviewState[]): boolean {
+  // The last approval or request for changes of each reviewer counts.
+  const verdicts = new Map<string, string>();
+  for (const review of reviews) {
+    if (review.state !== "COMMENTED" && review.user?.type !== "Bot") {
+      verdicts.set(review.user?.login ?? "", review.state);
+    }
+  }
+  return [...verdicts.values()].includes("CHANGES_REQUESTED");
+}
+
 /** The job names of CI and of the spec gate. */
 const REQUIRED_CHECKS = ["approval", "gate"];
 /** Branches that agents and translation tools use. People merge their own branches. */

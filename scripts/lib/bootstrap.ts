@@ -78,7 +78,9 @@ async function ensureEnvironment(github: GitHub, name: string, branch: string): 
 
 /** The deploy key of `sync.yml`: it may write to the repository, and only main's runs see it. */
 async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
-  const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/sync/secrets");
+  const { secrets } = await github.get<{ secrets: { name: string }[] }>(
+    "environments/sync/secrets",
+  );
   if (secrets.some((secret) => secret.name === "SYNC_KEY")) return;
   const { publicKey, privateKey } = await keys.create();
   await github.send("POST", "keys", { title: "sync dev", key: publicKey, read_only: false });

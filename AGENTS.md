@@ -145,7 +145,9 @@ Code is read far more often than it is written. These principles apply to every 
 
 ## Git
 
-- Branch from `dev`, pull request into `dev`. `main` is production and only a human merges there.
+- Branch from `dev`, pull request into `dev`. `main` is production: nothing is committed on it, it
+  only takes releases from `dev`, and only a human merges there.
+- Never stack pull requests: a stack on the release pull request would merge into `main`.
 - A pull request names its issue with `Issue: #12` or `Closes #12`; merging it closes the issue.
   Write `Refs #12` for a part of it, which keeps the issue open.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).

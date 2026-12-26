@@ -45,8 +45,10 @@ Once per repository, after [the setup](/docs/new-app) created the labels and env
 
 It creates the project "`<repository>` board" with all columns, adds every issue and from then on
 keeps both in step. Organisations get a board view; in a personal account add it once with
-**+ New view → Board**. The board is found by its name among the owner's projects. If the token may
-not link it to the repository, add it once under **Projects → Link a project**.
+**+ New view → Board**. The sync finds the board among the owner's projects by its name, and writes
+a hidden line into its README, so that you may rename it afterwards. To use another project, move
+that line into its README. If the token may not link the board to the repository, add it once under
+**Projects → Link a project**.
 
 GitHub's own board workflows are not needed, because the sync adds and moves the cards. Turn
 **Item closed** and **Pull request merged** off (in the board: **⋯ → Workflows**), or cards jump to
@@ -54,7 +56,9 @@ Done and back.
 
 ## 🚀 Releases
 
-A merge into `main` is a release. The workflow **Release** tags `vX.Y.Z`, the version in
+A merge into `main` is a release, and the only way anything gets there: nothing is committed on
+`main` directly, not even by owners. Right after it, the workflow **Sync dev** brings the merge back
+into `dev`, so both branches stay level. The workflow **Release** tags `vX.Y.Z`, the version in
 `apps/app/src-tauri/tauri.conf.json`, writes notes from the
 [milestone](https://docs.github.com/issues/using-labels-and-milestones-to-track-work/about-milestones)
 of the same name (its description, then its closed issues) and closes that milestone. The release

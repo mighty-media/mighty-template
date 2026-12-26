@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { bootstrap, ENVIRONMENTS, type Keys, type Ruleset, withoutReview } from "../lib/bootstrap.ts";
+import {
+  bootstrap,
+  ENVIRONMENTS,
+  type Keys,
+  type Ruleset,
+  withoutReview,
+} from "../lib/bootstrap.ts";
 import { github, type Run } from "../lib/github.ts";
 import { LABELS } from "../lib/stages.ts";
 

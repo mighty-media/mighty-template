@@ -6,4 +6,6 @@ const result = await syncDev(async (...args) => {
   const ran = await $`git ${args}`.nothrow().quiet();
   return { ok: ran.exitCode === 0, output: `${ran.stdout}${ran.stderr}` };
 });
-console.log(result === "level" ? "dev already contains main." : `dev now contains main (${result}).`);
+console.log(
+  result === "level" ? "dev already contains main." : `dev now contains main (${result}).`,
+);

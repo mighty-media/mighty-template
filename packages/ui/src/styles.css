@@ -1,0 +1,39 @@
+/* Fonts are bundled with the app: no request ever goes to a font CDN. */
+@import "@fontsource/ibm-plex-sans-hebrew/400.css";
+@import "@fontsource/ibm-plex-sans-hebrew/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+
+/* Let Tailwind find the class names used by these components. */
+@source "./";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. `brand` is rewritten by `bun run new-app`. */
+@theme inline {
+  --font-sans: "IBM Plex Sans Hebrew", "IBM Plex Sans", system-ui, sans-serif;
+  --color-brand: #e4386b;
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+}
+
+:root {
+  color-scheme: light;
+  --surface: #fafafb;
+  --raised: #ffffff;
+  --text: #19191c;
+  --muted: #5f5f68;
+  --line: #e4e4e8;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #19191c;
+  --raised: #222226;
+  --text: #ededf0;
+  --muted: #a3a3ad;
+  --line: #35353b;
+}

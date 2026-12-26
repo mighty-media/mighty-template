@@ -1,0 +1,8 @@
+{
+  "name": "Mighty Template",
+  "slug": "mighty-template",
+  "identifier": "com.example.mightytemplate",
+  "appUrl": "https://app.example.com",
+  "websiteUrl": "https://example.com",
+  "brandColor": "#e4386b"
+}

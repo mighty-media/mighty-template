@@ -1,0 +1,4 @@
+[test]
+# Coverage gate for the logic packages. UI is covered by the Playwright suite.
+coverageThreshold = { lines = 0.9, functions = 0.9 }
+coverageSkipTestFiles = true

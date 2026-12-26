@@ -32,11 +32,7 @@ impl Database {
     fn query(&self, sql: &str, params: &[Value]) -> rusqlite::Result<Vec<Map<String, Value>>> {
         let connection = self.0.lock().expect("database lock poisoned");
         let mut statement = connection.prepare(sql)?;
-        let names: Vec<String> = statement
-            .column_names()
-            .iter()
-            .map(|n| n.to_string())
-            .collect();
+        let names: Vec<String> = statement.column_names().map(str::to_string).collect();
         let mut rows = statement.query(params_from_iter(params.iter().map(to_sql)))?;
         let mut result = Vec::new();
         while let Some(row) = rows.next()? {

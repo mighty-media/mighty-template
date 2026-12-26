@@ -1,0 +1,324 @@
+name: Live tests
+# After every merge into dev the running system is tested: a fresh self-hosted stack in Docker, the
+# deployed dev site, and the desktop and mobile apps. A failure turns the commit red, opens an
+# issue and keeps dev from being released (scripts/lib/live.ts). Green, it proposes the release.
+on:
+  push:
+    branches: [dev]
+  # Changes to the live tests or to what they run are tried before they are merged.
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - .github/workflows/live.yml
+      - .github/scripts/**
+      - apps/*/live/**
+      - apps/*/playwright.live.config.ts
+      - deploy/**
+      - scripts/appwrite-deploy.ts
+      - scripts/ci-appwrite.ts
+      - scripts/lib/appwrite-console.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMMIT_SHA: ${{ github.sha }}
+
+jobs:
+  web:
+    name: Web, Docker and sync
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMAGE_PREFIX: live
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: A fresh, self-hosted Appwrite
+        run: bun scripts/ci-appwrite.ts "$RUNNER_TEMP/appwrite"
+      - name: Start the stack the way self-hosters do
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          export DATABASE_PASSWORD="$password"
+          docker compose -f deploy/compose.yml up -d --build --wait app website
+          docker compose -f deploy/compose.yml --profile backend run --build --rm setup
+      - run: bunx playwright install --with-deps chromium
+        working-directory: apps/app
+      - name: App, sync and account deletion
+        run: bun run test:live
+        working-directory: apps/app
+        env:
+          LIVE_APP_URL: http://localhost:3000
+      - name: Website
+        run: bun run test:live
+        working-directory: apps/website
+        env:
+          LIVE_WEBSITE_URL: http://localhost:3001
+      - name: Logs of the stack
+        if: failure()
+        run: |
+          docker compose -f deploy/compose.yml --profile backend logs --no-color
+          docker compose -f "$RUNNER_TEMP/appwrite/appwrite/docker-compose.yml" logs --no-color --tail 100
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: live-web-results
+          path: apps/*/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The dev deployment that Appwrite Sites builds from the branch. Variables and the key live in
+  # the environment "development"; without them the job only says so.
+  deployed:
+    name: Deployed dev site
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: development
+    env:
+      APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT }}
+      APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID }}
+      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+      APP_URL: ${{ vars.DEV_APP_URL }}
+      WEBSITE_URL: ${{ vars.DEV_WEBSITE_URL }}
+    steps:
+      - if: env.APPWRITE_API_KEY == '' && env.APP_URL == '' && env.WEBSITE_URL == ''
+        run: echo "::notice::No dev deployment is configured yet (see SETUP.md)."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Database and function of the dev project
+        if: env.APPWRITE_API_KEY != ''
+        run: bun run appwrite:deploy
+      - name: Wait until the new revision is online
+        run: |
+          if [ -n "$APP_URL" ]; then
+            .github/scripts/wait-for-revision.sh "$APP_URL/app-config.js" "$GITHUB_SHA"
+          fi
+          if [ -n "$WEBSITE_URL" ]; then
+            .github/scripts/wait-for-revision.sh "$WEBSITE_URL" "$GITHUB_SHA"
+          fi
+      - run: bunx playwright install --with-deps chromium
+        if: env.APP_URL != '' || env.WEBSITE_URL != ''
+        working-directory: apps/app
+      - name: App, sync and account deletion on the dev site
+        if: env.APP_URL != ''
+        run: LIVE_APP_URL="$APP_URL" bun run test:live
+        working-directory: apps/app
+      - name: Website on the dev site
+        if: env.WEBSITE_URL != ''
+        run: LIVE_WEBSITE_URL="$WEBSITE_URL" bun run test:live
+        working-directory: apps/website
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: live-deployed-results
+          path: apps/*/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  desktop:
+    name: Desktop app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/app/src-tauri
+      - name: System libraries and WebDriver of the webview
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev \
+            libxdo-dev webkit2gtk-driver xvfb
+      - name: Edge WebDriver of the installed webview
+        if: runner.os == 'Windows'
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool \
+            --rev 8c4b34f51b45f5cf08013366d703de464ab871d1 --locked
+          msedgedriver-tool.exe
+          cygpath -w "$PWD" >>"$GITHUB_PATH"
+      - run: cargo install tauri-driver --version 2.2.0 --locked
+      - run: bun install --frozen-lockfile
+      - name: Build the app
+        run: bun run tauri build --debug --no-bundle
+        working-directory: apps/app
+      - name: Start, save, restart
+        run: |
+          binary=apps/app/src-tauri/target/debug/app
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a .github/scripts/desktop-test.sh "$binary"
+          else
+            .github/scripts/desktop-test.sh "$binary.exe"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: live-desktop-${{ matrix.os }}
+          path: apps/app/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android:
+    name: Android app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/app/src-tauri
+      - run: bun install --frozen-lockfile
+      - name: Build a debug APK for the emulator
+        run: |
+          export NDK_HOME="$ANDROID_NDK_ROOT"
+          bun run tauri android init --ci
+          bun run tauri android build --debug --apk --target x86_64
+        working-directory: apps/app
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: .github/scripts/install-tool.sh maestro
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: .github/scripts/android-test.sh
+
+  ios:
+    name: iOS app
+    # macOS runners are free for public repositories only.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.99"
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/app/src-tauri
+      - run: bun install --frozen-lockfile
+      - name: Build for the simulator
+        run: |
+          bun run tauri ios init --ci
+          bun run tauri ios build --debug --target aarch64-sim
+        working-directory: apps/app
+      - run: .github/scripts/install-tool.sh maestro
+      - name: Start, save, restart
+        run: |
+          device="$(xcrun simctl list devices available -j |
+            jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          app="$(find apps/app/src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)"
+          xcrun simctl install "$device" "$app"
+          maestro test -e APP_ID="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)" \
+            apps/app/live/mobile
+
+  report:
+    name: report
+    needs: [web, deployed, desktop, android, ios]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/live-report.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NEEDS: ${{ toJSON(needs) }}
+
+  release-pr:
+    needs: [web, deployed, desktop, android, ios, report]
+    if: >-
+      !failure() && !cancelled() && github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/release-pr.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}

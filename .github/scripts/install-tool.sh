@@ -11,7 +11,10 @@ trap 'rm -rf "$tmp"' EXIT
 
 fetch() { # url sha256 file
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$tmp/$3" "$1"
-  echo "$2  $tmp/$3" | sha256sum --check --quiet
+  # macOS runners have shasum, Linux has sha256sum.
+  local sum
+  sum="$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")"
+  echo "$2  $tmp/$3" | $sum --check --quiet
 }
 
 for tool in "$@"; do

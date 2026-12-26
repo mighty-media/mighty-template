@@ -85,6 +85,9 @@ async function main(application: string) {
   let app = await open(application);
   try {
     await openSettings(app);
+    // Typing replaces the selection: the field may hold a name from an earlier run.
+    await app.run(`const field = document.querySelector("input[aria-label='Your name']");
+      field.focus(); field.select();`);
     await app.type(nameField, name);
     await app.click("//button[normalize-space()='Save']");
     await app.find("//p[@role='status' and normalize-space()='Saved']");

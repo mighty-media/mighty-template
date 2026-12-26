@@ -1,0 +1,86 @@
+import { describe, expect, test } from "bun:test";
+import { type Run as Command, github } from "../lib/github.ts";
+import type { Issue } from "../lib/issues.ts";
+import { failedJobs, type JobResult, report, status } from "../lib/live.ts";
+import { openRelease, releaseBody } from "../lib/release-pr.ts";
+
+const run = (...results: JobResult[]) => ({
+  sha: "0123456789abcdef",
+  url: "https://github.com/owner/app/actions/runs/1",
+  jobs: Object.fromEntries(results.map((result, index) => [`job${index}`, { result }])),
+});
+
+function fake(answers: (path: string) => unknown) {
+  const writes: [string, string, unknown][] = [];
+  const command: Command = async (args, input) => {
+    if (args[0] !== "-X") return { code: 0, out: JSON.stringify(answers(args[0] ?? "")), err: "" };
+    writes.push([args[1] ?? "", args[2] ?? "", JSON.parse(input ?? "null")]);
+    return { code: 0, out: '{"number":12}', err: "" };
+  };
+  return { api: github("owner/app", command), writes };
+}
+
+describe("live test report", () => {
+  test("is red on any failure, unclear when cancelled, green otherwise", () => {
+    expect(status(run("success", "skipped"))).toBe("success");
+    expect(status(run("success", "cancelled"))).toBe("error");
+    expect(status(run("cancelled", "failure"))).toBe("failure");
+    expect(failedJobs(run("failure", "success", "failure"))).toEqual(["job0", "job2"]);
+  });
+
+  test("marks the commit and opens one issue for a failure", async () => {
+    const { api, writes } = fake(() => []);
+    await report(api, run("failure"));
+    expect(writes[0]?.[1]).toBe("repos/owner/app/statuses/0123456789abcdef");
+    expect(writes[0]?.[2]).toMatchObject({ state: "failure", context: "live-tests" });
+    expect(writes[1]?.[2]).toMatchObject({
+      title: "Live tests fail on dev",
+      labels: ["live-failure", "priority: urgent", "bug", "status: ready"],
+    });
+  });
+
+  test("comments on the open issue instead of opening another, and closes it when green", async () => {
+    const open: Partial<Issue>[] = [{ number: 5 }];
+    const red = fake(() => open);
+    await report(red.api, run("failure"));
+    expect(red.writes.map(([method, path]) => `${method} ${path}`)).toEqual([
+      "POST repos/owner/app/statuses/0123456789abcdef",
+      "POST repos/owner/app/issues/5/comments",
+    ]);
+    const green = fake(() => open);
+    await report(green.api, run("success"));
+    expect(green.writes.map(([method, path]) => `${method} ${path}`)).toEqual([
+      "POST repos/owner/app/statuses/0123456789abcdef",
+      "POST repos/owner/app/issues/5/comments",
+      "PATCH repos/owner/app/issues/5",
+    ]);
+    const quiet = fake(() => []);
+    await report(quiet.api, run("success"));
+    await report(quiet.api, run("cancelled"));
+    expect(quiet.writes.every(([, path]) => path.includes("/statuses/"))).toBe(true);
+  });
+});
+
+describe("release pull request", () => {
+  const commits = (...messages: string[]) => ({
+    commits: messages.map((message) => ({ commit: { message } })),
+  });
+
+  test("lists the changes and is opened once, then updated", async () => {
+    expect(releaseBody(["feat: a"], "0123456789")).toContain("- feat: a");
+    const answers = (open: unknown[]) => (path: string) =>
+      path.includes("compare") ? commits("feat: a\n\nbody", "Merge branch 'x'") : open;
+    const fresh = fake(answers([]));
+    expect(await openRelease(fresh.api, "owner", "abc")).toBe(12);
+    expect(fresh.writes[0]).toMatchObject(["POST", "repos/owner/app/pulls", { base: "main" }]);
+    const again = fake(answers([{ number: 3 }]));
+    expect(await openRelease(again.api, "owner", "abc")).toBe(3);
+    expect(again.writes[0]?.[1]).toBe("repos/owner/app/pulls/3");
+  });
+
+  test("does nothing without changes", async () => {
+    const { api, writes } = fake(() => commits("Merge pull request #1"));
+    expect(await openRelease(api, "owner", "abc")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+});

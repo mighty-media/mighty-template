@@ -183,7 +183,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Page speed, accessibility, best practices and SEO
         run: |
-          bun scripts/lighthouse.ts http://localhost:3000 / /read/psalms/23
+          bun scripts/lighthouse.ts http://localhost:3000 / /legal/privacy
           bun scripts/lighthouse.ts http://localhost:3001 / /docs /docs/backend
       - name: Container logs
         if: failure()

@@ -1,18 +1,33 @@
 # Contributing
 
+Thank you! You can help in several ways, not only with code.
+
+- **Report a problem or wish:** [open an issue](../../issues/new/choose). Please remove personal
+  data from texts and screenshots.
+- **See what is being built:** the [project board](../../projects) and the issues.
+- **Write code or docs:** read on.
+
 ## Branches
 
-| Branch                       | Meaning                                                         |
-| ---------------------------- | --------------------------------------------------------------- |
-| `main`                       | Production. Only receives merges from `dev` (and urgent fixes). |
-| `dev`                        | Integration. All work is merged here first.                     |
-| `feat/…`, `fix/…`, `chore/…` | Short-lived, one topic, created from `dev`.                     |
+| Branch                       | Meaning                                                  |
+| ---------------------------- | -------------------------------------------------------- |
+| `main`                       | Production. Only receives releases from `dev`.           |
+| `dev`                        | Where work comes together. Tested live after each merge. |
+| `feat/…`, `fix/…`, `chore/…` | Short-lived, one topic, created from `dev`.              |
 
-1. Branch from `dev`, keep the change small.
-2. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
-3. Open a pull request into `dev`. CI must be green and the template filled in.
-4. Squash merge. Release with a pull request from `dev` into `main`, merged with a merge commit.
-5. A fix made directly against `main` is merged back into `dev` right away.
+## How to make a change
+
+1. Pick or open an issue.
+2. For a feature, [think first](specs/README.md): design, then spec, then code.
+3. Branch from `dev` and keep the change small.
+4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
+5. Open a pull request into `dev`, fill in the template and name the issue (`Issue: #12`).
+6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
+   reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
+   automatically when everything passes and no protected file changes.
+
+A release is the pull request from `dev` into `main`. It opens by itself after green live tests and
+a person approves it.
 
 ## Before you push
 
@@ -22,7 +37,7 @@ bun run check
 bun run build && bun run test:e2e
 ```
 
-## Repository settings to turn on
+## Protected files
 
-Protect `main` and `dev` (pull request required, CI `check` and `native` required, no force push),
-set `dev` as the default branch, and mark the repository as a template.
+`.github/`, `scripts/`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, database migrations, lint and test
+settings and changed tests are only merged by a person.

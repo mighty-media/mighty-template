@@ -11,7 +11,7 @@ description: The stack, the folders and why each choice was made.
 | Docs | Fumadocs | Good-looking docs with search, as static files |
 | Desktop and mobile | Tauri 2 | The same web UI, small binaries, explicit permissions |
 | Local data | SQLite everywhere | One query language and one schema on all platforms |
-| Backend | Appwrite | Accounts, row permissions and functions, self-hostable |
+| Backend | Appwrite | Accounts, PostgreSQL, functions and hosting, self-hostable |
 | Backend code | Rust | Appwrite Functions for what a client must not do |
 | Styling | Tailwind, shadcn-style components, Tabler Icons | Code you own |
 | Tooling | Bun, Biome, Playwright | Few tools |
@@ -27,13 +27,13 @@ packages/data       SQLite drivers, version history, sync
 packages/platform   device features
 packages/ui         design tokens and components
 packages/three      3D scenes that stay light on phones
-functions           Appwrite Functions in Rust
+functions           the server function in Rust
 ```
 
 ## Rules
 
 - `core`, `data` and `platform` never import React. The UI could be replaced without touching them.
-- Only `data` talks to SQLite or Appwrite tables. Only `platform` asks which shell it runs in.
+- Only `data` talks to SQLite or the server. Only `platform` asks which shell it runs in.
 - No TanStack Start server functions for app logic: the native app has no server.
 
 ## Public and private

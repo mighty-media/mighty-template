@@ -28,6 +28,13 @@ describe("live test report", () => {
     expect(failedJobs(run("failure", "success", "failure"))).toEqual(["job0", "job2"]);
   });
 
+  test("never counts a job that no runner took as passed", async () => {
+    expect(status(run("success", "abandoned"))).toBe("error");
+    const { api, writes } = fake(() => []);
+    await report(api, run("success", "abandoned"));
+    expect(writes[0]?.[2]).toMatchObject({ state: "error", description: "Not tested: job1" });
+  });
+
   test("marks the commit and opens one issue for a failure", async () => {
     const { api, writes } = fake(() => []);
     await report(api, run("failure"));

@@ -235,14 +235,14 @@ export interface CommitStatus {
 }
 
 /**
- * Whether another run blocked the commit while this one was at work. That verdict stands: a run that
- * finishes late must not pass what a newer one blocked.
+ * Whether another run blocked the commit while this one was at work, even if a success followed. That
+ * verdict stands: a run that finishes late must not pass what another one blocked.
  */
 export function blockedMeanwhile(before: readonly CommitStatus[], after: readonly CommitStatus[]) {
-  const latest = (statuses: readonly CommitStatus[]) =>
-    statuses.find((status) => status.context === CONSENSUS);
-  const now = latest(after);
-  return now?.state === "failure" && now.id !== latest(before)?.id;
+  const known = new Set(before.map((status) => status.id));
+  return after.some(
+    (status) => status.context === CONSENSUS && status.state === "failure" && !known.has(status.id),
+  );
 }
 
 /** A changed file as GitHub lists it; unlike a diff header, the names are never quoted. */

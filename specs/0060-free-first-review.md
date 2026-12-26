@@ -16,7 +16,8 @@ little risk. Out of scope: the rules that reviewers judge by.
 
 ## Behaviour
 
-[0079](0079-review-reserves.md) adds reserve reviewers and asks for two verdicts.
+[0079](0079-review-reserves.md) replaces criteria 1 and 2 below: it adds reserve reviewers and asks for
+two verdicts.
 
 1. Two free reviewers, Groq and a free model on OpenRouter, review every pull request and talk it
    over when one of them wants to block.

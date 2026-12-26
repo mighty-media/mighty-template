@@ -324,12 +324,16 @@ async function reviewPull(number: number): Promise<boolean> {
     ...(configured
       ? []
       : [
-          "No reviewer is configured. Add two of the secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
+          "No reviewer is configured. Add two of the secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`) or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
         ]),
   ];
   // A run that finishes late must not undo a newer one: not the block it gave, and not the comment
   // of a newer push.
-  if (!overruled && result !== "block" && blockedMeanwhile(before, await statuses())) {
+  const blockedSince = async () => blockedMeanwhile(before, await statuses());
+  // Where the look fails, only a pass is held back: an error must still replace an older success.
+  const late =
+    !overruled && result !== "block" && (await blockedSince().catch(() => result === "pass"));
+  if (late) {
     console.log("::warning::Another run blocked this commit meanwhile; its verdict stands");
     return false;
   }
@@ -341,16 +345,31 @@ async function reviewPull(number: number): Promise<boolean> {
   const state = { pass: "success", block: "failure", none: "error" }[result];
   if (configured || overruled) {
     const missing = unanswered ? "Claude did not answer" : "Too few reviewers answered";
-    await api.send("POST", `statuses/${pull.head.sha}`, {
+    const post = (state: string, description: string) =>
+      api.send("POST", `statuses/${pull.head.sha}`, {
+        state,
+        context: CONSENSUS,
+        description,
+        target_url: env.RUN_URL,
+      });
+    await post(
       state,
-      context: CONSENSUS,
-      description: overruled
+      overruled
         ? "Overruled by a maintainer"
         : result === "none"
           ? `${missing}: run the check again`
           : `AI reviewers: ${result}${claudeReview?.verdict ? " (Claude decided)" : ""}`,
-      target_url: env.RUN_URL,
-    });
+    );
+    // A block can arrive between the look above and the pass just written.
+    if (state === "success" && !overruled) {
+      const blocked = await blockedSince().catch(() => undefined);
+      if (blocked !== false) {
+        await (blocked
+          ? post("failure", "Blocked by another run")
+          : post("error", "Could not look for a block: run the check again"));
+        return false;
+      }
+    }
   } else {
     console.log("::warning::No AI reviewer configured");
   }

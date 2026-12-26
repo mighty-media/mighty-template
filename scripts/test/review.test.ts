@@ -223,8 +223,8 @@ describe("free reviewers first, Claude when needed", () => {
     expect(blockedMeanwhile([status(1, "success")], blocked)).toBe(true);
     // A block that was there at the start is what this run may replace.
     expect(blockedMeanwhile(blocked, blocked)).toBe(false);
-    // The newest one counts, and only that of the reviewers.
-    expect(blockedMeanwhile([], [status(3, "success"), status(2, "failure")])).toBe(false);
+    // Also one that a later success already covers, such as this run's own; only the reviewers'.
+    expect(blockedMeanwhile([], [status(3, "success"), status(2, "failure")])).toBe(true);
     expect(blockedMeanwhile([], [status(4, "failure", "gate"), status(3, "error")])).toBe(false);
   });
 

@@ -4,8 +4,8 @@ name: Stores
 # release.yml starts this after publishing, and it can be started by hand for a released version. A
 # pull request that changes it tries what needs no account.
 #
-# The repository's code runs only in "prepare", which has no secret of any store. Every store's job
-# gets that one secret, its official tool and the files.
+# The repository's scripts run only in "prepare", which has no secret of any store. Every store's job
+# gets that one secret, its official tool (Ruby tools locked in .github/stores) and the files.
 on:
   workflow_dispatch:
     inputs:
@@ -16,8 +16,12 @@ on:
   pull_request:
     paths:
       - .github/workflows/stores.yml
+      - .github/stores/**
       - scripts/package-app.ts
       - scripts/lib/packaging.ts
+      - app.config.json
+      - apps/app/src-tauri/tauri.conf.json
+      - apps/app/src-tauri/icons/icon.png
 
 permissions:
   contents: read
@@ -53,11 +57,20 @@ jobs:
           echo "VERSION=$version" >>"$GITHUB_ENV"
         env:
           INPUT: ${{ inputs.version }}
-      # Only what is published, and only files whose checksum is the published one.
+      # Only the newest public release, so that no store ever goes back, and only files whose
+      # checksum is the published one.
       - name: Released files
         if: github.event_name != 'pull_request'
         run: |
-          test "$(gh release view "v$VERSION" --json isDraft -q .isDraft)" = false
+          newest="$(gh release view --json tagName -q .tagName)"
+          if [ "$newest" != "v$VERSION" ]; then
+            echo "::error::Only the newest release, $newest, is sent: a store never goes back."
+            exit 1
+          fi
+          if [ "$(gh api "repos/$GH_REPO/releases/tags/v$VERSION" -q .immutable)" != true ]; then
+            echo "::warning::Release immutability is off (Settings → General → Releases): a file" \
+              "of a release could be swapped after its tests."
+          fi
           gh release download "v$VERSION" --dir released \
             --pattern SHA256SUMS --pattern '*.apk' --pattern '*.aab' --pattern '*.snap'
           cd released
@@ -97,7 +110,10 @@ jobs:
         id: pages
         if: github.event_name != 'pull_request'
         run: |
-          if ! url="$(gh api "repos/$REPO/pages" -q 'select(.build_type == "workflow") | .html_url')"; then
+          # Without Pages the answer is 404; any other failure stops the run.
+          if ! url="$(gh api "repos/$REPO/pages" -q 'select(.build_type == "workflow") | .html_url' \
+            2>error.txt)"; then
+            grep -q "HTTP 404" error.txt || { cat error.txt; exit 1; }
             url=""
           fi
           [ -n "$url" ] || echo '::notice::F-Droid is off. Set GitHub Pages to "GitHub Actions".'
@@ -105,10 +121,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+      - name: Description and licence of the repository
+        run: gh api "repos/$REPO" >repository.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+      # Without a token: the script needs none.
       - name: Write the store files
         id: files
         run: |
-          gh api "repos/$REPO" >repository.json
           SUMMARY="$(jq -r '.description // ""' repository.json)" \
             LICENSE_ID="$(jq -r '.license.spdx_id // ""' repository.json)" \
             bun scripts/package-app.ts stores "$VERSION" released/SHA256SUMS store
@@ -128,7 +149,6 @@ jobs:
             echo "fdroid=$fdroid"
           } >>"$GITHUB_OUTPUT"
         env:
-          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PAGES_URL: ${{ github.event_name == 'pull_request' && 'https://example.invalid/' || steps.pages.outputs.url }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -160,6 +180,22 @@ jobs:
           path: released/*.snap
           if-no-files-found: error
           retention-days: 1
+
+  # Without any key, so that a broken lock file shows in its pull request.
+  tools:
+    name: Install the store tools
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - uses: ./.github/stores
+      - uses: ./.github/stores
+        with:
+          gemfile: galaxy/Gemfile
 
   # The repository's index is signed with the Android key.
   fdroid:
@@ -214,6 +250,7 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ github.event_name == 'pull_request' && 'pull-request' || secrets.ANDROID_KEYSTORE_PASSWORD }}
           VERSION: ${{ needs.prepare.outputs.version }}
+      # What actions/upload-pages-artifact does; deploy-pages takes exactly this.
       - if: steps.build.outputs.built == 'true' && github.event_name != 'pull_request'
         name: Pack the site
         run: |
@@ -294,17 +331,17 @@ jobs:
       - if: env.HAS_KEY != 'true'
         run: echo "::notice::Google Play is off. It needs PLAY_SERVICE_ACCOUNT."
       - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - if: env.HAS_KEY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: store-android
           path: android
       - if: env.HAS_KEY == 'true'
-        name: Install fastlane
-        run: |
-          mkdir -p lane/fastlane && cd lane
-          printf '%s\n' 'source "https://rubygems.org"' 'gem "fastlane", "2.242.0"' >Gemfile
-          bundle config set --local path "$RUNNER_TEMP/bundle"
-          bundle install
+        uses: ./.github/stores
       - if: env.HAS_KEY == 'true'
         name: Upload the app bundle
         run: |
@@ -316,14 +353,18 @@ jobs:
           VERSION_CODE="$(sed -n "s/^package: .* versionCode='\([0-9]*\)'.*/\1/p" <<<"$badging")"
           AAB="${aab[0]}"
           export PACKAGE VERSION_CODE AAB
-          cd lane
+          mkdir -p lane/fastlane && cd lane
           cat >fastlane/Fastfile <<'RUBY'
           lane :publish_play do
             package = ENV.fetch("PACKAGE")
             code = Integer(ENV.fetch("VERSION_CODE"))
             track = ENV.fetch("TRACK")
-            if google_play_track_version_codes(package_name: package, track: track).include?(code)
-              UI.message("Version code #{code} is on the #{track} track already.")
+            # Google takes a version code only once, whatever the track.
+            holding = [track, "internal", "alpha", "beta", "production"].uniq.find do |name|
+              google_play_track_version_codes(package_name: package, track: name).include?(code)
+            end
+            if holding
+              UI.message("Version code #{code} is on the #{holding} track; move it in the Play console.")
             else
               upload_to_play_store(
                 package_name: package, aab: ENV.fetch("AAB"), track: track,
@@ -358,25 +399,37 @@ jobs:
           echo "::notice::The Galaxy Store is off. It needs GALAXY_STORE_ACCESS_TOKEN,
           GALAXY_STORE_SERVICE_ACCOUNT_ID and the variable GALAXY_STORE_CONTENT_ID."
       - if: env.HAS_KEY == 'true'
+        name: Check the other settings
+        run: |
+          if [ -z "$ACCOUNT" ] || [ -z "$CONTENT_ID" ]; then
+            echo "::error::The Galaxy Store also needs GALAXY_STORE_SERVICE_ACCOUNT_ID and the" \
+              "variable GALAXY_STORE_CONTENT_ID."
+            exit 1
+          fi
+        env:
+          ACCOUNT: ${{ secrets.GALAXY_STORE_SERVICE_ACCOUNT_ID }}
+          CONTENT_ID: ${{ vars.GALAXY_STORE_CONTENT_ID }}
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/stores
+      - if: env.HAS_KEY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: store-android
           path: android
       - if: env.HAS_KEY == 'true'
-        name: Install fastlane and Samsung's plugin
-        run: |
-          mkdir -p lane/fastlane && cd lane
-          printf '%s\n' 'source "https://rubygems.org"' 'gem "fastlane", "2.242.0"' \
-            'gem "fastlane-plugin-galaxystore", "1.0.0"' >Gemfile
-          bundle config set --local path "$RUNNER_TEMP/bundle"
-          bundle install
+        uses: ./.github/stores
+        with:
+          gemfile: galaxy/Gemfile
       - if: env.HAS_KEY == 'true'
         name: Upload and submit
         run: |
           apk=("$PWD"/android/*.apk)
           APK="${apk[0]}"
           export APK
-          cd lane
+          mkdir -p lane/fastlane && cd lane
           cat >fastlane/Fastfile <<'RUBY'
           lane :publish_galaxy do
             id = ENV.fetch("CONTENT_ID")

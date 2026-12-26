@@ -236,13 +236,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-      # The stores get the public release (stores.yml). A failure there leaves it public.
-      - name: Send it to the stores
-        run: gh workflow run stores.yml --ref "$DEFAULT_BRANCH" --repo "$REPO" -f version="$VERSION"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       # A release made by a workflow triggers no event, so the sync is started here; it publishes
       # the changelog entry in Quackback.
       - name: Start the sync
@@ -252,6 +245,14 @@ jobs:
           else
             echo "::notice::$DEFAULT_BRANCH has no board.yml yet, so the sync was not started."
           fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # The stores get the public release (stores.yml). Last, so that a failed start stops nothing
+      # else; a failure in the stores leaves the release public.
+      - name: Send it to the stores
+        run: gh workflow run stores.yml --ref "$DEFAULT_BRANCH" --repo "$REPO" -f version="$VERSION"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

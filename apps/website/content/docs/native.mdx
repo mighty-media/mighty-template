@@ -75,13 +75,19 @@ In the repository under **Settings → Environments → production**, add the se
 
 Once a release is public, the workflow **Stores** sends it to every store that is switched on. A
 store is on when its secret is in the environment `production`; all others only say in the run
-what is missing. A failed store leaves the release public: use **Re-run failed jobs**. To send a
-released version again, for a store you switched on later, start **Actions → Stores → Run
-workflow** with that version. Sending twice changes nothing.
+what is missing. A failed store leaves the release public: use **Re-run failed jobs**. For a store
+you switched on later, start **Actions → Stores → Run workflow** with the newest version. Older
+versions are refused, so that a store never goes back. Sending twice changes nothing.
 
-Under **Settings → Environments → production → Deployment branches and tags**, allow `main` only,
-so that no other branch can use the secrets. `apps/app/fastlane` can also upload a build from your
-own computer; see the `Fastfile`. Keys and certificates never go into the repository.
+Set these two once, before the first secret:
+
+- **Settings → Environments → production → Deployment branches and tags**: allow `main` only, so
+  that no other branch can use the secrets.
+- **Settings → General → Releases → Enable release immutability**: nobody can then swap a file of a
+  published release before it goes to a store.
+
+`apps/app/fastlane` can also upload a build from your own computer; see the `Fastfile`. Keys and
+certificates never go into the repository.
 
 | Store                  | Costs       | Add to switch it on                                  | Once by hand                        |
 | ---------------------- | ----------- | ---------------------------------------------------- | ----------------------------------- |

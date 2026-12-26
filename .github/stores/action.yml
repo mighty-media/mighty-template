@@ -1,0 +1,27 @@
+name: Store tools
+description: Installs the locked Ruby tools of the store jobs (specs/0012).
+inputs:
+  gemfile:
+    description: Which tools, as a path from this folder
+    default: Gemfile
+runs:
+  using: composite
+  steps:
+    # The Bundler of the lock file, and only what it names.
+    - shell: bash
+      run: |
+        gemfile="$GITHUB_ACTION_PATH/$GEMFILE"
+        version="$(awk '/^BUNDLED WITH/ { getline; print $1 }' "$gemfile.lock")"
+        gem install bundler --version "$version" --no-document --user-install
+        {
+          echo "BUNDLE_GEMFILE=$gemfile"
+          echo "BUNDLE_FROZEN=true"
+          echo "BUNDLE_PATH=$RUNNER_TEMP/bundle"
+        } >>"$GITHUB_ENV"
+      env:
+        GEMFILE: ${{ inputs.gemfile }}
+    - shell: bash
+      run: bundle install && bundle exec fastlane --version
+      env:
+        FASTLANE_OPT_OUT_USAGE: "1"
+        FASTLANE_SKIP_UPDATE_CHECK: "1"

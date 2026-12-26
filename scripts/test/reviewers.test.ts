@@ -6,7 +6,6 @@ const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const all = {
   GROQ_API_KEY: "g",
   OPENROUTER_API_KEY: "o",
-  NVIDIA_API_KEY: "n",
   CLOUDFLARE_API_TOKEN: "c",
   CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
 };
@@ -16,22 +15,20 @@ const requests = (env: Record<string, string>) =>
 
 describe("free reviewers", () => {
   test("sets up the free reviewers in their order", () => {
-    expect(names(all)).toEqual(["Groq", "OpenRouter", "NVIDIA", "Cloudflare"]);
+    expect(names(all)).toEqual(["Groq", "OpenRouter", "Cloudflare"]);
     expect(names({})).toEqual([]);
     // Without its key, or half of it, a reviewer is left out.
     expect(names({ OPENROUTER_API_KEY: "o", CLOUDFLARE_API_TOKEN: "c" })).toEqual(["OpenRouter"]);
-    expect(names({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT, NVIDIA_API_KEY: "n" })).toEqual(["NVIDIA"]);
-    expect(freeServices(all).map((service) => service.key)).toEqual(["g", "o", "n", "c"]);
+    expect(names({ CLOUDFLARE_ACCOUNT_ID: ACCOUNT, GROQ_API_KEY: "g" })).toEqual(["Groq"]);
+    expect(freeServices(all).map((service) => service.key)).toEqual(["g", "o", "c"]);
   });
 
   test("gives each a model of its own, and sends only what the service understands", () => {
     const asked = requests(all);
-    expect(new Set(asked.map((request) => request.model)).size).toBe(4);
-    const [groq, openRouter, nvidia, cloudflare] = asked;
+    expect(new Set(asked.map((request) => request.model)).size).toBe(3);
+    const [groq, openRouter, cloudflare] = asked;
     expect(groq?.url).toContain("api.groq.com");
     expect(openRouter?.body.models).toContain(openRouter?.model);
-    expect(nvidia?.url).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
-    expect(nvidia?.body).toEqual({ model: nvidia?.model, max_tokens: 16_000 });
     expect(cloudflare?.url).toBe(
       `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/ai/v1/chat/completions`,
     );
@@ -43,10 +40,9 @@ describe("free reviewers", () => {
       ...all,
       GROQ_MODEL: "a",
       OPENROUTER_MODELS: "b:free",
-      NVIDIA_MODEL: "c",
       CLOUDFLARE_MODEL: "d",
     });
-    expect(chosen.map((request) => request.model)).toEqual(["a", "b:free", "c", "d"]);
+    expect(chosen.map((request) => request.model)).toEqual(["a", "b:free", "d"]);
   });
 
   test("says which setting cannot work", () => {
@@ -60,7 +56,7 @@ describe("free reviewers", () => {
   });
 
   test("hides keys and the account in what the comment shows", () => {
-    const env = { NVIDIA_API_KEY: "key-123", CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+    const env = { GROQ_API_KEY: "key-123", CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const text = `no access for key-123 at /accounts/${ACCOUNT}/ai, key-123 again`;
     expect(withoutSecrets(text, env)).toBe("no access for … at /accounts/…/ai, … again");
     expect(withoutSecrets("nothing here", {})).toBe("nothing here");
@@ -94,14 +90,14 @@ describe("asking in turn", () => {
 
 describe("probe", () => {
   test("asks every reviewer that is set up and says who answers, without keys", async () => {
-    const env = { GROQ_API_KEY: "key-g", NVIDIA_API_KEY: "key-n" };
+    const env = { GROQ_API_KEY: "key-g", OPENROUTER_API_KEY: "key-o" };
     const report = await probe(env, async (service) => {
-      if (service.name === "NVIDIA") throw new Error(`refused ${service.key}`);
+      if (service.name === "OpenRouter") throw new Error(`refused ${service.key}`);
       return "(model) fine";
     });
     expect(report).toEqual({
       passed: false,
-      lines: ["Groq answers: (model) fine", "NVIDIA does not answer: refused …"],
+      lines: ["Groq answers: (model) fine", "OpenRouter does not answer: refused …"],
     });
     expect((await probe({ GROQ_API_KEY: "g" }, async () => "ok")).passed).toBe(true);
     expect(await probe({}, async () => "ok")).toEqual({

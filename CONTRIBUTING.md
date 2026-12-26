@@ -99,7 +99,7 @@ version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
 and leaves the rest to a person. Two free models, Groq and one on OpenRouter, read every pull request
-and talk it over when one wants to block; NVIDIA and Cloudflare step in for one that is silent. A
+and talk it over when one wants to block; Cloudflare steps in for one that is silent. A
 change passes only with two verdicts. Claude reads one only when it goes into `main`, changes a
 [protected file](#protected-files), the server, data access, permissions, privacy, a package
 manifest or a lockfile, or when the free models disagree or fewer than two answered; then Claude

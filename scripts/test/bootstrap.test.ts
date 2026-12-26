@@ -158,13 +158,13 @@ describe("bootstrap", () => {
       return JSON.stringify(writes.find((write) => write.call === "POST rulesets")?.body);
     };
     const cloudflare = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"];
-    expect(await rulesFor(["NVIDIA_API_KEY", ...cloudflare])).toContain("ai-consensus");
+    expect(await rulesFor(["GROQ_API_KEY", ...cloudflare])).toContain("ai-consensus");
     expect(await rulesFor(["GROQ_API_KEY", "ANTHROPIC_API_KEY"])).toContain("ai-consensus");
-    expect(await rulesFor(["OPENROUTER_API_KEY", "NVIDIA_API_KEY"])).toContain("ai-consensus");
+    expect(await rulesFor(["OPENROUTER_API_KEY", "GROQ_API_KEY"])).toContain("ai-consensus");
     for (const alone of [
       ["OPENROUTER_API_KEY"],
       cloudflare,
-      ["NVIDIA_API_KEY", "CLOUDFLARE_API_TOKEN"],
+      ["GROQ_API_KEY", "CLOUDFLARE_API_TOKEN"],
     ]) {
       expect(await rulesFor(alone)).not.toContain("ai-consensus");
     }

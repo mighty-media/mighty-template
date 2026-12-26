@@ -86,20 +86,6 @@ const OFFERS: readonly Offer[] = [
     },
   },
   {
-    name: "NVIDIA",
-    diffChars: LONG_DIFF_CHARS,
-    rules: "all",
-    key: (env) => env.NVIDIA_API_KEY,
-    // NVIDIA refuses fields it does not know, `response_format` among them. The model keeps its own
-    // recommended sampling.
-    request: (env) =>
-      single(
-        "https://integrate.api.nvidia.com/v1/chat/completions",
-        env.NVIDIA_MODEL || "minimaxai/minimax-m3.1-flash",
-        { max_tokens: ANSWER_TOKENS },
-      ),
-  },
-  {
     name: "Cloudflare",
     diffChars: LONG_DIFF_CHARS,
     rules: "all",
@@ -149,7 +135,6 @@ export async function inTurn<Reviewer>(
 const SECRETS = [
   "GROQ_API_KEY",
   "OPENROUTER_API_KEY",
-  "NVIDIA_API_KEY",
   "CLOUDFLARE_API_TOKEN",
   "CLOUDFLARE_ACCOUNT_ID",
   "CLAUDE_CODE_OAUTH_TOKEN",

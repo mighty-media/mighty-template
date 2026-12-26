@@ -264,16 +264,11 @@ describe("a service that refuses", () => {
     expect(failure("OpenRouter", 401, answer("Bad key sk-or-v1-0123456789abcdef"))).toBe(
       "OpenRouter answered 401: Bad key …",
     );
-    expect(failure("NVIDIA", 401, answer("Bad key nvapi-0123456789abcdef"))).toBe(
-      "NVIDIA answered 401: Bad key …",
-    );
   });
 
-  test("reads the words of Cloudflare and NVIDIA errors", () => {
+  test("reads the words of Cloudflare errors", () => {
     const cloudflare = JSON.stringify({ success: false, errors: [{ message: "No neurons left" }] });
     expect(failure("Cloudflare", 429, cloudflare)).toBe("Cloudflare answered 429: No neurons left");
-    const nvidia = JSON.stringify({ status: 404, title: "Not Found", detail: "Unknown model" });
-    expect(failure("NVIDIA", 404, nvidia)).toBe("NVIDIA answered 404: Unknown model");
   });
 
   test("names the provider behind OpenRouter and what it said", () => {

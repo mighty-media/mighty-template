@@ -6,7 +6,7 @@
  * change its own reviewers or rules.
  *
  * Needs `REPO`, `GH_TOKEN` and `PR_NUMBER`, or `HEAD_SHA` to review every open pull request at that
- * commit. A review needs `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`,
+ * commit. A review needs `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
  * `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` or
  * `ANTHROPIC_API_KEY`.
  *
@@ -65,8 +65,8 @@ const SHORT_RULES_CHARS = 3_000;
 const ATTEMPTS = 3;
 const MAX_WAIT_S = 90;
 /**
- * How long one answer may take, waits and retries included. Five in a row (the first two reviewers,
- * two rounds of reserves, their discussion, Claude) stay within the job's timeout.
+ * How long one answer may take, waits and retries included. Four in a row (the first two reviewers,
+ * the reserve, their discussion, Claude) stay within the job's timeout.
  */
 const ANSWER_MS = 8 * 60_000;
 const BODY_CHARS = 4000;
@@ -324,7 +324,7 @@ async function reviewPull(number: number): Promise<boolean> {
     ...(configured
       ? []
       : [
-          "No reviewer is configured. Add two of the secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`) or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
+          "No reviewer is configured. Add two of the secrets `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`) or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
         ]),
   ];
   // A run that finishes late must not undo a newer one: not the block it gave, and not the comment

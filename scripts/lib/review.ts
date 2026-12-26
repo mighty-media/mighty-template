@@ -126,17 +126,17 @@ export function waitSeconds(
 }
 
 /** Ids of accounts and keys, which services put into their errors: the logs here are public. */
-const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk|nvapi)[-_][A-Za-z0-9_-]{8,}/g;
+const IDENTIFIERS = /\b(?:org|user|proj)_[A-Za-z0-9]{6,}|\b(?:gsk|sk)[-_][A-Za-z0-9_-]{8,}/g;
 const REASON_CHARS = 300;
 
 /** The words of an error answer: each service puts them elsewhere. */
 function reasonOf(body: string): string {
   try {
-    // OpenAI-compatible services say `error`, Cloudflare `errors` and NVIDIA `detail`. OpenRouter
+    // OpenAI-compatible services say `error`, Cloudflare `errors`. OpenRouter
     // often says only "Provider returned error", so the provider it asked and its words follow.
-    const { error, errors, detail } = JSON.parse(body);
+    const { error, errors } = JSON.parse(body);
     const { provider_name, raw } = error?.metadata ?? {};
-    return [error?.message, provider_name, raw, errors?.[0]?.message, detail]
+    return [error?.message, provider_name, raw, errors?.[0]?.message]
       .filter((part) => typeof part === "string" && part !== "")
       .join(": ");
   } catch {

@@ -67,14 +67,13 @@ Two free reviewers judge every change against the rules in
 values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
 foundation and translations. When one of them wants to block, they talk it over.
 
-Free services are often busy or out of quota, so there is a fixed order with reserves:
+Free services are often busy or out of quota, so there is a fixed order with a reserve:
 
 | Order | Reviewer   | Model                          | Change it with      |
 | ----- | ---------- | ------------------------------ | ------------------- |
 | 1     | Groq       | `openai/gpt-oss-120b`          | `GROQ_MODEL`        |
 | 2     | OpenRouter | three free models, in turn     | `OPENROUTER_MODELS` |
-| 3     | NVIDIA     | `minimaxai/minimax-m3.1-flash` | `NVIDIA_MODEL`      |
-| 4     | Cloudflare | `@cf/zai-org/glm-4.7-flash`    | `CLOUDFLARE_MODEL`  |
+| 3     | Cloudflare | `@cf/zai-org/glm-4.7-flash`    | `CLOUDFLARE_MODEL`  |
 
 The first two are asked at once. For each that gives no verdict, the next one steps in, until two
 have answered. A reviewer without a key is left out.
@@ -109,9 +108,6 @@ something that can be verified in the change; anything else is a hint for a pers
 - A reviewer reads the pull request and the rules it judges by. Free services may keep and train on
   them. The repository is public, so this is fine here; a private copy sets only the keys it accepts
   that for.
-  [NVIDIA's trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
-  also allow the free access for testing and evaluation only, not in production: set its key only
-  if you read your review as that.
 - A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when
   added after the last push: after a new push, remove the label and add it again.
 - With the repository variable `REVIEW_CLAUDE=always`, Claude reads and decides every pull request,

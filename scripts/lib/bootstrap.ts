@@ -40,7 +40,6 @@ const reviewers = (names: ReadonlySet<string>): number =>
   [
     names.has("GROQ_API_KEY"),
     names.has("OPENROUTER_API_KEY"),
-    names.has("NVIDIA_API_KEY"),
     names.has("CLOUDFLARE_API_TOKEN") && names.has("CLOUDFLARE_ACCOUNT_ID"),
     names.has("CLAUDE_CODE_OAUTH_TOKEN") || names.has("ANTHROPIC_API_KEY"),
   ].filter(Boolean).length;

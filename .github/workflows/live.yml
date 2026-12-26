@@ -28,6 +28,8 @@ concurrency:
 
 env:
   COMMIT_SHA: ${{ github.sha }}
+  # The mobile test tool would otherwise report its use to a third party.
+  MAESTRO_CLI_NO_ANALYTICS: "1"
 
 jobs:
   web:
@@ -242,6 +244,13 @@ jobs:
           target: google_apis
           arch: x86_64
           script: .github/scripts/android-test.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: live-android
+          path: apps/app/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   ios:
     name: iOS app
@@ -282,8 +291,16 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           app="$(find apps/app/src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)"
           xcrun simctl install "$device" "$app"
-          maestro test -e APP_ID="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)" \
+          maestro test --debug-output apps/app/test-results --flatten-debug-output \
+            -e APP_ID="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)" \
             apps/app/live/mobile
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: live-ios
+          path: apps/app/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   report:
     name: report

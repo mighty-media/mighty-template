@@ -11,10 +11,17 @@ trap 'rm -rf "$tmp"' EXIT
 
 fetch() { # url sha256 file
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$tmp/$3" "$1"
-  # macOS runners have shasum, Linux has sha256sum.
-  local sum
-  sum="$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")"
-  echo "$2  $tmp/$3" | $sum --check --quiet
+  # Compared here: Linux and macOS ship different tools with different check options.
+  local actual
+  if command -v sha256sum >/dev/null; then
+    actual="$(sha256sum "$tmp/$3")"
+  else
+    actual="$(shasum -a 256 "$tmp/$3")"
+  fi
+  if [[ ${actual%% *} != "$2" ]]; then
+    echo "checksum of $1 does not match" >&2
+    exit 1
+  fi
 }
 
 for tool in "$@"; do

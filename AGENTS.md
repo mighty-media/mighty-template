@@ -79,6 +79,9 @@ decision and its reason as a comment at the code.
 
 - The backend is Appwrite. Use what Appwrite offers; anything else needs a written reason and the
   owner's approval.
+- Reach Appwrite only through its official SDKs: `appwrite` in the app, `node-appwrite` in
+  scripts, the `appwrite` crate in Rust. No hand-written calls to its API. Where an SDK cannot do
+  what is needed, a comment at the code says why.
 - `packages/core`: pure TypeScript, imports nothing. `data` and `platform`: no React.
 - UI never writes SQL or calls the backend directly. It uses `packages/data`.
 - Server code is Rust in `functions/`. It takes the user only from `x-appwrite-user-id` and scopes
@@ -131,6 +134,8 @@ Code is read far more often than it is written. These principles apply to every 
   test. Coverage stays at 90 percent or more.
 - A bug fix starts with a test that fails. Never skip or weaken a test to get green.
 - Behaviour changes update the docs in the same pull request.
+- [TOGETHER.md](TOGETHER.md) lists what belongs together. Go through it before every pull
+  request, update the counterparts in the same one and add a row for a new pair.
 
 ## Privacy and safety
 
@@ -143,7 +148,9 @@ Code is read far more often than it is written. These principles apply to every 
 
 ## Git
 
-- Branch from `dev`, pull request into `dev`. `main` is production and only a human merges there.
+- Branch from `dev`, pull request into `dev`. `main` is production: nothing is committed on it, it
+  only takes releases from `dev`, and only a human merges there.
+- Never stack pull requests: a stack on the release pull request would merge into `main`.
 - A pull request names its issue with `Issue: #12` or `Closes #12`; merging it closes the issue.
   Write `Refs #12` for a part of it, which keeps the issue open.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).

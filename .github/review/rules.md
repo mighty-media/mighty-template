@@ -19,14 +19,17 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
 7. Trade-offs between clean code and security or performance are decided and explained in a
    comment at the code.
 8. Architecture: `core` imports nothing, `data` and `platform` have no React, the UI never writes
-   SQL or calls the backend directly, features do not import each other.
+   SQL or calls the backend directly, features do not import each other. Appwrite is reached only
+   through its official SDKs; a hand-written call to its API needs a comment saying what no SDK
+   can do.
 9. Compatibility: migrations only add, and installed apps of the previous release keep working.
 10. Clean code (see AGENTS.md): small functions with one job, clear names, KISS, YAGNI, DRY,
     SOLID, separation of concerns; comments say why; errors are values with fixed codes; no magic
     numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test
     is skipped or weakened.
-12. Docs change together with behaviour.
+12. Docs change together with behaviour. What `TOGETHER.md` couples changes together and
+    matches in content; question an `Unchanged:` reason that the diff does not bear out.
 13. Accessibility: keyboard and screen readers, contrast, no layout jumps.
 14. Foundation (AGENTS.md): BLOCK a change that adds a tool, library, service or package, or
     changes the structure, the process or the rules in substance, without an issue and an

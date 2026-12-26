@@ -16,7 +16,8 @@ openruntimes = { version = "1.0.3", package = "openruntimes-types-for-rust" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
-# Appwrite has no API for its managed PostgreSQL rows, so the function speaks the wire protocol.
+# The one access past the `appwrite` crate: it cannot reach a PostgreSQL of your own, and its SQL
+# call for a managed one runs a single statement, while a push needs a transaction.
 tokio-postgres = "0.7"
 # Managed PostgreSQL requires TLS; rustls avoids an OpenSSL dependency in the build image.
 tokio-postgres-rustls = { version = "0.13", default-features = false }

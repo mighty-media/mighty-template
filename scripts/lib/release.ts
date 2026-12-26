@@ -19,6 +19,21 @@ export const PORTAL = { start: "<!-- portal-start -->", end: "<!-- portal-end --
 
 const has = (issue: Issue, label: string) => issue.labels.some((entry) => entry.name === label);
 
+/** The issues users may hear of: no pull requests, internal work or dropped ideas. */
+export const publicIssues = (issues: readonly Issue[]) =>
+  issues.filter(
+    (issue) =>
+      !issue.pull_request &&
+      issue.state_reason !== "not_planned" &&
+      !HIDDEN_LABELS.some((label) => has(issue, label)),
+  );
+
+/** A title is words, not Markdown: no link, picture or tag made from someone else's text. */
+const words = (title: string) => defuse(title).replace(/[\\<[\]]/g, "\\$&");
+
+/** Said when nothing is public, so that hidden work never fills the gap. */
+const QUIET = "Small improvements and fixes behind the scenes.";
+
 export interface Release {
   readonly repo: string;
   readonly version: string;
@@ -30,17 +45,12 @@ export interface Release {
 }
 
 function sections(issues: readonly Issue[]): string[] {
-  const shown = issues.filter(
-    (issue) =>
-      !issue.pull_request &&
-      issue.state_reason !== "not_planned" &&
-      !HIDDEN_LABELS.some((label) => has(issue, label)),
-  );
+  const shown = publicIssues(issues);
   const fixed = shown.filter((issue) => has(issue, "bug"));
   const other = shown.filter((issue) => !has(issue, "bug"));
   const documented = other.filter((issue) => has(issue, "documentation"));
   const section = (heading: string, list: readonly Issue[]) => {
-    const lines = list.map((issue) => `- ${defuse(issue.title)} (#${issue.number})`);
+    const lines = list.map((issue) => `- ${words(issue.title)} (#${issue.number})`);
     return lines.length ? `## ${heading}\n\n${lines.join("\n")}` : "";
   };
   return [
@@ -53,7 +63,7 @@ function sections(issues: readonly Issue[]): string[] {
   ].filter(Boolean);
 }
 
-/** The notes on GitHub, empty when there is nothing to tell. */
+/** The notes on GitHub. They are never left to GitHub, which would list every pull request. */
 export function releaseNotes({ repo, version, story, issues, previous }: Release): string {
   // A line `---` ends the story: what follows in the description is for the team.
   const forUsers =
@@ -61,13 +71,12 @@ export function releaseNotes({ repo, version, story, issues, previous }: Release
       .split(/^---\s*$/m)[0]
       ?.trim() ?? "";
   const told = [forUsers, ...sections(issues)].filter(Boolean);
-  if (told.length === 0) return "";
   const home = `https://github.com/${repo}`;
   const guide = `${home}/blob/v${version}/apps/website/content/docs/self-hosting.mdx`;
   return [
     `🎉 **Version ${version} is here!**`,
     PORTAL.start,
-    ...told,
+    ...(told.length > 0 ? told : [QUIET]),
     PORTAL.end,
     "## 🚀 Get it",
     `Run it on your own server with Docker: [self-hosting guide](${guide}).`,
@@ -130,7 +139,7 @@ export async function publishRelease(
     tag_name: tag,
     target_commitish: sha,
     name: `Version ${version}`,
-    ...(notes ? { body: notes } : { generate_release_notes: true }),
+    body: notes,
   });
   if (milestone && milestone.open_issues === 0) {
     await github.send("PATCH", `milestones/${milestone.number}`, { state: "closed" });

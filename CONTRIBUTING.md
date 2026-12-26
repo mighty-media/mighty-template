@@ -30,17 +30,28 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
    code.
 3. Branch from `dev` and keep the change small.
 4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
-5. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
+5. Update what [belongs together](TOGETHER.md) with your change.
+6. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
    and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
-6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
-   reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
-   automatically when everything passes and no [protected file](#protected-files) changes.
+7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and
+   `ai-consensus` (the AI review). People's branches are merged by a maintainer; pull requests of
+   AI agents are merged automatically when everything passes and no
+   [protected file](#protected-files) changes.
 
 ## Releases and versions
 
-A release is the pull request from `dev` into `main`. It opens by itself after green live tests
-and a person approves it.
+A release is the pull request from `dev` into `main`. It opens by itself after green live tests,
+and an owner merges it with a merge commit.
+
+Nothing is created on `main` directly, not even by an owner: its checks have no bypass, and only a
+pull request from `dev` passes them. Who may merge is a rule set of its own, which owners skip with
+the bypass box. Right after a release the workflow **Sync dev** brings the merge commit into `dev`,
+so `dev` is never behind and nobody merges back by hand.
+
+Never turn pull requests into a stack when GitHub offers it: the release pull request comes from
+`dev`, so a stacked change would be judged by the rules of `main` and merged there. If it happened,
+choose **Unstack** in the stack menu at the top of the pull request.
 
 - **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
   idea without a planned release has no milestone.
@@ -84,7 +95,12 @@ As long as the version in `tauri.conf.json` is not released yet, everything runs
 version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
-and leaves the rest to a person.
+and leaves the rest to a person. Two free models, Groq and one on OpenRouter, read every pull request
+and talk it over when one wants to block. Claude reads one only when it goes into `main`, changes a
+[protected file](#protected-files), the server, data access, permissions, privacy, a package
+manifest or a lockfile, or when the free models disagree or one does not answer; then Claude decides.
+A maintainer can overrule the review with the label `override: ai-review`, which counts for the
+version they saw: after a new push it has to be added again.
 
 ## Licence of contributions
 
@@ -98,7 +114,7 @@ and of the apps they build from it. Contribute only what you have the right to l
 Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fixed):
 
 - `.github/`, `scripts/`, `deploy/` and `bunfig.toml`, which run with keys or on servers,
-- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, `biome.json` and `deny.toml`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`, `biome.json` and `deny.toml`,
 - new libraries, new packages and files outside the known folders,
 - changes to existing migrations, because the database history only grows.
 

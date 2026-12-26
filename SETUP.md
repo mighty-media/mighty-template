@@ -11,7 +11,8 @@ money, it says so.
 - For accounts and sync: [Appwrite Cloud](https://cloud.appwrite.io), where the managed
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](apps/website/content/docs/self-hosting.mdx)).
-- For the AI review: a free [Groq](https://console.groq.com/keys) key; optionally Claude.
+- For the AI review: free [Groq](https://console.groq.com/keys) and
+  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally Claude.
 
 ## 1. Make your copy
 
@@ -48,13 +49,23 @@ gh auth login
 bun run bootstrap
 ```
 
-This creates the branches `dev` and `main`, the labels, the environments, the branch rules and the
-security features, and lists what it could not do. Some features (branch rules, CodeQL) are free
-only for public repositories.
+This creates the branches `dev` and `main`, the labels, the environments, the branch rules, the key
+that keeps `dev` level with `main`, and the security features, and lists what it could not do. Some
+features (branch rules, CodeQL) are free only for public repositories.
+
+With the branch rules, only owners can merge into `main` (tick the bypass box when merging), and
+only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`.
 
 No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
-Import a ruleset**, once with `.github/rulesets/dev.json` and once with `main.json`. With them,
-only owners can merge into `main` (tick the bypass box when merging), and only from `dev`.
+Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
+`.github/rulesets/`. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
+twice, no passphrase), then:
+
+1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An
+   organization may have deploy keys off: its **Settings → Member privileges → Deploy keys**.
+2. **Settings → Environments → New environment** `sync`: allow only the branch `main`, and add the
+   secret `SYNC_KEY` with the content of `sync-key`.
+3. Delete both files.
 
 ## 5. Create the Appwrite projects
 
@@ -92,8 +103,15 @@ In your repository: **Settings → Environments**.
 | Environment   | Add                                                                                                                                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
-| `ai`          | secret `GROQ_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                                             |
+| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                   |
 | `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
+
+Groq and a free model on OpenRouter review every pull request, and Claude reads only the ones they
+may not settle alone ([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
+free models need no credits (about 50 requests a day). If a review says `OpenRouter answered 404`,
+allow free models that may train on your inputs under
+[openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy); for a public repository
+that is fine.
 
 After adding a reviewer key or the support portal, run `bun run bootstrap` again: the branch rules
 then require the AI review, and GitHub issues close to the public, so that users write to the

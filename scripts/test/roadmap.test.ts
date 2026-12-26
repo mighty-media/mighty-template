@@ -220,8 +220,10 @@ describe("roadmap", () => {
 
   test("talks to the API with the key and follows the cursor", async () => {
     const seen: string[] = [];
+    let sent: unknown;
     const request = (async (url: string, init: RequestInit) => {
       seen.push(`${init.method} ${url}`);
+      if (init.body) sent = JSON.parse(init.body as string);
       expect(init.headers).toMatchObject({ authorization: "Bearer qb_test" });
       if (url.endsWith("/boards")) return new Response("no", { status: 500 });
       const more = !url.includes("cursor=");
@@ -259,5 +261,13 @@ describe("roadmap", () => {
       "PATCH https://ideas.example.com/api/v1/posts/post_a",
       "POST https://ideas.example.com/api/v1/changelog",
     ]);
+    // Without a date the entry would stay a draft, and `notify` decides who hears of it.
+    expect(sent).toEqual({
+      title: "t",
+      content: "c",
+      publishedAt: "2026-01-01T00:00:00Z",
+      notify: false,
+      linkedPostIds: [],
+    });
   });
 });

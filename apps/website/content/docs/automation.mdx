@@ -1,0 +1,50 @@
+---
+title: AI and automation
+description: Every AI and every workflow that acts on the repository, and how to stop it.
+---
+
+## The AIs
+
+| AI | What it does | What it cannot do |
+| -- | ------------ | ----------------- |
+| Coding agents, such as Claude Code | Write changes on their own branches when a person asks, and follow `AGENTS.md` | Change the foundation on their own or merge into `main` |
+| AI review (Groq, a free model on OpenRouter, Claude when needed) | Reads pull requests that passed CI, except drafts, and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
+| Sourcery and AccessLint | Comment on code and accessibility | Block or merge |
+
+## The workflows
+
+All of them are in
+[`.github/workflows`](https://github.com/mighty-media/mighty-template/tree/dev/.github/workflows),
+their rules are small tested scripts in `scripts/`, and every run is visible under **Actions**.
+
+| Workflow | Starts when | What it does |
+| -------- | ----------- | ------------ |
+| CI | a pull request or push to `dev` or `main` | tests and security checks |
+| Gate | a pull request into `dev` | asks features for spec, design and docs, and every change for what belongs together |
+| AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
+| Auto merge | a check finished, and hourly | merges agents' pull requests into `dev` |
+| Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
+| Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
+| Release | a merge into `main` | tag, notes, container images |
+| Sync dev | a merge into `main` | brings it back into `dev`, so both branches stay level |
+
+Dependabot proposes updates into `dev`, two weeks after they appeared. Security updates do not
+wait. A person merges them. Codecov reports test coverage and blocks nothing.
+
+## Switches
+
+| To | Do this |
+| -- | ------- |
+| Keep one pull request from merging | add the label `hold` |
+| Stop all automatic merges | set the repository variable `AUTO_MERGE=off` |
+| Stop the board and roadmap sync | set `BOARD_SYNC=off`; status labels keep moving |
+| Have Claude read every pull request | set `REVIEW_CLAUDE=always`: Claude then decides every review |
+| Use other OpenRouter models | set `OPENROUTER_MODELS`; only free ones (`:free`) are used |
+| Overrule the AI review once | a maintainer adds the label `override: ai-review` after the last push |
+
+## Keys
+
+Reviewer keys live in the environment `ai`, the roadmap keys in `roadmap`, the key of Sync dev in
+`sync`; only workflows of `main` can use them. CI uses no secrets, so it is safe for pull requests from forks.
+
+_This page was written with AI help._

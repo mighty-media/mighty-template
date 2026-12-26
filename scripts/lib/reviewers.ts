@@ -162,3 +162,25 @@ export const withoutSecrets = (text: string, env: Environment): string =>
     const secret = env[name];
     return secret ? clean.split(secret).join("…") : clean;
   }, text);
+
+/**
+ * Asks every free reviewer that is set up, so that a reserve's key is known to work before it is
+ * needed.
+ */
+export async function probe(env: Environment, ask: (service: Service) => Promise<string>) {
+  const services = freeServices(env);
+  if (!services.length) return { passed: false, lines: ["No free reviewer is set up"] };
+  let passed = true;
+  const lines = await Promise.all(
+    services.map(async (service) => {
+      try {
+        return `${service.name} answers: ${await ask(service)}`;
+      } catch (error) {
+        passed = false;
+        const message = error instanceof Error ? error.message : String(error);
+        return `${service.name} does not answer: ${withoutSecrets(message, env)}`;
+      }
+    }),
+  );
+  return { passed, lines };
+}

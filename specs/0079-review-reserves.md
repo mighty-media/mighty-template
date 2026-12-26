@@ -82,6 +82,9 @@ replace often. The way back: remove a key, which leaves that reviewer out, or re
 `scripts/lib/reviewers.ts` says who the free reviewers are: `freeServices` (in which order, with
 which request), `inTurn` (asking until two have answered) and `withoutSecrets`. The rule of two
 verdicts is `decide` in `scripts/lib/review.ts`. Both are tested without network, and
+A manual run with `probe` asks every free reviewer once and logs who answers, because a reserve's
+wrong key would otherwise show only when it is needed.
+
 `scripts/review.ts` only sends the requests. All four services speak the OpenAI format and share
 `chat`; a library for one request each is not worth a dependency.
 

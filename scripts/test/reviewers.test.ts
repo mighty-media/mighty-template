@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Review } from "../lib/review.ts";
-import { freeServices, inTurn, withoutSecrets } from "../lib/reviewers.ts";
+import { freeServices, inTurn, probe, withoutSecrets } from "../lib/reviewers.ts";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const all = {
@@ -89,5 +89,24 @@ describe("asking in turn", () => {
     expect(await ask(four, four)).toEqual(four);
     expect(await ask(["a"], [])).toEqual(["a"]);
     expect(await ask([], [])).toEqual([]);
+  });
+});
+
+describe("probe", () => {
+  test("asks every reviewer that is set up and says who answers, without keys", async () => {
+    const env = { GROQ_API_KEY: "key-g", NVIDIA_API_KEY: "key-n" };
+    const report = await probe(env, async (service) => {
+      if (service.name === "NVIDIA") throw new Error(`refused ${service.key}`);
+      return "(model) fine";
+    });
+    expect(report).toEqual({
+      passed: false,
+      lines: ["Groq answers: (model) fine", "NVIDIA does not answer: refused …"],
+    });
+    expect((await probe({ GROQ_API_KEY: "g" }, async () => "ok")).passed).toBe(true);
+    expect(await probe({}, async () => "ok")).toEqual({
+      passed: false,
+      lines: ["No free reviewer is set up"],
+    });
   });
 });

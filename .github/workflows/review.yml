@@ -12,7 +12,9 @@ on:
     inputs:
       pr:
         description: Pull request number
-        required: true
+      probe:
+        description: Only ask which free reviewers answer
+        type: boolean
 
 permissions:
   contents: read
@@ -54,6 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr }}
+          PROBE: ${{ inputs.probe }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

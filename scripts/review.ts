@@ -9,6 +9,8 @@
  * commit. A review needs `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`,
  * `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` or
  * `ANTHROPIC_API_KEY`.
+ *
+ * With `PROBE=true` it reviews nothing and only says which free reviewers answer.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -48,6 +50,7 @@ import {
   freeServices,
   inTurn,
   LONG_DIFF_CHARS,
+  probe,
   type Service,
   withoutSecrets,
 } from "./lib/reviewers.ts";
@@ -363,6 +366,19 @@ async function targets(): Promise<number[]> {
     "pulls?state=open",
   );
   return open.filter((p) => p.head.sha === env.HEAD_SHA && !p.draft).map((p) => p.number);
+}
+
+/** A request small enough to cost next to nothing, answered in the form of a verdict. */
+async function ping(service: Service): Promise<string> {
+  const system = `Answer with this JSON only, fitting this schema: ${JSON.stringify(VERDICT_SCHEMA)}`;
+  const verdict = await askService(service, system, "Pass with the summary `ready`, no findings.");
+  return verdict.summary;
+}
+
+if (env.PROBE === "true") {
+  const { passed, lines } = await probe(env, ping);
+  for (const line of lines) console.log(line);
+  process.exit(passed ? 0 : 1);
 }
 
 let passed = true;

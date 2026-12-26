@@ -3,7 +3,7 @@ title: Desktop and mobile
 description: Build, test and publish the native apps.
 ---
 
-## Desktop
+## 💻 Desktop
 
 ```bash
 bun run desktop                  # development
@@ -12,7 +12,7 @@ bun --filter @app/app tauri build
 
 Linux needs the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
-## Mobile
+## 📱 Mobile
 
 ```bash
 cd apps/app
@@ -24,12 +24,12 @@ Test on real phones early: start time, typing with the keyboard open, scrolling 
 restarting after the system closed the app. If Tauri fails there, Capacitor is the fallback. It
 needs a new driver in `packages/data` and a new adapter in `packages/platform`; the rest stays.
 
-## Stores
+## 🏪 Stores
 
 `apps/app/fastlane` uploads builds that Tauri produced. See the `Fastfile` for the variables it
 needs. Keys and certificates never go into the repository.
 
-## Notifications
+## 🔔 Notifications
 
 Local notifications work out of the box and are controlled in the settings page. Push from a server
 (Appwrite Messaging with FCM and APNs) is an optional module that is not included.

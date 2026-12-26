@@ -2,7 +2,7 @@
  * Keeps a GitHub project board in step with the issues: the label decides, but when a person moves
  * a card, the label follows. Whatever changed last wins.
  */
-import { COLUMNS, type Column, columnOf, labelOf } from "./stages.ts";
+import { COLUMNS, type Column, columnOf, isStatusLabel, labelOf } from "./stages.ts";
 
 export interface Card {
   readonly column: string | null;
@@ -35,7 +35,11 @@ export function reconcile(issue: Tracked): Step[] {
   if (!moved) return [{ kind: "card", column: wanted }];
   // A column someone added by hand has no label: leave the card alone.
   if (!isColumn(column)) return [];
-  if (column === "Done") return issue.open ? [{ kind: "close" }] : [];
+  if (column === "Done") {
+    const done: Step[] = issue.open ? [{ kind: "close" }] : [];
+    // Without its status label the issue counts as done, not as waiting for the release.
+    return issue.labels.some(isStatusLabel) ? [...done, { kind: "label", column }] : done;
+  }
   const relabel: Step[] = labelOf(column) ? [{ kind: "label", column }] : [];
   return issue.open ? relabel : [{ kind: "reopen" }, ...relabel];
 }

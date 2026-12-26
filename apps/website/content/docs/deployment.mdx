@@ -3,7 +3,7 @@ title: Deployment
 description: Publish the website and the app, and know when each version goes live.
 ---
 
-## Appwrite Sites
+## 🌐 Appwrite Sites
 
 One project for testing and one for your users, each with two sites built from the same repository.
 The test project builds the branch `dev`, the other one `main`.
@@ -16,12 +16,13 @@ The test project builds the branch `dev`, the other one `main`.
 Install command for both: `bun install`. Set `APPWRITE_ENDPOINT` and `APPWRITE_PROJECT_ID` as
 variables of the app site; they are read when the app runs.
 
-## Own server
+## 🐳 Own server
 
 See [self-hosting](/docs/self-hosting).
 
-## From a change to your users
+## 🚚 From a change to your users
 
 Every merge into `dev` updates the test sites and the server function, and the **Live tests** check
 the running system in the browser, in Docker and in the desktop and phone apps. When they pass, a
-pull request into `main` appears. A person approves it.
+pull request into `main` appears. A person approves it. If the connection to the Android emulator
+drops during its test, that test runs once more; a failed check never does.

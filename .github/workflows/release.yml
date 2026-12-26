@@ -1,0 +1,96 @@
+name: Release
+# A merge into main is a release: the tag and notes of the version in tauri.conf.json, made from
+# the milestone of the same name (scripts/release.ts), and the images for self-hosting on the
+# GitHub container registry. Without a new version nothing happens.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: publish
+        run: bun scripts/release.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+      # A release made by a workflow triggers no event, so the sync is started here; it drafts the
+      # changelog entry in Quackback.
+      - name: Start the sync
+        run: |
+          if gh api "repos/$REPO/contents/.github/workflows/board.yml?ref=$DEFAULT_BRANCH" --silent; then
+            gh workflow run board.yml --ref "$DEFAULT_BRANCH" --repo "$REPO"
+          else
+            echo "::notice::$DEFAULT_BRANCH has no board.yml yet, so the sync was not started."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+  # Runs after the release exists. If it fails, "Re-run failed jobs" tries again.
+  images:
+    name: Image ${{ matrix.image }}
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [app, website, setup]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Image names must be lowercase; repository names need not be.
+      - id: name
+        run: echo "image=ghcr.io/${REPO,,}-${IMAGE}" >> "$GITHUB_OUTPUT"
+        env:
+          REPO: ${{ github.repository }}
+          IMAGE: ${{ matrix.image }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.image }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.name.outputs.image }}:${{ needs.release.outputs.version }}
+            ${{ steps.name.outputs.image }}:latest
+          build-args: COMMIT_SHA=${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

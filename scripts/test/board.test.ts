@@ -28,8 +28,20 @@ describe("reconcile", () => {
   test("moves the label when a person moved the card later", () => {
     const dragged = (column: string) => issue({ card: { column, movedAt: at(11) } });
     expect(reconcile(dragged("In progress"))).toEqual([{ kind: "label", column: "In progress" }]);
-    expect(reconcile(dragged("Done"))).toEqual([{ kind: "close" }]);
+    expect(reconcile(dragged("Done"))).toEqual([
+      { kind: "close" },
+      { kind: "label", column: "Done" },
+    ]);
     expect(reconcile(dragged("Blocked"))).toEqual([]);
+  });
+
+  test("shows merged work on dev until a person drags it to done", () => {
+    const merged = { labels: ["status: on dev"], open: false };
+    expect(reconcile(issue({ ...merged, card: null }))).toEqual([
+      { kind: "card", column: "On dev" },
+    ]);
+    const released = issue({ ...merged, card: { column: "Done", movedAt: at(11) } });
+    expect(reconcile(released)).toEqual([{ kind: "label", column: "Done" }]);
   });
 
   test("reopens an issue whose card was dragged out of done", () => {

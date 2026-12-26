@@ -11,15 +11,15 @@ design: none
 
 Who has which problem? What is explicitly out of scope?
 
-## Design
-
-OpenPencil page link, or why nothing visible changes (`design: none` above).
-
 ## Behaviour
 
 Numbered acceptance criteria, including empty, loading, error and offline cases.
 
 1.
+
+## Design
+
+Drawn after the behaviour is written down: the OpenPencil page link, or why nothing visible changes (`design: none` above).
 
 ## Algorithm
 

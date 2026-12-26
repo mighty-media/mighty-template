@@ -61,7 +61,8 @@ function fake(options: { exists: boolean; issues: IssueNode[] }) {
     const path = args.find((arg) => arg.includes("/")) as string;
     const method = args[0] === "-X" ? (args[1] as string) : "GET";
     calls.push({ kind: `${method} ${path}`, input: body });
-    const issue = { number: 1, state: "open", labels: [{ name: "status: ready" }] };
+    const number = Number(/issues\/(\d+)/.exec(path)?.[1] ?? 1);
+    const issue = { number, state: "open", labels: [{ name: "status: ready" }] };
     return { code: 0, out: method === "GET" ? JSON.stringify(issue) : "", err: "" };
   };
   return { api: github("owner/app", run), calls };
@@ -82,6 +83,9 @@ describe("project board", () => {
     expect(track(closed, "P1")).toMatchObject({ stagedAt: "2026-02-01T00:00:00Z", card: null });
     const bare = node({ labels: { nodes: [] }, timelineItems: { nodes: [] } });
     expect(track(bare, "P1").stagedAt).toBe("2026-01-01T00:00:00Z");
+    const released = { createdAt: "2026-03-01T00:00:00Z", label: { name: "status: on dev" } };
+    const after = node({ labels: { nodes: [] }, timelineItems: { nodes: [released] } });
+    expect(track(after, "P1").stagedAt).toBe("2026-03-01T00:00:00Z");
   });
 
   test("creates the board once, with columns, visibility and a board view", async () => {
@@ -113,7 +117,9 @@ describe("project board", () => {
     expect(writes.map((call) => call.kind)).toEqual([
       "PUT repos/owner/app/issues/1/labels",
       "PATCH repos/owner/app/issues/2",
+      "PUT repos/owner/app/issues/2/labels",
     ]);
+    expect(writes[2]?.input).toEqual({ labels: [] });
     expect(writes[0]?.input).toEqual({ labels: ["status: review"] });
   });
 

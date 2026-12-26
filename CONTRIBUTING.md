@@ -2,8 +2,10 @@
 
 Thank you! You can help in several ways, not only with code.
 
-- **Report a problem or wish:** [open an issue](../../issues/new/choose). Please remove personal
-  data from texts and screenshots.
+- **Report a problem or wish:** in the [support portal](https://support.mighty-media.org). That
+  is the way in for everyone; GitHub issues are for the team and its agents. Please remove
+  personal data from texts and screenshots. Security problems go privately, see
+  [SECURITY.md](SECURITY.md).
 - **See what is being built:** the [project board](../../projects) and the issues.
 - **Write code or docs:** read on.
 
@@ -17,17 +19,32 @@ Thank you! You can help in several ways, not only with code.
 
 ## How to make a change
 
-1. Pick or open an issue.
-2. For a feature, [think first](specs/README.md): design, then spec, then code.
+1. Pick an issue. Missing one? Suggest it in the portal; the team opens issues.
+2. For a feature, [think first](specs/README.md): behaviour, then design, then architecture, then
+   code.
 3. Branch from `dev` and keep the change small.
 4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
 5. Open a pull request into `dev`, fill in the template and name the issue (`Issue: #12`).
+   Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
 6. The checks must pass: `approval` (CI), `gate` (spec and docs) and `ai-consensus` (two AI
    reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
    automatically when everything passes and no protected file changes.
 
-A release is the pull request from `dev` into `main`. It opens by itself after green live tests and
-a person approves it.
+## Releases and versions
+
+A release is the pull request from `dev` into `main`. It opens by itself after green live tests
+and a person approves it.
+
+- **Every release has a milestone**, named by its version `x.y.z`. Its description says what the
+  release brings; its issues are its scope. An idea without a planned release has no milestone.
+- **When to release:** every issue of the milestone is closed (merged into `dev`), the live tests
+  on `dev` are green and the version in `apps/app/src-tauri/tauri.conf.json` (and `Cargo.toml`)
+  matches the milestone. An issue that is not ready moves to the next milestone.
+- **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
+  time. `1.0.0` is the first release for real users of an app made from this template; after that,
+  `x` changes when something breaks for those users or their data.
+- **After the release:** close the milestone and set the next version in the first pull request of
+  the next one.
 
 ## Before you push
 
@@ -39,5 +56,5 @@ bun run build && bun run test:e2e
 
 ## Protected files
 
-`.github/`, `scripts/`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, database migrations, lint and test
+`.github/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, database migrations, lint and test
 settings and changed tests are only merged by a person.

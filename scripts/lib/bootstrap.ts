@@ -69,6 +69,27 @@ async function hasReviewer(github: GitHub): Promise<boolean> {
   return secrets.some((secret) => REVIEWER_SECRETS.includes(secret.name));
 }
 
+/** Whether the public support portal is set up, which takes over ideas and bugs. */
+async function hasPortal(github: GitHub): Promise<boolean> {
+  const { variables } = await github.get<{ variables: { name: string }[] }>(
+    "environments/roadmap/variables",
+  );
+  return variables.some((variable) => variable.name === "QUACKBACK_URL");
+}
+
+/** Only the team opens issues here then. Without a portal, people could report nothing. */
+async function restrictIssues(github: GitHub): Promise<void> {
+  const { node_id } = await github.get<{ node_id: string }>("");
+  await github.graphql(
+    `mutation ($id: ID!) {
+      updateRepository(input: { repositoryId: $id, issueCreationPolicy: COLLABORATORS_ONLY }) {
+        clientMutationId
+      }
+    }`,
+    { id: node_id },
+  );
+}
+
 /** Without a reviewer key the check "ai-consensus" would block every merge. */
 export function withoutReview(ruleset: Ruleset): Ruleset {
   const rules = ruleset.rules.map((rule) => {
@@ -151,5 +172,8 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
     }),
   );
   for (const [what, task] of SECURITY) await step(what, () => task(github));
+  if (await hasPortal(github).catch(() => false)) {
+    await step("Only collaborators open issues", () => restrictIssues(github));
+  } else manual.push("When the support portal runs, run this again to close public issues");
   return manual;
 }

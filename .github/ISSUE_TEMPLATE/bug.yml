@@ -1,4 +1,4 @@
-name: Bug
+name: "Team: bug"
 description: Something does not work
 labels: [bug, "status: backlog"]
 body:

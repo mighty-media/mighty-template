@@ -15,7 +15,7 @@
 <p align="center">
   <a href="SETUP.md"><b>Set up your app</b></a> ·
   <a href="CONTRIBUTING.md"><b>Contribute</b></a> ·
-  <a href="../../issues"><b>Ideas and bugs</b></a> ·
+  <a href="https://support.mighty-media.org"><b>Ideas and bugs</b></a> ·
   <a href="../../projects"><b>What is being built</b></a>
 </p>
 
@@ -65,7 +65,7 @@ branch where work comes together and _main_ is what users get.
 ```mermaid
 flowchart LR
   idea[Idea or bug] --> issue[Issue]
-  issue --> spec[Design and spec]
+  issue --> spec[Spec and design]
   spec --> pr[Pull request]
   pr --> review[Checks and two AI reviews]
   review --> dev[dev]
@@ -74,9 +74,10 @@ flowchart LR
   person --> main[main = released]
 ```
 
-Every idea starts as an [issue](../../issues/new/choose) and shows up on the
-[project board](../../projects), which moves by itself as the work goes on. AI agents may merge into
-`dev` when every check passes. Nothing reaches `main` without a person.
+Users bring every idea and bug to the [support portal](https://support.mighty-media.org); the team
+turns what is planned into issues. The [project board](../../projects) and the public roadmap move
+by themselves as the work goes on. AI agents may merge into `dev` when every check passes. Nothing
+reaches `main` without a person.
 
 ## Everyday commands
 
@@ -96,7 +97,7 @@ Every idea starts as an [issue](../../issues/new/choose) and shows up on the
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to help, also without writing code.
 - [specs/README.md](specs/README.md): think first, then build.
 - [Documentation](apps/website/content/docs): architecture, data and sync, deployment and more.
-- [VALUES.md](VALUES.md) and [CLAUDE.md](CLAUDE.md): what we stand for and how code is written.
+- [VALUES.md](VALUES.md) and [AGENTS.md](AGENTS.md): what we stand for and how code is written.
 - [SECURITY.md](SECURITY.md): report a vulnerability privately.
 
 ## Values

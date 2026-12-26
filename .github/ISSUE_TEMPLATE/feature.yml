@@ -1,4 +1,4 @@
-name: Feature
+name: "Team: feature"
 description: An idea or a need
 labels: [enhancement, "status: backlog"]
 body:

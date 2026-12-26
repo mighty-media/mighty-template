@@ -4,12 +4,13 @@
  *   bun scripts/board.ts stage   moves status labels after an issue, pull request or release
  *   bun scripts/board.ts sync    mirrors the labels on the project board and the public roadmap
  */
+import { syncChangelog } from "./lib/changelog.ts";
 import { parseSpec } from "./lib/gate.ts";
 import { commandRunner, github } from "./lib/github.ts";
-import { close, type Issue, reopen, setStage } from "./lib/issues.ts";
+import { close, type Issue, setStage } from "./lib/issues.ts";
 import { syncBoard } from "./lib/project.ts";
 import { quackback, roadmapSettings, syncRoadmap } from "./lib/roadmap.ts";
-import { type Move, onIssue, onPull, onRelease, referencedIssues } from "./lib/stage.ts";
+import { applies, type Move, onIssue, onPull, onRelease, referencedIssues } from "./lib/stage.ts";
 import { labelOf } from "./lib/stages.ts";
 
 const { REPO, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA, PROJECT_TOKEN } = process.env;
@@ -44,10 +45,11 @@ async function approvedSpecs(files: readonly string[], ref: string): Promise<Set
 async function moves(): Promise<Move[]> {
   if (GITHUB_EVENT_NAME === "push") {
     const label = encodeURIComponent(labelOf("On dev") as string);
-    const waiting = await api.all<Issue>(`issues?state=open&labels=${label}`);
+    const waiting = await api.all<Issue>(`issues?state=all&labels=${label}`);
     const issues = waiting.map((issue) => ({
       number: issue.number,
       labels: issue.labels.map((entry) => entry.name),
+      notPlanned: issue.state_reason === "not_planned",
     }));
     return onRelease(issues, GITHUB_SHA ?? "");
   }
@@ -80,22 +82,47 @@ async function moves(): Promise<Move[]> {
 async function apply(move: Move): Promise<void> {
   const issue = await api.get<Issue>(`issues/${move.issue}`).catch(() => null);
   if (!issue || issue.pull_request) return;
-  if (move.close) return close(api, issue.number, move.close);
-  if (move.reopen && issue.state === "closed") await reopen(api, issue.number);
+  const labels = issue.labels.map((label) => label.name);
+  if (!applies(move, { labels, open: issue.state === "open" })) return;
   if (move.column) await setStage(api, issue, move.column);
+  if (move.close) {
+    await close(api, issue.number, typeof move.close === "string" ? move.close : undefined);
+  }
   console.log(`#${issue.number} → ${move.column}`);
 }
 
-async function sync(): Promise<void> {
-  if (PROJECT_TOKEN) {
-    const projects = github(REPO as string, commandRunner("gh", { GH_TOKEN: PROJECT_TOKEN }));
-    await syncBoard(projects, api, REPO as string);
-  } else {
+async function syncProjects(): Promise<void> {
+  if (!PROJECT_TOKEN) {
     console.log("No PROJECT_TOKEN, so there is no project board to keep in step.");
+    return;
   }
+  const projects = github(REPO as string, commandRunner("gh", { GH_TOKEN: PROJECT_TOKEN }));
+  await syncBoard(projects, api, REPO as string);
+}
+
+async function syncSupport(): Promise<void> {
   const roadmap = roadmapSettings(process.env);
-  if (roadmap) await syncRoadmap(quackback(roadmap), api, REPO as string, roadmap);
-  else console.log("No Quackback settings, so there is no public roadmap to keep in step.");
+  if (!roadmap) {
+    console.log("No Quackback settings, so there is no public roadmap to keep in step.");
+    return;
+  }
+  const support = quackback(roadmap);
+  await syncRoadmap(support, api, REPO as string, roadmap);
+  // The changelog module can be switched off in Quackback; that must not stop the board.
+  await syncChangelog(support, api).catch((error) =>
+    console.log(`::warning::Changelog not synced: ${(error as Error).message}`),
+  );
+}
+
+async function sync(): Promise<void> {
+  // The board and the portal do not depend on each other: a problem with one must not stop the
+  // other.
+  const failures: string[] = [];
+  await syncProjects().catch((error) =>
+    failures.push(`Board (check the rights of PROJECT_TOKEN): ${(error as Error).message}`),
+  );
+  await syncSupport().catch((error) => failures.push(`Portal: ${(error as Error).message}`));
+  if (failures.length > 0) throw new Error(failures.join("\n"));
 }
 
 const command = process.argv[2];

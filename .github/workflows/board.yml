@@ -1,7 +1,7 @@
 name: Board
 # Keeps the issues, the project board and the public roadmap in step (scripts/board.ts).
-# The board needs the secret PROJECT_TOKEN, the roadmap needs Quackback settings, both in the
-# environment "roadmap". Without them only the status labels move.
+# The board needs the secret PROJECT_TOKEN, the roadmap and changelog need Quackback settings, all
+# in the environment "roadmap". Without them only the status labels move.
 on:
   issues:
     types: [opened, reopened, labeled, unlabeled, closed]
@@ -68,6 +68,10 @@ jobs:
       vars.BOARD_SYNC != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      # The published Quackback changelog flows back into the notes of the GitHub release.
+      contents: write
+      issues: write
     environment:
       name: roadmap
       deployment: false

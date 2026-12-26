@@ -1,6 +1,6 @@
 /**
  * Where an issue stands. Its `status: …` label is the one source of truth; the project board and
- * the public roadmap follow it. A closed issue is done.
+ * the public roadmap follow it. An issue closes when its work is merged and is done once released.
  */
 
 export const STAGES = [
@@ -12,6 +12,13 @@ export const STAGES = [
     description: "An idea, wish or bug that waits",
   },
   {
+    column: "Spec",
+    label: "status: spec",
+    color: "c4b5fd",
+    boardColor: "PURPLE",
+    description: "The problem and the behaviour are written and reviewed",
+  },
+  {
     column: "Design",
     label: "status: design",
     color: "f9a8d4",
@@ -19,11 +26,11 @@ export const STAGES = [
     description: "Being drawn in OpenPencil",
   },
   {
-    column: "Spec",
-    label: "status: spec",
-    color: "c4b5fd",
+    column: "Architecture",
+    label: "status: architecture",
+    color: "a5b4fc",
     boardColor: "PURPLE",
-    description: "The specification is written and reviewed",
+    description: "Algorithm, abstraction, security and performance are worked out",
   },
   {
     column: "Ready",
@@ -68,7 +75,7 @@ export const COLUMNS: readonly Column[] = [...STAGES.map((stage) => stage.column
 /** Labels for everything else the pipeline reads. */
 export const OTHER_LABELS = [
   { label: "design: approved", color: "5319e7", description: "The owner approved the design" },
-  { label: "roadmap", color: "0e8a16", description: "Shown on the public roadmap" },
+  { label: "internal", color: "cfd3d7", description: "Not shown on the public roadmap" },
   { label: "hold", color: "b60205", description: "Do not merge automatically" },
   { label: "needs: human", color: "d93f0b", description: "A person has to decide" },
   { label: "found-by: ai", color: "1d76db", description: "Reported by an agent" },
@@ -79,6 +86,9 @@ export const OTHER_LABELS = [
   { label: "bug", color: "d73a4a", description: "Something does not work" },
   { label: "enhancement", color: "a2eeef", description: "A new or better feature" },
 ] as const;
+
+/** Issues with these are internal: the public roadmap and release notes leave them out. */
+export const HIDDEN_LABELS: readonly string[] = ["internal", "live-failure", "security"];
 
 /** Every label the repository needs, for the bootstrap. */
 export const LABELS = [...STAGES, ...OTHER_LABELS].map(({ label, color, description }) => ({
@@ -92,8 +102,13 @@ export const isStatusLabel = (label: string): boolean => label.startsWith("statu
 export const labelOf = (column: Column): string | undefined =>
   STAGES.find((stage) => stage.column === column)?.label;
 
+/** Whether `column` comes before `other` on the board. */
+export const isEarlier = (column: Column, other: Column): boolean =>
+  COLUMNS.indexOf(column) < COLUMNS.indexOf(other);
+
 /** The column of an issue. With several status labels the furthest one counts. */
 export function columnOf(labels: readonly string[], open: boolean): Column {
-  if (!open) return DONE.column;
+  // Merged work is closed, but it is only done once it is released, which removes the label.
+  if (!open && !labels.includes(labelOf("On dev") as string)) return DONE.column;
   return STAGES.findLast((stage) => labels.includes(stage.label))?.column ?? "Backlog";
 }

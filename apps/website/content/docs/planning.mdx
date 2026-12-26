@@ -1,6 +1,6 @@
 ---
-title: Board and roadmap
-description: Where every idea lives, how the project board moves by itself and how users see it.
+title: Board, roadmap and releases
+description: Where every idea lives, how the board moves by itself and what users see.
 ---
 
 Everything that should happen is a GitHub **issue**. Its `status: …` label says where it stands,
@@ -9,18 +9,20 @@ look and nothing to copy by hand.
 
 ## The stages
 
-| Column      | Label                 | An issue moves there when …                         |
-| ----------- | --------------------- | --------------------------------------------------- |
-| Backlog     | `status: backlog`     | it is opened                                        |
-| Design      | `status: design`      | someone starts drawing it in OpenPencil             |
-| Spec        | `status: spec`        | the design is approved, or a spec is up for review  |
-| Ready       | `status: ready`       | its approved spec is merged                         |
-| In progress | `status: in progress` | a draft pull request works on it                    |
-| In review   | `status: review`      | that pull request is ready for review               |
-| On dev      | `status: on dev`      | it is merged into `dev` and being tested            |
-| Done        | (closed)              | `dev` is released to `main`                         |
+| Column       | Label                  | An issue moves there when …                                |
+| ------------ | ---------------------- | ---------------------------------------------------------- |
+| Backlog      | `status: backlog`      | it is opened                                               |
+| Spec         | `status: spec`         | a pull request with its spec is up for review              |
+| Design       | `status: design`       | someone starts drawing it in OpenPencil                    |
+| Architecture | `status: architecture` | the design is approved with the label `design: approved`   |
+| Ready        | `status: ready`        | its approved spec is merged                                |
+| In progress  | `status: in progress`  | a draft pull request works on it                           |
+| In review    | `status: review`       | that pull request is ready for review                      |
+| On dev       | `status: on dev`       | it is merged into `dev`; the issue closes and is tested    |
+| Done         | (closed, no status)    | `dev` is released to `main`                                |
 
-A pull request names its issue with a line `Issue: #12`. A spec names it in its file name,
+A pull request names its issue with `Issue: #12` or `Closes #12`, and merging it closes the
+issue. Write `Refs #12` for only a part of it. A spec names its issue in its file name,
 `specs/0012-….md`. You can also drag a card on the board: the label follows. Whatever changed last
 wins.
 
@@ -30,8 +32,9 @@ Once per repository, after [the setup](/docs/new-app) created the labels and env
 
 1. Create a token that may manage projects.
    - In an organisation:
-     [new fine-grained token](https://github.com/settings/personal-access-tokens/new?name=project-board&expires_in=366&organization_projects=write&issues=read).
-     Choose your organisation as resource owner and this repository under repository access.
+     [new fine-grained token](https://github.com/settings/personal-access-tokens/new?name=project-board&expires_in=366&organization_projects=write&issues=read&contents=read).
+     Choose your organisation as resource owner and this repository under repository access. It
+     needs Projects read and write, Issues and Contents read; some organisations must approve it.
    - In a personal account:
      [new classic token](https://github.com/settings/tokens/new?scopes=project&description=project-board)
      (add `repo` for a private repository).
@@ -43,26 +46,49 @@ It creates the project "`<repository>` board" with all columns, adds every issue
 keeps both in step. Organisations get a board view; in a personal account add it once with
 **+ New view → Board**.
 
-## Public roadmap
+## Releases
 
-[Quackback](https://github.com/QuackbackIO/quackback) is where users propose and vote on ideas.
+A merge into `main` is a release. The workflow **Release** tags `vX.Y.Z`, the version in
+`apps/app/src-tauri/tauri.conf.json`, writes notes from the closed issues of the
+[milestone](https://docs.github.com/issues/using-labels-and-milestones-to-track-work/about-milestones)
+of the same name and closes that milestone. Without a new version nothing happens. When to release
+and which number to take is in
+[CONTRIBUTING.md](https://github.com/mighty-media/mighty-template/blob/dev/CONTRIBUTING.md#releases-and-versions).
 
-- When your team sets a post to **Planned**, it becomes an issue on the board, without the
-  author's name.
-- An issue labelled `roadmap` appears on the public roadmap.
-- The status there follows the issue: **Planned**, **In Progress**, **Complete** (or **Closed**
-  when you close it as not planned). Change the status on GitHub, not in Quackback.
+## The support portal
+
+[Quackback](https://github.com/QuackbackIO/quackback) is where users propose and vote on ideas,
+report bugs and read what is new. The sync keeps it and GitHub in step:
+
+- **Every issue is a post** on the public roadmap, with its stage as status. The sync creates the
+  statuses Backlog to On dev; reorder or hide them in Quackback under its status settings. Issues
+  labelled `internal`, `security` or `live-failure` stay private to GitHub.
+- **Planned feedback becomes an issue.** When your team sets a user's post to **Planned**, it
+  appears on the board, without the author's name. The post keeps saying Planned while the issue
+  waits in the backlog.
+- **Releases are changelog entries.** Each release becomes a draft, linked to the posts of its
+  issues, so that their voters hear about it. Edit and publish it in Quackback; the published text
+  replaces the notes of the GitHub release.
+
+Change stages on GitHub (labels or board), not in Quackback: the sync overwrites them.
 
 To connect it, run Quackback (self-hosting is free; the free cloud plan works too), create a board
-for requests and an API key, and add to the environment `roadmap`:
+for requests and an API key that may manage feedback, statuses and the changelog, and add to the
+environment `roadmap`:
 
 | Name                | Kind     | Value                                   |
 | ------------------- | -------- | --------------------------------------- |
-| `QUACKBACK_URL`     | variable | `https://ideas.your-domain.com`         |
+| `QUACKBACK_URL`     | variable | `https://support.your-domain.com`       |
 | `QUACKBACK_BOARD`   | variable | the board's short name, e.g. `features` |
 | `QUACKBACK_API_KEY` | secret   | the API key (starts with `qb_`)         |
 
 Do not switch on Quackback's own GitHub integration as well, or every request is created twice.
+
+### One door for users
+
+Once the portal runs, run `bun run bootstrap` again. It closes GitHub issues to the public
+(**Settings → General → Features → Issues → Collaborators only**), so users bring everything to
+the portal and the team turns it into issues. Security reports stay private through GitHub.
 
 ## Switch it off
 

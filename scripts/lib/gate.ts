@@ -12,8 +12,8 @@ export interface GateInput {
 
 export const SECTIONS = [
   "Problem",
-  "Design",
   "Behaviour",
+  "Design",
   "Algorithm",
   "Abstraction",
   "Security",

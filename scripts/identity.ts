@@ -1,6 +1,9 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
 import { accessibleShade } from "./lib/color.ts";
 
+/** The template's support portal; a new app gets `support.<its domain>`. */
+const SUPPORT = "https://support.mighty-media.org";
+
 // The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
 const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];
 const DARK = ["#19191c", "#222226"];
@@ -55,7 +58,11 @@ export function rewrites(
   previousColor: string,
 ): Record<string, (text: string) => string> {
   const recolor = (text: string) => text.replaceAll(previousColor, to.color);
+  const resupport = (text: string) => text.replaceAll(SUPPORT, `https://support.${to.domain}`);
   return {
+    "README.md": resupport,
+    "CONTRIBUTING.md": resupport,
+    ".github/ISSUE_TEMPLATE/config.yml": resupport,
     "app.config.json": (text) =>
       json(text, (v) => {
         Object.assign(v, {

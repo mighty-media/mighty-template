@@ -79,6 +79,9 @@ decision and its reason as a comment at the code.
 
 - The backend is Appwrite. Use what Appwrite offers; anything else needs a written reason and the
   owner's approval.
+- Reach Appwrite only through its official SDKs: `appwrite` in the app, `node-appwrite` in
+  scripts, the `appwrite` crate in Rust. No hand-written calls to its API. Where an SDK cannot do
+  what is needed, a comment at the code says why.
 - `packages/core`: pure TypeScript, imports nothing. `data` and `platform`: no React.
 - UI never writes SQL or calls the backend directly. It uses `packages/data`.
 - Server code is Rust in `functions/`. It takes the user only from `x-appwrite-user-id` and scopes

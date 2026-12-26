@@ -74,7 +74,10 @@ export class DocumentStore {
     return resolveDocument(await this.history(documentId));
   }
 
-  /** All documents of one kind that are not deleted, newest first. */
+  /**
+   * All documents of one kind that are not deleted, most recently created first. Not by last edit:
+   * a note must not jump around in the list while someone is typing in it.
+   */
   async list(kind: string): Promise<DocumentState[]> {
     const rows = await this.db.query<Row>(
       "SELECT * FROM versions WHERE kind = ? AND owner_id = ?",
@@ -86,10 +89,11 @@ export class DocumentStore {
       if (list) list.push(version);
       else byDocument.set(version.documentId, [version]);
     }
+    const createdAt = (versions: Version[]) => Math.min(...versions.map((v) => v.createdAt));
     return [...byDocument.values()]
+      .sort((a, b) => createdAt(b) - createdAt(a))
       .map((versions) => resolveDocument(versions))
-      .filter((state): state is DocumentState => state !== null && !state.current.deleted)
-      .sort((a, b) => compareVersions(a.current, b.current));
+      .filter((state): state is DocumentState => state !== null && !state.current.deleted);
   }
 
   /** Writes a new version on top of the current one and settles any open conflict. */

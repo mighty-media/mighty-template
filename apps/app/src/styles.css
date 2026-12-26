@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import "@repo/ui/styles.css";
+
+body {
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Keep content clear of notches and home indicators on phones. */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}

@@ -17,3 +17,5 @@ test-results/
 *.p12
 *.mobileprovision
 apps/app/src-tauri/gen/
+apps/app/public/sw.js
+apps/app/src-tauri/target/

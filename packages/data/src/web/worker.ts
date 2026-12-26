@@ -4,15 +4,27 @@ import type { Request, Response } from "./protocol.ts";
 
 async function open(): Promise<{ db: Database; persistent: boolean }> {
   const sqlite = await sqlite3InitModule();
-  try {
-    // The "SAH pool" VFS needs no cross-origin isolation headers, so any static host works.
-    const pool = await sqlite.installOpfsSAHPoolVfs({ name: "app" });
-    return { db: new pool.OpfsSAHPoolDb("/app.sqlite"), persistent: true };
-  } catch (error) {
-    // Some private browsing modes have no OPFS. The app still works for this session.
-    console.warn("Persistent storage unavailable, using memory", error);
-    return { db: new sqlite.oo1.DB(":memory:"), persistent: false };
+  let failure: unknown;
+  // After a leader tab closes, the browser may need a moment to release its file handles.
+  // Giving up too early would silently continue with an empty in-memory database.
+  for (let attempt = 0; attempt < 50; attempt++) {
+    try {
+      // The "SAH pool" VFS needs no cross-origin isolation headers, so any static host works.
+      const pool = await sqlite.installOpfsSAHPoolVfs({
+        name: "app",
+        forceReinitIfPreviouslyFailed: true,
+      });
+      return { db: new pool.OpfsSAHPoolDb("/app.sqlite"), persistent: true };
+    } catch (error) {
+      failure = error;
+      // Without OPFS access there is nothing to wait for.
+      if (!navigator.storage?.getDirectory || (error as Error).name === "SecurityError") break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
+  // Some private browsing modes have no OPFS. The app still works for this session.
+  console.warn("Persistent storage unavailable, using memory", failure);
+  return { db: new sqlite.oo1.DB(":memory:"), persistent: false };
 }
 
 function run(db: Database, request: Request): unknown[] {

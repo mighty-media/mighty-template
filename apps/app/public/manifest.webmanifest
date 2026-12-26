@@ -1,0 +1,9 @@
+{
+  "name": "Mighty Template",
+  "short_name": "Mighty",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#e4386b",
+  "background_color": "#19191c",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

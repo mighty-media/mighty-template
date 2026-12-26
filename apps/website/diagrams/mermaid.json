@@ -1,0 +1,21 @@
+{
+  "theme": "base",
+  "htmlLabels": false,
+  "flowchart": {
+    "htmlLabels": false,
+    "useMaxWidth": false,
+    "nodeSpacing": 28,
+    "rankSpacing": 24,
+    "padding": 10,
+    "wrappingWidth": 260
+  },
+  "themeVariables": {
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "fontSize": "15px",
+    "lineColor": "#8b8b93",
+    "primaryTextColor": "#18181b",
+    "edgeLabelBackground": "#f4f4f5"
+  },
+  "themeCSS": ".person polygon,.person rect,.person path{fill:#fde68a;stroke:#b45309} .agent rect,.agent path{fill:#ddd6fe;stroke:#6d28d9} .review rect,.review path{fill:#fbcfe8;stroke:#be185d} .auto polygon,.auto rect,.auto path{fill:#bae6fd;stroke:#0369a1} .stop rect,.stop path{fill:#f4f4f5;stroke:#71717a;stroke-dasharray:5 4} .node text,.node tspan,.edgeLabel text,.edgeLabel tspan{fill:#18181b} .edgeLabel rect,.edgeLabel .label rect,.labelBkg{fill:#f4f4f5;opacity:1;background:#f4f4f5} .edgeLabel{background-color:#f4f4f5}",
+  "look": "classic"
+}

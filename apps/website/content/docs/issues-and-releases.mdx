@@ -9,35 +9,16 @@ the public roadmap follow that label. Setting them up and connecting the support
 
 ## The way of an issue
 
-<Flow>
-  <FlowStep title="Backlog" by="auto">
-    Every new issue starts here.
-  </FlowStep>
-  <FlowStep title="Spec" by="auto">
-    A pull request with its spec is open.
-  </FlowStep>
-  <FlowStep title="Design" by="person">
-    Someone starts drawing and sets `status: design`. Only for visible changes.
-  </FlowStep>
-  <FlowStep title="Architecture" by="person">
-    The owner approves the design with `design: approved`; the card moves by itself.
-  </FlowStep>
-  <FlowStep title="Ready" by="auto">
-    The approved spec is merged.
-  </FlowStep>
-  <FlowStep title="In progress" by="auto">
-    A draft pull request works on it.
-  </FlowStep>
-  <FlowStep title="In review" by="auto" otherwise="Closed without a merge, the issue goes back to Ready.">
-    The pull request is ready for review.
-  </FlowStep>
-  <FlowStep title="On dev" by="auto" otherwise="Named only with Refs #12, the issue stays open and In progress.">
-    Merged. The issue closes and waits, tested, for the release. Reopening it sends it back to Ready.
-  </FlowStep>
-  <FlowStep title="Done" by="auto">
-    Released. A comment names the commit.
-  </FlowStep>
-</Flow>
+![Colours: amber is a person, violet an AI agent, pink the AI review, blue automatic, dashed grey stops or waits](/diagrams/legend.svg)
+
+![An issue goes from Backlog over Spec, Design, Architecture, Ready, In progress, In review and On dev to Done; fixes skip the three thinking columns](/diagrams/issue.svg)
+
+- **Spec:** a pull request with the spec is open. **Ready:** that spec is merged.
+- **Design:** someone sets `status: design`. **Architecture:** the owner sets `design: approved`.
+- **In progress** is a draft pull request, **In review** one that is ready.
+- **On dev:** merged and closed, waiting for the release. Reopening sends it back to Ready. Named only
+  with `Refs #12`, the issue stays open and In progress.
+- **Done:** released, with a comment that names the commit.
 
 Fixes, docs and chores skip Spec, Design and Architecture. You can also drag a card: the label
 follows, and whatever changed last wins. The labels move as soon as something happens; the board
@@ -50,24 +31,10 @@ contain; an idea without a planned release has none. Its description is the stor
 for users. What follows a line `---` is left out of the
 release notes. It is not private: anyone who sees the repository can read the whole description.
 
-<Flow>
-  <FlowStep title="Plan the milestone" by="person">
-    Name it `x.y.z`, add its issues and write the story.
-  </FlowStep>
-  <FlowStep title="Every issue is On dev" by="person" otherwise="Move the unfinished issue to the next milestone.">
-    Set the same version in `tauri.conf.json` and `Cargo.toml`.
-  </FlowStep>
-  <FlowStep title="Release pull request" by="auto">
-    Opens after green live tests and shows the notes.
-  </FlowStep>
-  <FlowStep title="An owner merges it" by="person">
-    The one decision that brings changes to your users.
-  </FlowStep>
-  <FlowStep title="Release" by="auto" otherwise="Without a new version nothing is released.">
-    Tag `vX.Y.Z`, notes on GitHub, the entry in the portal's changelog, container images. The
-    milestone closes once none of its issues is open.
-  </FlowStep>
-</Flow>
+![A milestone is planned, its issues reach dev, a release pull request opens, an owner merges it and the release is published](/diagrams/release.svg)
+
+The version goes into `tauri.conf.json` and `Cargo.toml`; without a new version nothing is released.
+The milestone closes once none of its issues is open.
 
 Which number to take is in
 [`CONTRIBUTING.md`](https://github.com/mighty-media/mighty-template/blob/dev/CONTRIBUTING.md#releases-and-versions).

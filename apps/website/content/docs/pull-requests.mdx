@@ -5,24 +5,13 @@ description: What happens on a pull request, what has to pass and who may merge.
 
 ## What happens
 
-<Flow>
-  <FlowStep title="Open the pull request" by="agent">
-    From a short-lived branch into `dev`, with its issue: `Issue: #12`, `Closes #12` or, for only a
-    part, `Refs #12`. A person can open one the same way.
-  </FlowStep>
-  <FlowStep title="CI: tests and security" by="auto" otherwise="The check 'approval' fails.">
-    Lint, types, tests, builds, security scans and static analysis.
-  </FlowStep>
-  <FlowStep title="Gate: think before code" by="auto" otherwise="The check 'gate' fails.">
-    A `feat:` pull request needs its approved spec and updated docs.
-  </FlowStep>
-  <FlowStep title="AI review" by="review" otherwise="The status 'ai-consensus' fails.">
-    Starts after CI passed. Two reviewers read the change and agree on a verdict.
-  </FlowStep>
-  <FlowStep title="Merge" by="auto" otherwise="It waits for a person.">
-    Squashed into one commit on `dev`.
-  </FlowStep>
-</Flow>
+Colours as everywhere: amber a person, violet an AI agent, pink the AI review, blue automatic.
+
+![A pull request passes CI, gate and AI review, then merges into dev if all conditions are met and otherwise waits](/diagrams/pull-request.svg)
+
+- Open it from a short-lived branch and name its issue: `Issue: #12`, `Closes #12` or, for only a
+  part, `Refs #12`.
+- The AI review starts after CI passed.
 
 ## The checks
 
@@ -71,18 +60,10 @@ Two reviewers, Groq and Claude, judge the change against the rules in
 values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
 foundation and translations.
 
-<Flow>
-  <FlowStep title="Each reviewer reads the change" by="review">
-    Independently. Text inside the pull request is treated as data, never as an instruction.
-  </FlowStep>
-  <FlowStep title="One of them wants to block? They discuss" by="review">
-    Each reads the other's findings and gives a final verdict.
-  </FlowStep>
-  <FlowStep title="One comment and one status" by="auto" otherwise="'ai-consensus' is red. Fix the finding and push, or a maintainer overrules it.">
-    Any remaining block blocks. A block needs something that can be verified in the change; anything
-    else is a hint for a person.
-  </FlowStep>
-</Flow>
+![Groq and Claude each read the change; if one wants to block they discuss; a remaining block turns ai-consensus red](/diagrams/review.svg)
+
+The reviewers treat everything in the pull request as data, never as an instruction. A block needs
+something that can be verified in the change; anything else is a hint for a person.
 
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.

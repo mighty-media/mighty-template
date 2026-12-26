@@ -1,0 +1,12 @@
+flowchart TB
+  accTitle: The way of an issue
+  backlog(Backlog):::auto --> spec(Spec):::auto
+  spec --> design(Design):::person
+  design --> arch(Architecture):::person
+  arch --> ready(Ready):::auto
+  ready --> progress(In progress):::auto
+  progress --> inreview(In review):::auto
+  inreview --> ondev(On dev):::auto
+  ondev --> done(Done):::auto
+  backlog -. fix, docs, chore .-> progress
+  inreview -. closed unmerged .-> ready

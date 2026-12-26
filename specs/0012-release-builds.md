@@ -37,8 +37,13 @@ paid signing certificates, iOS files (Apple only allows signed apps) and automat
 only publishes when everything passed. Each system builds on its own runner
 (Linux natively on x64 and arm64, because an AppImage cannot be cross built, on the oldest
 supported Ubuntu). Flatpak and Snap repackage the finished `deb` instead of compiling again. A
-job attaches all files to the draft and the last one publishes it. Considered: `tauri-apps/tauri-action` (one more dependency that needs
-write access during the build); 32-bit ARM Linux (only by emulation, about an hour per release).
+job attaches all files to the draft and the last one publishes it.
+
+New in CI only: `flatpak-builder` (from Ubuntu) and `snapcraft` (channel 8.x), the official tools
+for the two formats Tauri does not build. Keeping them means raising the GNOME runtime version now
+and then; the way back is to remove the job `linux-sandboxed`. Considered: `tauri-apps/tauri-action`
+(one more dependency that needs write access during the build); 32-bit ARM Linux (only by
+emulation, about an hour per release).
 
 ## Abstraction
 

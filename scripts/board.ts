@@ -19,7 +19,7 @@ const api = github(REPO);
 
 interface Event {
   action: string;
-  issue: { number: number; labels: { name: string }[] };
+  issue: { number: number; state_reason: string | null; labels: { name: string }[] };
   label?: { name: string };
   pull_request: {
     number: number;
@@ -60,6 +60,7 @@ async function moves(): Promise<Move[]> {
       number: event.issue.number,
       labels: event.issue.labels.map((label) => label.name),
       added: event.label?.name,
+      reason: event.issue.state_reason,
     });
   }
   const pull = event.pull_request;

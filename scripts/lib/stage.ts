@@ -20,6 +20,8 @@ export interface IssueEvent {
   readonly labels: readonly string[];
   /** The label added by a `labeled` event. */
   readonly added?: string;
+  /** Why a closed issue was closed. */
+  readonly reason?: string | null;
 }
 
 export interface PullEvent {
@@ -74,6 +76,15 @@ export function onIssue(event: IssueEvent): Move[] {
   }
   if (event.action === "opened" || event.action === "reopened") {
     return statuses.length === 0 ? move("Backlog") : [];
+  }
+  // With dev as the default branch, GitHub itself closes what a pull request names with "Closes".
+  // Closed while being built means merged: it waits on dev like the work this pipeline closes.
+  if (event.action === "closed") {
+    const stage = columnOf(event.labels, true);
+    const built = stage === "In progress" || stage === "In review";
+    return built && event.reason === "completed"
+      ? [{ issue: event.number, column: "On dev", close: true }]
+      : [];
   }
   if (event.action !== "labeled" || !event.added) return [];
   if (event.added === "design: approved") {

@@ -68,6 +68,16 @@ describe("stage rules", () => {
     expect(onIssue({ action: "closed", number: 3, labels })).toEqual([]);
   });
 
+  test("work that GitHub closes on merge waits on dev too", () => {
+    const closed = (labels: string[], reason = "completed") =>
+      onIssue({ action: "closed", number: 4, labels, reason });
+    const onDev = [{ issue: 4, column: "On dev" as const, close: true as const }];
+    expect(closed(["status: review"])).toEqual(onDev);
+    expect(closed(["status: in progress"])).toEqual(onDev);
+    expect(closed(["status: backlog"])).toEqual([]);
+    expect(closed(["status: review"], "not_planned")).toEqual([]);
+  });
+
   const pull = (event: Partial<PullEvent>): PullEvent => ({
     action: "opened",
     draft: false,

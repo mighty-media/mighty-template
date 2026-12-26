@@ -4,6 +4,6 @@ flowchart TB
   plan(Plan the milestone:<br/>issues and story):::person --> all(All issues On dev,<br/>set the version):::person
   all --> pr(Release pull request<br/>with the notes):::auto
   pr --> merge(An owner merges it):::person
-  merge --> rel(Tag, notes, changelog,<br/>container images):::auto
+  merge --> rel(Tag, notes, changelog,<br/>images and apps):::auto
   merge --> sync(dev is brought<br/>level with main):::auto
   all -. an issue is not ready .-> next(Move it to the next milestone):::stop

@@ -64,6 +64,9 @@ choose **Unstack** in the stack menu at the top of the pull request.
 - **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
   time. `1.0.0` is the first release for real users of an app made from this template; after that,
   `x` changes when something breaks for those users or their data.
+- **Draft first:** a release builds the images and the apps for Linux, Windows, macOS and Android,
+  tests each, and becomes public only when all passed
+  ([downloads](apps/website/content/docs/native.mdx)). If a job fails, use **Re-run failed jobs**.
 - **What a release does:** a tag and notes on GitHub (the story, what is new and what is fixed),
   an entry in the portal's changelog made from them, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.

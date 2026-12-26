@@ -24,6 +24,53 @@ Test on real phones early: start time, typing with the keyboard open, scrolling 
 restarting after the system closed the app. If Tauri fails there, Capacitor is the fallback. It
 needs a new driver in `packages/data` and a new adapter in `packages/platform`; the rest stays.
 
+## 📦 Downloads
+
+Every release on GitHub carries these files, plus `SHA256SUMS` to check them. The release stays a
+hidden draft until each file has been installed and started on its system.
+
+| System              | Processor                          | Files                                                  |
+| ------------------- | ---------------------------------- | ------------------------------------------------------ |
+| Linux               | x86 64-bit (`x64`), ARM (`arm64`)  | `deb`, `rpm`, `AppImage`, `flatpak`, `snap`            |
+| Windows             | `x64`, `arm64`, 32-bit (`x86`)     | `-setup.exe`, `msi`                                    |
+| macOS               | Intel and Apple chips in one file  | `dmg`                                                  |
+| Android             | all, in one file                   | `apk` to install, `aab` for Google Play                |
+
+`deb` is for Debian and Ubuntu, `rpm` for Fedora and openSUSE, the `AppImage` runs without
+installing. A Snap from a file is installed with `sudo snap install --dangerous <file>`, a Flatpak
+with `flatpak install --user <file>`.
+
+| Test before the release                          | Files                             |
+| ------------------------------------------------ | --------------------------------- |
+| Installed, clicked through, saved and restarted  | `deb`, `AppImage`, `exe`, `msi`   |
+| The same, on an x86-64 emulator                  | `apk`                             |
+| Installed and started                            | `rpm`, `flatpak`, `snap`, `dmg`   |
+| Not tested                                       | `aab`, and the `apk` on ARM phones |
+
+Not built: iPhone and iPad (Apple only allows signed apps), 32-bit ARM and RISC-V Linux.
+
+To get the files without a release, start **App builds** under **Actions** and download them from
+the finished run.
+
+### Signing
+
+The desktop files are not signed with a paid certificate, so the system warns once:
+
+- **Windows:** "Windows protected your PC". Choose **More info → Run anyway**.
+- **macOS:** open the app once, then allow it under **System Settings → Privacy & Security →
+  Open Anyway**.
+
+Android only installs signed apps. The key costs nothing. Make it once and **keep a copy**: an
+update signed with another key cannot be installed over the old app.
+
+```bash
+keytool -genkey -v -keystore upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload
+base64 -w0 upload.jks    # on a Mac: base64 -i upload.jks
+```
+
+In the repository under **Settings → Environments → production**, add the secrets
+`ANDROID_KEYSTORE` (the base64 text) and `ANDROID_KEYSTORE_PASSWORD`.
+
 ## 🏪 Stores
 
 `apps/app/fastlane` uploads builds that Tauri produced. See the `Fastfile` for the variables it

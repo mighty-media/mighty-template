@@ -170,6 +170,16 @@ jobs:
             --rev 8c4b34f51b45f5cf08013366d703de464ab871d1 --locked
           msedgedriver-tool.exe
           cygpath -w "$PWD" >>"$GITHUB_PATH"
+      # Since WebView2 150 an elevated process, as everything on these runners is, ignores the
+      # debugging port that the Edge driver passes in the environment. The machine policy still
+      # counts (MicrosoftEdge/WebView2Feedback#5645). Only ever on this throwaway runner.
+      - name: Let the driver reach the webview
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name 'app.exe' -Value '--remote-debugging-port=0'
       - run: cargo install tauri-driver --version 2.2.0 --locked
       - run: bun install --frozen-lockfile
       - name: Build the app

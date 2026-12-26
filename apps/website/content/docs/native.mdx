@@ -69,7 +69,8 @@ base64 -w0 upload.jks    # on a Mac: base64 -i upload.jks
 ```
 
 In the repository under **Settings → Environments → production**, add the secrets
-`ANDROID_KEYSTORE` (the base64 text) and `ANDROID_KEYSTORE_PASSWORD`.
+`ANDROID_KEYSTORE` (the base64 text) and `ANDROID_KEYSTORE_PASSWORD`. Without them a release has
+no Android files, and its notes do not offer any.
 
 ## 🏪 Stores
 
@@ -161,6 +162,8 @@ them to reach everyone; while the app has never been published, set `PLAY_RELEAS
 `draft`.
 
 ### Not served
+
+As of December 2026:
 
 - **F-Droid's own catalogue** builds from source. Submit the app once with a merge request to
   [fdroiddata](https://gitlab.com/fdroid/fdroiddata); afterwards it can follow the tags.

@@ -8,6 +8,8 @@ export interface Couple {
 
 const COLUMNS = 4;
 const UNDERLINE = /^:?-+:?$/;
+/** One word, as an `Unchanged:` line names it. */
+const NAME = /^\w+$/;
 
 const paths = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(([, path]) => path as string);
 
@@ -33,8 +35,10 @@ export function parseTogether(text: string): Couple[] {
     const [name = "", when = "", change = ""] = cells;
     const couple = { name, when: paths(when), change: paths(change) };
     const whole = line.endsWith("|") && cells.length === COLUMNS;
-    if (!whole || !couple.when.length || !couple.change.length) {
-      throw new Error(`TOGETHER.md: the row "${name}" needs ${COLUMNS} cells and paths.`);
+    if (!whole || !NAME.test(name) || !couple.when.length || !couple.change.length) {
+      throw new Error(
+        `TOGETHER.md: the row "${name}" needs a one-word name, ${COLUMNS} cells and paths.`,
+      );
     }
     return couple;
   });

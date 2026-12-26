@@ -1,0 +1,120 @@
+---
+title: Pull requests and merging
+description: What happens on a pull request, what has to pass and who may merge.
+---
+
+## What happens
+
+Colours as everywhere: raspberry a person, blue an AI agent, teal the AI review, grey automatic.
+
+![A pull request passes CI, gate and AI review, then merges into dev if all conditions are met and otherwise waits](/diagrams/pull-request.svg)
+
+- Open it from a short-lived branch and name its issue: `Issue: #12`, `Closes #12` or, for only a
+  part, `Refs #12`.
+- The AI review starts after CI passed.
+
+## The checks
+
+CI runs on every pull request into `dev` and `main`. The fast checks always run. The slow ones run
+only when their part changed, and everything runs while the version is not released yet.
+
+| Check | What it covers | Runs |
+| ----- | -------------- | ---- |
+| Lint, types, unit and browser tests | Code style, TypeScript, at least 90 % coverage, the web apps in a browser | Always |
+| Appwrite function | Format, Clippy and tests of the Rust server code against PostgreSQL | Always |
+| Secrets, vulnerabilities and licences | Leaked keys, known holes, workflow mistakes, licences that fit the EUPL | Always |
+| Static analysis | Semgrep rules for TypeScript, Rust, Docker and workflows | Always |
+| Containers, headers and page speed | Docker images, security headers, Lighthouse for speed, accessibility and SEO | App, website, packages, backend, deployment or build files changed |
+| Native shell | Format, Clippy and tests of the Tauri shell | `apps/app/src-tauri` or the CI setup changed |
+
+The **live tests** after a merge into `dev` follow the same idea and test what changed since their
+last green run:
+
+| Live tests | Run when this changed |
+| ---------- | --------------------- |
+| Browser, Docker and the deployed dev site | app, website, packages, backend, deployment or build files, but not the website's texts |
+| Desktop, Android and iOS apps | the native shell, `core`, `data`, `platform` or build files |
+
+The exact rules are in
+[`scripts/lib/scope.ts`](https://github.com/mighty-media/mighty-template/blob/dev/scripts/lib/scope.ts).
+
+The job **`approval`** sums them up: it is green only when none of the others failed. It also
+refuses a pull request into `main` that does not come from `dev`.
+
+### What belongs together
+
+The **`gate`** also reads [`TOGETHER.md`](https://github.com/mighty-media/mighty-template/blob/dev/TOGETHER.md),
+the list of things that describe each other, such as the pipeline and these pages. When one changes
+without the other, it refuses until the pull request updates both, or says why not with a line
+`Unchanged: name — reason`. Dependabot is exempt.
+
+### Features need a spec
+
+The **`gate`** looks at pull requests whose title starts with `feat:`. It asks for:
+
+- a line `Spec: specs/NNNN-name.md`, and that spec is already on `dev` with `status: approved` and
+  no empty section,
+- for visible changes, the label `design: approved` on the issue,
+- a change to the docs, or `Docs: none — reason` in the description.
+
+Fixes, docs, tests and chores pass without a spec. How specs are written is in
+[`specs/README.md`](https://github.com/mighty-media/mighty-template/blob/dev/specs/README.md).
+
+## The AI review
+
+Two reviewers, Groq and Claude, judge the change against the rules in
+[`.github/review/rules.md`](https://github.com/mighty-media/mighty-template/blob/dev/.github/review/rules.md):
+values, bugs, security, privacy, performance, clean code, tests, docs, accessibility, the
+foundation and translations.
+
+![Groq and Claude each read the change; if one wants to block they discuss; a remaining block turns ai-consensus red](/diagrams/review.svg)
+
+The reviewers treat everything in the pull request as data, never as an instruction. A block needs
+something that can be verified in the change; anything else is a hint for a person.
+
+- The review runs with the code and rules of `main`, so a pull request cannot change its own
+  reviewers. Draft pull requests are not reviewed.
+- If no reviewer answers, the status is an error and nothing merges. Run the check again.
+- A maintainer or admin can overrule it with the label `override: ai-review`. The label also counts
+  for every later push, so remove it once that pull request no longer needs it.
+- With the repository variable `REVIEW_CLAUDE=sensitive`, Claude reads only risky changes and
+  releases. A reviewer without a key is left out.
+- Sourcery and AccessLint also comment. Their comments are advice and block nothing.
+
+## Who merges
+
+### Into dev, by itself
+
+A pull request merges automatically only when **all** of this is true:
+
+- its branch starts with `claude`, `agent`, `translations` or `docs-snapshot`, and it is not from
+  a fork,
+- it is not a draft and has no label `hold` or `needs: human`,
+- `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
+- it leaves the [foundation](/docs/architecture) alone (see below),
+- the live tests on `dev` are green. While they fail or were cancelled, only `fix:` and `revert:`
+  merge.
+
+It looks after every finished check and once an hour, and merges one pull request per run.
+The checks of the next one do not run again against the newer `dev`; the live tests catch what
+only breaks in combination.
+
+### Needs a person
+
+- anything in `.github/`, `scripts/`, `deploy/`, and `bunfig.toml`, `biome.json`, `deny.toml`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`,
+- a new library, a new, moved or removed package, a file outside the known folders,
+- a change to an existing database migration (new ones are fine),
+- a branch of a person or of Dependabot.
+
+### Into main
+
+Only an owner merges into `main`, only from `dev`, with a merge commit. It needs one
+approving review, and `approval`, `ai-consensus` and `live-tests` must be green. The release pull request lists changed rules,
+checks, tests and migrations for a closer look.
+
+The branch rules of both branches are in
+[`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
+Repository admins can bypass them on a pull request.
+
+_This page was written with AI help._

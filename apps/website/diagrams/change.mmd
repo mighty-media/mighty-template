@@ -1,0 +1,15 @@
+flowchart TB
+  accTitle: How a change happens
+  accDescr: An idea is thought through, built on a branch, tested, reviewed by AI, merged into dev, tested live and released when an owner merges into main.
+  idea(Idea, wish or bug):::person --> think(Spec and design<br/>features only):::person
+  think --> build(Built on its own branch):::agent
+  build --> checks(Pull request into dev:<br/>tests and gate):::auto
+  checks --> review(AI review):::review
+  review --> dev(Merge into dev):::auto
+  dev --> live(Live tests on dev):::auto
+  live --> pr(Release pull request):::auto
+  pr --> main(An owner merges into main):::person
+  main --> release(Release):::auto
+  checks -. fails .-> fix(Author fixes):::stop
+  review -. blocks .-> fix
+  live -. fails .-> red(Only fix and revert merge):::stop

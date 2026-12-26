@@ -429,7 +429,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
             [Environment]::GetEnvironmentVariable('Path', 'User')
-          wingetcreate --version
+          wingetcreate info
           exit $LASTEXITCODE
       - if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
         name: Open the pull request at microsoft/winget-pkgs

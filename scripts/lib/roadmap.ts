@@ -46,7 +46,7 @@ const MAX_QUOTE = 2000;
 const MAX_TITLE = 200;
 const MARKER = /<!-- roadmap-post: (post_[0-9a-z]+) -->/;
 const BUILDING: readonly Column[] = ["In progress", "In review", "On dev"];
-const slugOf = (column: Column) => column.toLowerCase().replaceAll(" ", "_");
+const slugOf = (column: Column) => column.toLowerCase().replace(/ /g, "_");
 
 export function roadmapSettings(env: Record<string, string | undefined>): RoadmapSettings | null {
   const { QUACKBACK_URL: url, QUACKBACK_API_KEY: key, QUACKBACK_BOARD: board } = env;
@@ -184,7 +184,7 @@ export async function syncRoadmap(
   settings: RoadmapSettings,
 ): Promise<void> {
   const statuses = new Map(
-    (await api.statuses()).map((status) => [status.slug.replaceAll("-", "_"), status.id]),
+    (await api.statuses()).map((status) => [status.slug.replace(/-/g, "_"), status.id]),
   );
   await addStageStatuses(api, statuses);
   const statusId = (...slugs: readonly string[]) => {

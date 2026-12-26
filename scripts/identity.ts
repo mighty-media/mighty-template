@@ -2,7 +2,7 @@
 import { accessibleShade } from "./lib/color.ts";
 
 /** The template's support portal; a new app gets `support.<its domain>`. */
-const SUPPORT = "https://support.mighty-media.org";
+const SUPPORT = /https:\/\/support\.mighty-media\.org/g;
 
 // The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
 const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];
@@ -58,7 +58,7 @@ export function rewrites(
   previousColor: string,
 ): Record<string, (text: string) => string> {
   const recolor = (text: string) => text.replaceAll(previousColor, to.color);
-  const resupport = (text: string) => text.replaceAll(SUPPORT, `https://support.${to.domain}`);
+  const resupport = (text: string) => text.replace(SUPPORT, `https://support.${to.domain}`);
   return {
     "README.md": resupport,
     "CONTRIBUTING.md": resupport,

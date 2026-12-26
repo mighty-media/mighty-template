@@ -9,7 +9,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { type App, assetNames, EXTENSIONS, flatpak, snap } from "./lib/packaging.ts";
+import { type App, assetNames, EXTENSIONS, flatpak, isFinished, snap } from "./lib/packaging.ts";
 
 const root = new URL("..", import.meta.url);
 const tauri = await Bun.file(new URL("apps/app/src-tauri/tauri.conf.json", root)).json();
@@ -25,8 +25,7 @@ const [command, ...args] = process.argv.slice(2);
 if (command === "collect" && args.length === 4) {
   const [platform, arch, from, to] = args as [string, string, string, string];
   const found = new Glob(`**/*.{${EXTENSIONS.join(",")}}`).scanSync(from);
-  // The unpacked AppImage lies next to the finished one and holds files of its own.
-  const files = [...found].filter((file) => !file.includes(".AppDir"));
+  const files = [...found].filter(isFinished);
   await mkdir(to, { recursive: true });
   for (const [file, name] of assetNames(app, platform, arch, files)) {
     await copyFile(join(from, file), join(to, name));

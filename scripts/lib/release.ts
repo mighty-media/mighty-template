@@ -11,6 +11,7 @@ import { HIDDEN_LABELS } from "./stages.ts";
 interface Milestone {
   readonly number: number;
   readonly title: string;
+  readonly state: "open" | "closed";
   readonly open_issues: number;
   readonly description: string | null;
 }
@@ -135,7 +136,7 @@ interface Draft {
 
 /** A draft has no tag yet, so GitHub only finds it in the list. */
 async function findDraft(github: GitHub, tag: string): Promise<Draft | undefined> {
-  const releases = await github.get<Draft[]>("releases?per_page=30");
+  const releases = await github.all<Draft>("releases");
   return releases.find((release) => release.draft && release.tag_name === tag);
 }
 
@@ -172,12 +173,14 @@ export async function draftRelease(
 /** Makes the tested draft public and closes its finished milestone. */
 export async function publishRelease(github: GitHub, version: string): Promise<void> {
   const tag = tagOf(version);
-  if (await exists(github, tag)) return;
-  const draft = await findDraft(github, tag);
-  if (!draft) throw new Error(`There is no draft of ${tag} to publish`);
-  await github.send("PATCH", `releases/${draft.id}`, { draft: false, make_latest: "true" });
+  if (!(await exists(github, tag))) {
+    const draft = await findDraft(github, tag);
+    if (!draft) throw new Error(`There is no draft of ${tag} to publish`);
+    await github.send("PATCH", `releases/${draft.id}`, { draft: false, make_latest: "true" });
+  }
+  // Also when the release is already public: an earlier run may have stopped in between.
   const { milestone } = await notesFor(github, version);
-  if (milestone && milestone.open_issues === 0) {
+  if (milestone?.state === "open" && milestone.open_issues === 0) {
     await github.send("PATCH", `milestones/${milestone.number}`, { state: "closed" });
   }
 }

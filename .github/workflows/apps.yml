@@ -1,8 +1,8 @@
 name: App builds
 # Every download of the apps: Linux, Windows, macOS and Android, each built and then installed and
-# started on its system (specs/0012). The release calls
-# it; a change to the builds is tried in its pull request; and it can be started by hand to get
-# files without a release. It uses no secrets and may only read.
+# started on its system (specs/0012). The release calls it; a change to the builds, the native
+# shell or the tests of the files is tried in its pull request; and it can be started by hand to
+# get files without a release. It uses no secrets and may only read.
 on:
   workflow_call:
   workflow_dispatch:
@@ -13,6 +13,11 @@ on:
       - scripts/package-app.ts
       - scripts/lib/packaging.ts
       - .github/scripts/start-test.sh
+      - .github/scripts/desktop-test.sh
+      - .github/scripts/android-test.sh
+      - apps/app/live/desktop.ts
+      - apps/app/live/mobile/**
+      - apps/app/src-tauri/**
 
 permissions:
   contents: read

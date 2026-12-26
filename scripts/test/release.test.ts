@@ -28,6 +28,7 @@ interface Options {
   story?: string | null;
   latest?: string;
   draft?: boolean;
+  closed?: boolean;
 }
 
 function fake({
@@ -38,6 +39,7 @@ function fake({
   story = null,
   latest,
   draft = false,
+  closed = false,
 }: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
   const answer = (path: string): Answer => {
@@ -47,8 +49,10 @@ function fake({
     if (path.includes("releases/latest")) return latest ? ok({ tag_name: latest }) : missing;
     if (path.includes("/releases?"))
       return ok(draft ? [{ id: 7, tag_name: "v0.2.0", draft: true }] : []);
-    if (path.includes("/milestones?"))
-      return ok([{ number: 4, title: "0.2.0", open_issues: open, description: story }]);
+    if (path.includes("/milestones?")) {
+      const state = closed ? "closed" : "open";
+      return ok([{ number: 4, title: "0.2.0", state, open_issues: open, description: story }]);
+    }
     return ok(issues);
   };
   const run: Run = async (args, input) => {
@@ -141,7 +145,12 @@ describe("release", () => {
     const { api, writes } = fake({ draft: true });
     await draftRelease(api, "0.2.0", "def");
     expect(writes.map((write) => write.call)).toEqual(["PATCH repos/owner/app/releases/7"]);
-    expect(writes[0]?.body.target_commitish).toBe("def");
+    // Still a draft: nothing is public before it is tested.
+    expect(writes[0]?.body).toMatchObject({
+      draft: true,
+      tag_name: "v0.2.0",
+      target_commitish: "def",
+    });
   });
 
   test("publishes the draft and closes the finished milestone", async () => {
@@ -165,8 +174,16 @@ describe("release", () => {
     expect(bare.writes[0]?.body.body).toContain("behind the scenes");
   });
 
+  test("a second try still closes the milestone of a release that is already public", async () => {
+    const { api, writes } = fake({ released: true });
+    await publishRelease(api, "0.2.0");
+    expect(writes).toEqual([
+      { call: "PATCH repos/owner/app/milestones/4", body: { state: "closed" } },
+    ]);
+  });
+
   test("changes nothing for a released version, and stops on a bad one or a broken API", async () => {
-    const done = fake({ released: true });
+    const done = fake({ released: true, closed: true });
     expect(await draftRelease(done.api, "0.2.0", "abc")).toBe("exists");
     await publishRelease(done.api, "0.2.0");
     expect(done.writes).toEqual([]);

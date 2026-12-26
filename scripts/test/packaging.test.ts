@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { assetName, assetNames, flatpak, snap } from "../lib/packaging.ts";
+import { assetName, assetNames, flatpak, isFinished, snap } from "../lib/packaging.ts";
 
 const app = { id: "com.example.notes", name: "My Notes", slug: "my-notes", version: "1.2.0" };
 
@@ -11,6 +11,16 @@ describe("names of the downloads", () => {
     expect(assetName(app, "windows", "x86", "nsis/My Notes_1.2.0_x86-setup.exe")).toBe(
       "my-notes-1.2.0-windows-x86-setup.exe",
     );
+  });
+
+  test("Tauri's own tools and the unpacked AppImage are not downloads", () => {
+    const files = [
+      "appimage/tools/linuxdeploy-07333c6-x86_64.AppImage",
+      "appimage\\tools\\linuxdeploy-plugin-appimage.AppImage",
+      "appimage/My Notes.AppDir/usr/lib/tool.AppImage",
+      "appimage/My Notes_1.2.0_amd64.AppImage",
+    ];
+    expect(files.filter(isFinished)).toEqual(["appimage/My Notes_1.2.0_amd64.AppImage"]);
   });
 
   test("every file of a build gets its own", () => {
@@ -33,7 +43,12 @@ describe("Linux packages made from the Debian package", () => {
     const commands = manifest.modules[0]?.["build-commands"].join("\n");
     expect(manifest.command).toBe("my-notes");
     expect(commands).toContain("/app/share/applications/com.example.notes.desktop");
-    expect(commands).toContain("apps/com.example.notes.png");
+    for (const size of ["32x32", "128x128", "256x256@2"]) {
+      const icon = `usr/share/icons/hicolor/${size}/apps`;
+      expect(commands).toContain(
+        `${icon}/my-notes.png /app/share/icons/hicolor/${size}/apps/com.example.notes.png`,
+      );
+    }
     expect(desktop).toContain("Exec=my-notes\nIcon=com.example.notes\n");
     // Sandboxed: no access to the files of the user.
     expect(manifest["finish-args"].some((arg) => arg.startsWith("--filesystem"))).toBe(false);

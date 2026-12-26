@@ -180,7 +180,14 @@ jobs:
       - name: Upload with checksums
         run: |
           (cd dist && sha256sum -- * >../SHA256SUMS)
-          gh release upload "v$VERSION" dist/* SHA256SUMS --clobber --repo "$REPO"
+          # A draft of an earlier run may hold files that this one did not make. Never of a
+          # public release.
+          test "$(gh release view "v$VERSION" --repo "$REPO" --json isDraft -q .isDraft)" = true
+          gh release view "v$VERSION" --repo "$REPO" --json assets -q '.assets[].name' |
+            while read -r asset; do
+              gh release delete-asset "v$VERSION" "$asset" --repo "$REPO" --yes </dev/null
+            done
+          gh release upload "v$VERSION" dist/* SHA256SUMS --repo "$REPO"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -213,12 +220,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # A registry cannot move three names at once, so the fixed version comes first for all of
+      # them and "latest" after that.
       - name: Name the tested images
         run: |
-          for image in app website setup; do
-            name="ghcr.io/${GITHUB_REPOSITORY,,}-$image"
-            docker buildx imagetools create -t "$name:$VERSION" -t "$name:latest" \
-              "$name:$VERSION-candidate"
+          for tag in "$VERSION" latest; do
+            for image in app website setup; do
+              name="ghcr.io/${GITHUB_REPOSITORY,,}-$image"
+              docker buildx imagetools create -t "$name:$tag" "$name:$VERSION-candidate"
+            done
           done
       - name: Publish the release
         run: bun scripts/release.ts publish

@@ -16,6 +16,10 @@ export interface App {
 /** What people can download. */
 export const EXTENSIONS = ["deb", "rpm", "AppImage", "exe", "msi", "dmg", "apk", "aab"] as const;
 
+/** Tauri leaves its own tools and the unpacked AppImage next to the finished files. */
+export const isFinished = (file: string) =>
+  !file.split(/[\\/]/).some((part) => part === "tools" || part.endsWith(".AppDir"));
+
 /** `notes-1.2.0-windows-arm64-setup.exe`: readable, and no spaces that GitHub would rewrite. */
 export function assetName(app: App, platform: string, arch: string, file: string): string {
   const extension = EXTENSIONS.find((candidate) => file.endsWith(`.${candidate}`));

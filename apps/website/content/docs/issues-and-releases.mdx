@@ -31,8 +31,8 @@ the public roadmap follow that label. Setting them up and connecting the support
   <FlowStep title="In review" by="auto" otherwise="Closed without a merge, the issue goes back to Ready.">
     The pull request is ready for review.
   </FlowStep>
-  <FlowStep title="On dev" by="auto" otherwise="Reopening the issue sends it back to Ready.">
-    Merged. The issue closes and waits, tested, for the release.
+  <FlowStep title="On dev" by="auto" otherwise="Named only with Refs #12, the issue stays open and In progress.">
+    Merged. The issue closes and waits, tested, for the release. Reopening it sends it back to Ready.
   </FlowStep>
   <FlowStep title="Done" by="auto">
     Released. A comment names the commit.
@@ -47,7 +47,8 @@ and the roadmap are also reconciled every three hours.
 
 A milestone is named by its version, for example `0.2.0`. Its issues are what the release will
 contain; an idea without a planned release has none. Its description is the story of the release
-for users. What follows a line `---` is for the team only.
+for users. What follows a line `---` is left out of the
+release notes. It is not private: anyone who sees the repository can read the whole description.
 
 <Flow>
   <FlowStep title="Plan the milestone" by="person">

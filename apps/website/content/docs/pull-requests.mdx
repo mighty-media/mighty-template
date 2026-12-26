@@ -87,7 +87,10 @@ foundation and translations.
 - The review runs with the code and rules of `main`, so a pull request cannot change its own
   reviewers. Draft pull requests are not reviewed.
 - If no reviewer answers, the status is an error and nothing merges. Run the check again.
-- A maintainer or admin can overrule it with the label `override: ai-review`.
+- A maintainer or admin can overrule it with the label `override: ai-review`. The label also counts
+  for every later push, so remove it once that pull request no longer needs it.
+- With the repository variable `REVIEW_CLAUDE=sensitive`, Claude reads only risky changes and
+  releases. A reviewer without a key is left out.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
 
 ## Who merges
@@ -101,10 +104,12 @@ A pull request merges automatically only when **all** of this is true:
 - it is not a draft and has no label `hold` or `needs: human`,
 - `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
 - it leaves the [foundation](/docs/architecture) alone (see below),
-- the live tests on `dev` are green. While they fail, only `fix:` and `revert:` merge.
+- the live tests on `dev` are green. While they fail or were cancelled, only `fix:` and `revert:`
+  merge.
 
-It looks after every finished check and once an hour, and merges one pull request at a time, so
-that the next one is judged against a tested `dev`.
+It looks after every finished check and once an hour, and merges one pull request per run.
+The checks of the next one do not run again against the newer `dev`; the live tests catch what
+only breaks in combination.
 
 ### Needs a person
 
@@ -116,8 +121,8 @@ that the next one is judged against a tested `dev`.
 
 ### Into main
 
-Only an owner merges into `main`, only from `dev`, with a merge commit. `approval`,
-`ai-consensus` and `live-tests` must be green. The release pull request lists changed rules,
+Only an owner merges into `main`, only from `dev`, with a merge commit. It needs one
+approving review, and `approval`, `ai-consensus` and `live-tests` must be green. The release pull request lists changed rules,
 checks, tests and migrations for a closer look.
 
 The branch rules of both branches are in

@@ -24,7 +24,7 @@ an **AI agent** that writes the change, the **AI review** that reads it, or a wo
   <FlowStep title="Merge into dev" by="auto" otherwise="A person decides and merges.">
     Pull requests of agents merge by themselves when every condition is met.
   </FlowStep>
-  <FlowStep title="Live tests on dev" by="auto" otherwise="An issue opens and only fixes merge until they pass.">
+  <FlowStep title="Live tests on dev" by="auto" otherwise="An issue opens and only `fix:` and `revert:` pull requests merge until they pass.">
     The running system is tested in browsers, containers and apps.
   </FlowStep>
   <FlowStep title="Release pull request" by="auto">

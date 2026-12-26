@@ -8,7 +8,7 @@ description: Every AI and every workflow that acts on the repository, and how to
 | AI | What it does | What it cannot do |
 | -- | ------------ | ----------------- |
 | Coding agents, such as Claude Code | Write changes on their own branches when a person asks, and follow `AGENTS.md` | Change the foundation on their own or merge into `main` |
-| AI review (Groq and Claude) | Reads every pull request and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
+| AI review (Groq and Claude) | Reads pull requests that passed CI, except drafts, and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
 | Sourcery and AccessLint | Comment on code and accessibility | Block or merge |
 
 ## The workflows
@@ -24,7 +24,7 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
 | Auto merge | a check finished, and hourly | merges agents' pull requests into `dev` |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
-| Board | issues and pull requests change, and every three hours | status labels, project board, public roadmap and changelog |
+| Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
 | Release | a merge into `main` | tag, notes, container images |
 
 Dependabot proposes updates into `dev`, two weeks after they appeared. Security updates do not

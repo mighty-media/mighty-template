@@ -1,0 +1,155 @@
+/**
+ * Sets up the GitHub side of a repository made from the template: branches, merge settings,
+ * labels, environments, branch rules and security features. Every step can run again, and a step
+ * that the plan or account does not allow is reported instead of stopping the rest.
+ */
+import type { GitHub } from "./github.ts";
+import { LABELS } from "./stages.ts";
+
+export interface Ruleset {
+  readonly name: string;
+  readonly rules: readonly {
+    readonly type: string;
+    readonly parameters?: { required_status_checks?: { context: string }[] };
+  }[];
+}
+
+/** Each environment may only be used by workflows that run on this branch. */
+export const ENVIRONMENTS = [
+  { name: "ai", branch: "dev" },
+  { name: "development", branch: "dev" },
+  { name: "roadmap", branch: "dev" },
+  { name: "production", branch: "main" },
+] as const;
+
+/** The reviewer keys, without which the status "ai-consensus" can never appear. */
+const REVIEWER_SECRETS = ["GROQ_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
+
+async function ensureBranches(github: GitHub): Promise<void> {
+  const repository = await github.get<{ default_branch: string }>("");
+  const sha = (branch: string) =>
+    github.get<{ object: { sha: string } }>(`git/ref/heads/${branch}`).then(
+      (ref) => ref.object.sha,
+      () => null,
+    );
+  const from = await sha(repository.default_branch);
+  if (!from) throw new Error(`Branch ${repository.default_branch} has no commit yet`);
+  for (const branch of ["dev", "main"]) {
+    if (!(await sha(branch))) {
+      await github.send("POST", "git/refs", { ref: `refs/heads/${branch}`, sha: from });
+    }
+  }
+}
+
+async function ensureLabels(github: GitHub): Promise<void> {
+  const existing = new Set((await github.all<{ name: string }>("labels")).map((l) => l.name));
+  for (const label of LABELS) {
+    if (existing.has(label.name)) {
+      await github.send("PATCH", `labels/${encodeURIComponent(label.name)}`, {
+        color: label.color,
+        description: label.description,
+      });
+    } else await github.send("POST", "labels", label);
+  }
+}
+
+async function ensureEnvironment(github: GitHub, name: string, branch: string): Promise<void> {
+  await github.send("PUT", `environments/${name}`, {
+    deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+  });
+  const path = `environments/${name}/deployment-branch-policies`;
+  const { branch_policies } = await github.get<{ branch_policies: { name: string }[] }>(path);
+  if (!branch_policies.some((policy) => policy.name === branch)) {
+    await github.send("POST", path, { name: branch, type: "branch" });
+  }
+}
+
+async function hasReviewer(github: GitHub): Promise<boolean> {
+  const { secrets } = await github.get<{ secrets: { name: string }[] }>("environments/ai/secrets");
+  return secrets.some((secret) => REVIEWER_SECRETS.includes(secret.name));
+}
+
+/** Without a reviewer key the check "ai-consensus" would block every merge. */
+export function withoutReview(ruleset: Ruleset): Ruleset {
+  const rules = ruleset.rules.map((rule) => {
+    const checks = rule.parameters?.required_status_checks;
+    if (!checks) return rule;
+    const required_status_checks = checks.filter((check) => check.context !== "ai-consensus");
+    return { ...rule, parameters: { ...rule.parameters, required_status_checks } };
+  });
+  return { ...ruleset, rules };
+}
+
+async function ensureRuleset(github: GitHub, ruleset: Ruleset): Promise<void> {
+  const existing = await github.get<{ id: number; name: string }[]>("rulesets");
+  const found = existing.find((candidate) => candidate.name === ruleset.name);
+  if (found) await github.send("PUT", `rulesets/${found.id}`, ruleset);
+  else await github.send("POST", "rulesets", ruleset);
+}
+
+const SECURITY: readonly [string, (github: GitHub) => Promise<unknown>][] = [
+  [
+    "secret scanning with push protection",
+    (github) =>
+      github.send("PATCH", "", {
+        security_and_analysis: {
+          secret_scanning: { status: "enabled" },
+          secret_scanning_push_protection: { status: "enabled" },
+        },
+      }),
+  ],
+  ["private vulnerability reports", (g) => g.send("PUT", "private-vulnerability-reporting", {})],
+  ["Dependabot alerts", (g) => g.send("PUT", "vulnerability-alerts", {})],
+  ["Dependabot security updates", (g) => g.send("PUT", "automated-security-fixes", {})],
+  ["CodeQL", (g) => g.send("PATCH", "code-scanning/default-setup", { state: "configured" })],
+];
+
+/** Returns what a person still has to do by hand. */
+export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): Promise<string[]> {
+  const manual: string[] = [];
+  const step = async (what: string, task: () => Promise<unknown>) => {
+    try {
+      await task();
+      console.log(`✓ ${what}`);
+      return true;
+    } catch (error) {
+      console.log(`✗ ${what}: ${(error as Error).message}`);
+      manual.push(what);
+      return false;
+    }
+  };
+
+  await step("Branches dev and main", () => ensureBranches(github));
+  await step("Labels", () => ensureLabels(github));
+  for (const { name, branch } of ENVIRONMENTS) {
+    await step(`Environment ${name}`, () => ensureEnvironment(github, name, branch));
+  }
+  const review = await hasReviewer(github).catch(() => false);
+  if (!review) manual.push("Add a reviewer key to the environment ai, then run this again");
+  let protectedBranches = true;
+  for (const ruleset of rulesets) {
+    const rules = review ? ruleset : withoutReview(ruleset);
+    const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));
+    protectedBranches &&= done;
+  }
+  await step("Merge settings and default branch dev", () =>
+    github.send("PATCH", "", {
+      default_branch: "dev",
+      allow_squash_merge: true,
+      allow_merge_commit: true,
+      allow_rebase_merge: false,
+      squash_merge_commit_title: "PR_TITLE",
+      squash_merge_commit_message: "PR_BODY",
+      // Without rules that forbid deleting, merging dev into main would delete dev.
+      delete_branch_on_merge: protectedBranches,
+    }),
+  );
+  await step("Actions may open pull requests", () =>
+    github.send("PUT", "actions/permissions/workflow", {
+      default_workflow_permissions: "read",
+      can_approve_pull_request_reviews: true,
+    }),
+  );
+  for (const [what, task] of SECURITY) await step(what, () => task(github));
+  return manual;
+}

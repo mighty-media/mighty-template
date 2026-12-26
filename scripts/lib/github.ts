@@ -35,9 +35,11 @@ export const commandRunner =
 const PAGE = 100;
 
 export function github(repo: string, run: Run = commandRunner("gh")) {
-  /** Paths are inside the repository; one with a leading slash is not. */
-  const path = (suffix: string) =>
-    suffix.startsWith("/") ? suffix.slice(1) : `repos/${repo}/${suffix}`;
+  /** Paths are inside the repository (empty is the repository); a leading slash leaves it. */
+  const path = (suffix: string) => {
+    if (suffix.startsWith("/")) return suffix.slice(1);
+    return suffix ? `repos/${repo}/${suffix}` : `repos/${repo}`;
+  };
 
   async function call(args: readonly string[], input?: string): Promise<string> {
     const answer = await run(args, input);

@@ -53,7 +53,7 @@ const HOLD_LABELS = ["hold", "needs: human"];
  * (`bunfig.toml` can preload code in jobs with keys), the rules and the settings of the checks.
  */
 const PROTECTED =
-  /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$)/;
+  /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|TOGETHER\.md$|LICENSE$)/;
 /** The folders of the foundation: a file added anywhere else changes the structure. */
 const FOLDERS =
   /^(apps\/(app|website)|packages\/(core|data|platform|three|ui)|functions\/api|appwrite|specs|messages)\//;

@@ -142,7 +142,12 @@ async function reviewersFor(base: string, changed: readonly string[]): Promise<R
     !env.GROQ_API_KEY ||
     isSensitive(changed);
   if (claudeConfigured && claudeNeeded) {
-    const all = [rules, await read("VALUES.md"), await read("AGENTS.md")].join("\n\n");
+    const all = [
+      rules,
+      await read("VALUES.md"),
+      await read("AGENTS.md"),
+      await read("TOGETHER.md"),
+    ].join("\n\n");
     reviewers.push({ name: "Claude", chars: CLAUDE_DIFF_CHARS, rules: all, ask: claude });
   }
   return reviewers;

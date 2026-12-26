@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test";
+import { missing, named, parseTogether } from "../lib/together.ts";
+
+const root = new URL("../../", import.meta.url);
+const couples = parseTogether(await Bun.file(new URL("TOGETHER.md", root)).text());
+const tracked = Bun.spawnSync(["git", "ls-files"], { cwd: root.pathname })
+  .stdout.toString()
+  .split("\n");
+
+describe("what belongs together", () => {
+  test("names only paths that exist, so that a moved file cannot silence a row", () => {
+    const patterns = couples.flatMap((couple) => [...couple.when, ...couple.change]);
+    const stale = patterns
+      .map((pattern) => pattern.replace(/^!/, ""))
+      .filter((pattern) => !tracked.some((file) => named([pattern], file)));
+    // Exclusions may name files that do not exist yet.
+    expect(stale.filter((pattern) => !pattern.includes(".test."))).toEqual([]);
+    expect(new Set(couples.map((couple) => couple.name)).size).toBe(couples.length);
+  });
+
+  test("asks for the counterpart", () => {
+    const files = ["deploy/compose.yml"];
+    const [problem] = missing(couples, files, "");
+    expect(problem).toContain('"hosting": deploy/compose.yml changed');
+    expect(missing(couples, [...files, "SETUP.md"], "")).toEqual([]);
+  });
+
+  test("accepts a reason, but not a bare name or another row's", () => {
+    const files = ["deploy/compose.yml"];
+    expect(missing(couples, files, "Unchanged: hosting — only a comment")).toEqual([]);
+    expect(missing(couples, files, "Unchanged: hosting")).toHaveLength(1);
+    expect(missing(couples, files, "Unchanged: backend — only a comment")).toHaveLength(1);
+  });
+
+  test("leaves out what starts with an exclamation mark", () => {
+    expect(named(["a/**", "!a/**/*.test.ts"], "a/x.test.ts")).toBe(false);
+    expect(named(["a/**", "!a/**/*.test.ts"], "a/x.ts")).toBe(true);
+  });
+
+  test("stops on a row without paths", () => {
+    const table = "| N | When | With | Why |\n| - | - | - | - |\n| a | nothing | `b` | x |";
+    expect(() => parseTogether(table)).toThrow('row "a"');
+  });
+});

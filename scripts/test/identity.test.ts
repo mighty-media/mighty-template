@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rewrites, slugify, validate } from "../new-app.ts";
+import { rewrites, slugify, validate } from "../identity.ts";
 
 const identity = {
   name: "My App",

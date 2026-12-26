@@ -62,6 +62,17 @@ describe("auto merge", () => {
     expect(protectedFiles(work)).toEqual([]);
   });
 
+  test("leaves a rewritten migration to a person, not a new one", () => {
+    const old = "appwrite/migrations/0001_notes.sql";
+    for (const status of ["modified", "removed"]) {
+      expect(refusals(candidate({ files: [file(old, status)] }))).toEqual([
+        `rewrites migrations: ${old}`,
+      ]);
+    }
+    const added = file("appwrite/migrations/0002_search.sql", "added");
+    expect(refusals(candidate({ files: [added] }))).toEqual([]);
+  });
+
   test("names rules, migrations and changed tests for a closer look", () => {
     const risky = [
       file("AGENTS.md"),

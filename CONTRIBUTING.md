@@ -63,6 +63,7 @@ Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fix
 
 - `.github/`, `scripts/`, `deploy/` and `bunfig.toml`, which run with keys or on servers,
 - `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, `biome.json` and `deny.toml`,
-- new libraries, new packages and files outside the known folders.
+- new libraries, new packages and files outside the known folders,
+- changes to existing migrations, because the database history only grows.
 
-Changes to tests and migrations are listed in the release pull request for a closer look.
+Changed tests and new migrations are listed in the release pull request for a closer look.

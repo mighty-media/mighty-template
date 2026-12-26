@@ -42,6 +42,8 @@ const FOLDERS =
   /^(apps\/(app|website)|packages\/(core|data|platform|three|ui)|functions\/api|appwrite|specs|messages)\//;
 /** Adding, moving or removing one adds, moves or removes a package. */
 export const MANIFEST = /(^|\/)(package\.json|Cargo\.toml)$/;
+/** The database history only grows: a new migration is a feature, a rewritten one is not. */
+const MIGRATION = /^appwrite\/migrations\//;
 /** The database history and the live test settings. */
 const RULES = /^(appwrite\/migrations\/|.*playwright[^/]*\.config\.ts$)/;
 const TEST_FILE = /(\.(test|spec)\.tsx?$|(^|\/)tests?(\.rs$|\/)|(^|\/)(e2e|live)\/)/;
@@ -84,6 +86,12 @@ export function refusals(pull: Candidate): string[] {
   if (guarded.length) reasons.push(`changes the foundation: ${guarded.join(", ")}`);
   if (pull.newDependencies.length) {
     reasons.push(`new libraries: ${pull.newDependencies.join(", ")}`);
+  }
+  const rewritten = pull.files.filter(
+    (file) => file.status !== "added" && matches(MIGRATION, file),
+  );
+  if (rewritten.length) {
+    reasons.push(`rewrites migrations: ${rewritten.map((file) => file.filename).join(", ")}`);
   }
   if (/^translations([/-]|$)/.test(pull.branch)) {
     const other = pull.files.filter((file) => !file.filename.startsWith("messages/"));

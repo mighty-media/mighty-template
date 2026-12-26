@@ -19,6 +19,11 @@ describe("new libraries", () => {
     expect(newLibraries("package.json", after, before)).toEqual([]);
   });
 
+  test("cannot be ruled out when a manifest does not parse", () => {
+    expect(newLibraries("package.json", "{}", "{")).toEqual(["unreadable manifest"]);
+    expect(newLibraries("Cargo.toml", "", "[dependencies")).toEqual(["unreadable manifest"]);
+  });
+
   test("are found in every table of a Cargo.toml", () => {
     const before = '[dependencies]\ntokio = "1"\n';
     const after = `[dependencies]

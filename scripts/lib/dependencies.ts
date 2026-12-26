@@ -38,8 +38,15 @@ function libraries(path: string, text: string): Set<string> {
   );
 }
 
-/** The libraries in `after` that `before` did not use. New versions are not new libraries. */
+/**
+ * The libraries in `after` that `before` did not use. New versions are not new libraries. A manifest
+ * that does not parse cannot be judged, so it counts as one and waits for a person.
+ */
 export function newLibraries(path: string, before: string, after: string): string[] {
-  const known = libraries(path, before);
-  return [...libraries(path, after)].filter((name) => !known.has(name));
+  try {
+    const known = libraries(path, before);
+    return [...libraries(path, after)].filter((name) => !known.has(name));
+  } catch {
+    return ["unreadable manifest"];
+  }
 }

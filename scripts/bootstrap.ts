@@ -33,7 +33,12 @@ const keys: Keys = {
   },
   async store(environment, name, value) {
     // Over standard input, so that the key never appears in a command line.
-    await $`gh secret set ${name} --env ${environment} --repo ${repo} < ${new Response(value)}`;
+    const gh = Bun.spawn(["gh", "secret", "set", name, "--env", environment, "--repo", repo], {
+      stdin: new TextEncoder().encode(value),
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    if ((await gh.exited) !== 0) throw new Error(`gh could not set ${name} of ${environment}`);
   },
 };
 const rulesets: Ruleset[] = await Promise.all(

@@ -57,9 +57,11 @@ only from `dev`. After a release the workflow **Sync dev** brings it back into `
 
 No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
-`.github/rulesets/`. The key needs one command, `ssh-keygen -t ed25519 -N "" -f sync-key`, then:
+`.github/rulesets/`. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
+twice, no passphrase), then:
 
-1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access.
+1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An
+   organization may have deploy keys off: its **Settings → Member privileges → Deploy keys**.
 2. **Settings → Environments → New environment** `sync`: allow only the branch `main`, and add the
    secret `SYNC_KEY` with the content of `sync-key`.
 3. Delete both files.

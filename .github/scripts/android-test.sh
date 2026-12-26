@@ -10,5 +10,9 @@ adb install -r "$apk"
 if ! maestro test --debug-output "$results" --flatten-debug-output \
   -e APP_ID="$(jq -r .identifier apps/app/src-tauri/tauri.conf.json)" apps/app/live/mobile; then
   adb logcat -d >"$results/logcat.txt"
+  # Also into the job log, which can be read without downloading anything.
+  find "$results" -name 'commands-*.json' -exec tail -c 3000 {} +
+  find "$results" -name '*.log' -exec tail -n 60 {} +
+  grep -E 'FATAL|AndroidRuntime|chromium|Tauri' "$results/logcat.txt" | tail -n 60 || true
   exit 1
 fi

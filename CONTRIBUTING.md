@@ -34,8 +34,8 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 6. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
    and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
-7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and `ai-consensus` (two AI
-   reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
+7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and
+   `ai-consensus` (two AI reviewers). People's branches are merged by a maintainer; pull requests of AI agents are merged
    automatically when everything passes and no [protected file](#protected-files) changes.
 
 ## Releases and versions

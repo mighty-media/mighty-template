@@ -70,6 +70,8 @@ choose **Unstack** in the stack menu at the top of the pull request.
 - **What a release does:** a tag and notes on GitHub (the story, what is new and what is fixed),
   an entry in the portal's changelog made from them, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.
+- **Stores:** the published release then goes to every store that is switched on
+  ([stores](apps/website/content/docs/native.mdx#-stores)).
 - **After the release:** the workflow closes the milestone. Set the next version only when its
   milestone is complete: a new version that reaches `main` is released at once.
 

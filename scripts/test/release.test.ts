@@ -102,6 +102,7 @@ describe("release", () => {
   test("keeps titles from turning into links, pictures or tags", () => {
     const notes = releaseNotes(facts([issue("![x](https://example.com/p.png) <img> a\\")]));
     expect(notes).toContain("- !\\[x\\](https://example.com/p.png) \\<img> a\\\\ (#1)");
+    expect(notes).not.toContain("![x]");
   });
 
   test("publishes a release with its notes and closes the finished milestone", async () => {

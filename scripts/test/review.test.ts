@@ -104,18 +104,23 @@ describe("override", () => {
     actor: { login: "maintainer", type },
   });
 
-  test("counts only when a person added the label after the last push", () => {
+  const pushed = (at: string, after = "abc") => [{ after, timestamp: at }];
+
+  test("counts only when a person added the label after the commit was pushed", () => {
     const events = [added("2026-12-26T10:00:00Z")];
-    expect(overruler(events, "2026-12-26T09:00:00Z")).toBe("maintainer");
-    expect(overruler(events, "2026-12-26T11:00:00Z")).toBeNull();
-    expect(overruler(events, undefined)).toBeNull();
-    expect(overruler([added("2026-12-26T10:00:00Z", "Bot")], "2026-12-26T09:00:00Z")).toBeNull();
-    const other = [added("2026-12-26T10:00:00Z", "User", "hold")];
-    expect(overruler(other, "2026-12-26T09:00:00Z")).toBeNull();
+    const before = pushed("2026-12-26T09:00:00Z");
+    expect(overruler(events, before, "abc")).toBe("maintainer");
+    expect(overruler(events, pushed("2026-12-26T11:00:00Z"), "abc")).toBeNull();
+    expect(overruler(events, before, "def")).toBeNull();
+    expect(overruler([added("2026-12-26T10:00:00Z", "Bot")], before, "abc")).toBeNull();
+    expect(overruler([added("2026-12-26T10:00:00Z", "User", "hold")], before, "abc")).toBeNull();
   });
 
-  test("looks at the newest time the label was added", () => {
+  test("looks at the newest label and the newest push of the commit", () => {
     const events = [added("2026-12-26T08:00:00Z"), added("2026-12-26T10:00:00Z")];
-    expect(overruler(events, "2026-12-26T09:00:00Z")).toBe("maintainer");
+    expect(overruler(events, pushed("2026-12-26T09:00:00Z"), "abc")).toBe("maintainer");
+    // Pushed back to an earlier commit: the newest push of it decides.
+    const again = [...pushed("2026-12-26T11:00:00Z"), ...pushed("2026-12-26T07:00:00Z")];
+    expect(overruler(events, again, "abc")).toBeNull();
   });
 });

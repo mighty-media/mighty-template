@@ -6,11 +6,13 @@
  */
 import type { GitHub } from "./github.ts";
 import type { Issue } from "./issues.ts";
-import { linkedPost, type Quackback } from "./roadmap.ts";
+import { linkedPost, type Quackback, stripComments } from "./roadmap.ts";
 
 /** Releases older than these are settled. */
 const RECENT = 10;
 const MARKER = /<!-- changelog: ([\w-]+) -->/;
+/** GitHub refuses release notes over 125,000 characters, and the marker needs room too. */
+const MAX_NOTES = 120_000;
 
 interface Release {
   readonly id: number;
@@ -56,7 +58,8 @@ export async function syncChangelog(api: Quackback, github: GitHub): Promise<voi
     }
     // A deleted entry is left alone, and a draft is still being written.
     const entry = entries.find((candidate) => candidate.id === marked);
-    const text = entry?.publishedAt ? entry.content.trim() : "";
+    // Written outside this repository: hidden comments go, and it must fit into the notes.
+    const text = entry?.publishedAt ? stripComments(entry.content).slice(0, MAX_NOTES).trim() : "";
     if (text && text !== notes) await write(text, marked);
   }
 }

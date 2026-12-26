@@ -44,6 +44,8 @@ jobs:
         run: |
           if gh api "repos/$REPO/contents/.github/workflows/board.yml?ref=$DEFAULT_BRANCH" --silent; then
             gh workflow run board.yml --ref "$DEFAULT_BRANCH" --repo "$REPO"
+          else
+            echo "::notice::$DEFAULT_BRANCH has no board.yml yet, so the sync was not started."
           fi
         env:
           GH_TOKEN: ${{ github.token }}

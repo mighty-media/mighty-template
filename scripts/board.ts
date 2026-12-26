@@ -3,6 +3,7 @@
  *
  *   bun scripts/board.ts stage   moves status labels after an issue, pull request or release
  *   bun scripts/board.ts sync    mirrors the labels on the project board and the public roadmap
+ *   bun scripts/board.ts changelog   keeps the Quackback changelog and the release notes in step
  */
 import { syncChangelog } from "./lib/changelog.ts";
 import { parseSpec } from "./lib/gate.ts";
@@ -107,10 +108,17 @@ async function syncSupport(): Promise<void> {
     console.log("No Quackback settings, so there is no public roadmap to keep in step.");
     return;
   }
-  const support = quackback(roadmap);
-  await syncRoadmap(support, api, REPO as string, roadmap);
-  // The changelog module can be switched off in Quackback; that must not stop the board.
-  await syncChangelog(support, api).catch((error) =>
+  await syncRoadmap(quackback(roadmap), api, REPO as string, roadmap);
+}
+
+async function changelog(): Promise<void> {
+  const roadmap = roadmapSettings(process.env);
+  if (!roadmap) {
+    console.log("No Quackback settings, so there is no changelog to keep in step.");
+    return;
+  }
+  // The changelog module can be switched off in Quackback; that is no failure.
+  await syncChangelog(quackback(roadmap), api).catch((error) =>
     console.log(`::warning::Changelog not synced: ${(error as Error).message}`),
   );
 }
@@ -129,4 +137,5 @@ async function sync(): Promise<void> {
 const command = process.argv[2];
 if (command === "stage") for (const move of await moves()) await apply(move);
 else if (command === "sync") await sync();
-else throw new Error("Use: bun scripts/board.ts stage|sync");
+else if (command === "changelog") await changelog();
+else throw new Error("Use: bun scripts/board.ts stage|sync|changelog");

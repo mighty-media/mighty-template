@@ -2,6 +2,7 @@ name: Board
 # Keeps the issues, the project board and the public roadmap in step (scripts/board.ts).
 # The board needs the secret PROJECT_TOKEN, the roadmap and changelog need Quackback settings, all
 # in the environment "roadmap". Without them only the status labels move.
+# `contents: write` exists only in the job `changelog`, which no issue or pull request can start.
 on:
   issues:
     types: [opened, reopened, labeled, unlabeled, closed]
@@ -55,6 +56,8 @@ jobs:
         run: |
           if gh api "repos/$REPO/contents/.github/workflows/board.yml?ref=$DEFAULT_BRANCH" --silent; then
             gh workflow run board.yml --ref "$DEFAULT_BRANCH" --repo "$REPO"
+          else
+            echo "::notice::$DEFAULT_BRANCH has no board.yml yet, so the sync was not started."
           fi
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,8 +72,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      # The published Quackback changelog flows back into the notes of the GitHub release.
-      contents: write
+      contents: read
       issues: write
     environment:
       name: roadmap
@@ -91,6 +93,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          QUACKBACK_URL: ${{ vars.QUACKBACK_URL }}
+          QUACKBACK_BOARD: ${{ vars.QUACKBACK_BOARD }}
+          QUACKBACK_API_KEY: ${{ secrets.QUACKBACK_API_KEY }}
+
+  # The published Quackback changelog flows back into the notes of the GitHub release, which needs
+  # `contents: write`. So this runs only on the timer and when started, as a release does.
+  changelog:
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      vars.BOARD_SYNC != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: read
+    environment:
+      name: roadmap
+      deployment: false
+    concurrency:
+      group: changelog-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/board.ts changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           QUACKBACK_URL: ${{ vars.QUACKBACK_URL }}
           QUACKBACK_BOARD: ${{ vars.QUACKBACK_BOARD }}
           QUACKBACK_API_KEY: ${{ secrets.QUACKBACK_API_KEY }}

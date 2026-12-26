@@ -1,5 +1,11 @@
 ## What and why
 
+Issue: #
+
+<!-- Features also need the two lines below. See specs/README.md. -->
+<!-- Spec: specs/0012-name.md -->
+<!-- Docs: none — reason (only if nothing changes for users) -->
+
 ## How it was tested
 
 ## Checklist

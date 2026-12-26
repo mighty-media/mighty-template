@@ -1,0 +1,20 @@
+name: Feature
+description: An idea or a need
+labels: [enhancement, "status: backlog"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who has which problem? Please do not include personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would solve it
+  - type: textarea
+    id: data
+    attributes:
+      label: Does it need new data?
+      description: If yes, what and why.

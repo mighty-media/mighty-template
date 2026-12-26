@@ -1,0 +1,295 @@
+/**
+ * The GitHub project board (Projects v2). Its API is GraphQL and needs a token with access to
+ * projects, which the workflow's own token never has.
+ */
+import { reconcile, type Tracked } from "./board.ts";
+import type { GitHub } from "./github.ts";
+import { close, type Issue, reopen, setStage } from "./issues.ts";
+import { COLUMNS, type Column, DONE, STAGES } from "./stages.ts";
+
+/** How far back closed issues are looked at; older ones are settled. */
+const CLOSED_DAYS = 30;
+
+const STATUS_FIELD = `field(name: "Status") {
+  ... on ProjectV2SingleSelectField { id options { id name } }
+}`;
+const PROJECT = `id number url title closed ${STATUS_FIELD}`;
+
+export const QUERIES = {
+  find: `query($owner: String!, $name: String!) {
+    repository(owner: $owner, name: $name) {
+      id
+      visibility
+      owner { id login __typename }
+      projectsV2(first: 50) { nodes { ${PROJECT} } }
+    }
+  }`,
+  create: `mutation($ownerId: ID!, $repositoryId: ID!, $title: String!) {
+    createProjectV2(input: { ownerId: $ownerId, repositoryId: $repositoryId, title: $title }) {
+      projectV2 { ${PROJECT} }
+    }
+  }`,
+  columns: `mutation($fieldId: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]!) {
+    updateProjectV2Field(input: { fieldId: $fieldId, singleSelectOptions: $options }) {
+      projectV2Field { ... on ProjectV2SingleSelectField { id options { id name } } }
+    }
+  }`,
+  describe: `mutation($projectId: ID!, $public: Boolean!, $about: String!) {
+    updateProjectV2(input: { projectId: $projectId, public: $public, shortDescription: $about }) {
+      projectV2 { id }
+    }
+  }`,
+  issues: `query($owner: String!, $name: String!, $states: [IssueState!], $since: DateTime, $after: String) {
+    repository(owner: $owner, name: $name) {
+      issues(first: 50, after: $after, states: $states, filterBy: { since: $since }) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id number state createdAt closedAt
+          labels(first: 30) { nodes { name } }
+          timelineItems(last: 20, itemTypes: [LABELED_EVENT]) {
+            nodes { ... on LabeledEvent { createdAt label { name } } }
+          }
+          projectItems(first: 10) {
+            nodes {
+              id
+              project { id }
+              status: fieldValueByName(name: "Status") {
+                ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt }
+              }
+            }
+          }
+        }
+      }
+    }
+  }`,
+  add: `mutation($projectId: ID!, $contentId: ID!) {
+    addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) { item { id } }
+  }`,
+  move: `mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+    updateProjectV2ItemFieldValue(input: {
+      projectId: $projectId, itemId: $itemId, fieldId: $fieldId,
+      value: { singleSelectOptionId: $optionId }
+    }) { projectV2Item { id } }
+  }`,
+};
+
+interface Field {
+  id: string;
+  options: { id: string; name: string }[];
+}
+
+interface Project {
+  id: string;
+  number: number;
+  url: string;
+  title: string;
+  closed: boolean;
+  field: Field | null;
+}
+
+interface Repository {
+  id: string;
+  visibility: "PUBLIC" | "PRIVATE" | "INTERNAL";
+  owner: { id: string; login: string; __typename: string };
+  projectsV2: { nodes: Project[] };
+}
+
+export interface IssueNode {
+  id: string;
+  number: number;
+  state: "OPEN" | "CLOSED";
+  createdAt: string;
+  closedAt: string | null;
+  labels: { nodes: { name: string }[] };
+  timelineItems: { nodes: { createdAt: string; label: { name: string } }[] };
+  projectItems: {
+    nodes: {
+      id: string;
+      project: { id: string };
+      status: { name: string; updatedAt: string } | null;
+    }[];
+  };
+}
+
+export const boardTitle = (repo: string) => `${repo.split("/")[1]} board`;
+
+/** What the board rules need to know about an issue, and its item if it is already on the board. */
+export function track(issue: IssueNode, projectId: string): Tracked & { itemId: string | null } {
+  const labels = issue.labels.nodes.map((label) => label.name);
+  const item = issue.projectItems.nodes.find((node) => node.project.id === projectId);
+  const open = issue.state === "OPEN";
+  // The newest time a current label was added; without a status label, the issue's birth.
+  const labelled = issue.timelineItems.nodes
+    .filter((event) => event.label.name.startsWith("status: "))
+    .filter((event) => labels.includes(event.label.name))
+    .map((event) => event.createdAt);
+  return {
+    labels,
+    open,
+    stagedAt: (!open && issue.closedAt) || labelled.sort().at(-1) || issue.createdAt,
+    card: item
+      ? { column: item.status?.name ?? null, movedAt: item.status?.updatedAt ?? null }
+      : null,
+    itemId: item?.id ?? null,
+  };
+}
+
+/**
+ * `projects` calls with the project token, `issues` with the workflow token: each may only what it
+ * needs.
+ */
+export async function syncBoard(
+  projects: GitHub,
+  issues: GitHub,
+  repo: string,
+  now = new Date(),
+): Promise<void> {
+  const [owner, name] = repo.split("/") as [string, string];
+  const board = await findOrCreateBoard(projects, repo);
+  const since = new Date(now.getTime() - CLOSED_DAYS * 86_400_000).toISOString();
+  const nodes = [
+    ...(await allIssues(projects, { owner, name, states: ["OPEN"] })),
+    ...(await allIssues(projects, { owner, name, states: ["CLOSED"], since })),
+  ];
+  for (const node of nodes) {
+    const tracked = track(node, board.id);
+    let itemId = tracked.itemId;
+    for (const step of reconcile(tracked)) {
+      if (step.kind === "close") await close(issues, node.number);
+      else if (step.kind === "reopen") await reopen(issues, node.number);
+      else if (step.kind === "label") {
+        const issue = await issues.get<Issue>(`issues/${node.number}`);
+        await setStage(issues, issue, step.column);
+      } else {
+        itemId ??= await addItem(projects, board.id, node.id);
+        await move(projects, board, itemId, step.column);
+      }
+    }
+  }
+  console.log(`Board in step with ${nodes.length} issues: ${board.url}`);
+}
+
+export interface Board {
+  readonly id: string;
+  readonly url: string;
+  readonly fieldId: string;
+  readonly options: ReadonlyMap<string, string>;
+}
+
+const toBoard = (project: Project, field: Field): Board => ({
+  id: project.id,
+  url: project.url,
+  fieldId: field.id,
+  options: new Map(field.options.map((option) => [option.name, option.id])),
+});
+
+/** The board of this repository, created with all columns the first time. */
+export async function findOrCreateBoard(projects: GitHub, repo: string): Promise<Board> {
+  const [owner, name] = repo.split("/") as [string, string];
+  const { repository } = await projects.graphql<{ repository: Repository }>(QUERIES.find, {
+    owner,
+    name,
+  });
+  const title = boardTitle(repo);
+  const existing = repository.projectsV2.nodes.find(
+    (project) => project.title === title && !project.closed,
+  );
+  const project = existing ?? (await createProject(projects, repository, title));
+  if (!project.field) throw new Error(`The project "${title}" has no Status field`);
+  if (existing) return toBoard(project, project.field);
+  const field = await setColumns(projects, project.field.id);
+  await publish(projects, repository, project, name);
+  console.log(`Created the board ${project.url}`);
+  return toBoard(project, field);
+}
+
+async function createProject(
+  projects: GitHub,
+  repository: Repository,
+  title: string,
+): Promise<Project> {
+  const answer = await projects.graphql<{ createProjectV2: { projectV2: Project } }>(
+    QUERIES.create,
+    { ownerId: repository.owner.id, repositoryId: repository.id, title },
+  );
+  return answer.createProjectV2.projectV2;
+}
+
+async function setColumns(projects: GitHub, fieldId: string): Promise<Field> {
+  const columns = [...STAGES, DONE].map((stage) => ({
+    name: stage.column,
+    color: stage.boardColor,
+    description: stage.description,
+  }));
+  const answer = await projects.graphql<{ updateProjectV2Field: { projectV2Field: Field } }>(
+    QUERIES.columns,
+    { fieldId, options: columns },
+  );
+  return answer.updateProjectV2Field.projectV2Field;
+}
+
+/** Visibility like the repository, and a board view. Neither is worth failing for. */
+async function publish(projects: GitHub, repository: Repository, project: Project, name: string) {
+  const optional = async (what: string, task: () => Promise<unknown>) => {
+    await task().catch((error) => console.log(`::warning::${what}: ${error.message}`));
+  };
+  await optional("Could not set the visibility of the board", () =>
+    projects.graphql(QUERIES.describe, {
+      projectId: project.id,
+      public: repository.visibility === "PUBLIC",
+      about: `What is planned, being built and released in ${name}`,
+    }),
+  );
+  // Only organisations can create views through the API; others add "Board" by hand.
+  if (repository.owner.__typename !== "Organization") return;
+  await optional("Could not add the board view", () =>
+    projects.send("POST", `/orgs/${repository.owner.login}/projectsV2/${project.number}/views`, {
+      name: "Board",
+      layout: "board",
+    }),
+  );
+}
+
+interface IssuePage {
+  repository: {
+    issues: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: IssueNode[] };
+  };
+}
+
+async function allIssues(
+  projects: GitHub,
+  variables: Record<string, unknown>,
+): Promise<IssueNode[]> {
+  const nodes: IssueNode[] = [];
+  let after: string | null = null;
+  do {
+    const page: IssuePage = await projects.graphql<IssuePage>(QUERIES.issues, {
+      ...variables,
+      after,
+    });
+    const { issues } = page.repository;
+    nodes.push(...issues.nodes);
+    after = issues.pageInfo.hasNextPage ? issues.pageInfo.endCursor : null;
+  } while (after);
+  return nodes;
+}
+
+async function addItem(projects: GitHub, projectId: string, contentId: string): Promise<string> {
+  const answer = await projects.graphql<{ addProjectV2ItemById: { item: { id: string } } }>(
+    QUERIES.add,
+    { projectId, contentId },
+  );
+  return answer.addProjectV2ItemById.item.id;
+}
+
+async function move(projects: GitHub, board: Board, itemId: string, column: Column) {
+  const optionId = board.options.get(column);
+  // Someone removed a column by hand: say so instead of guessing.
+  if (!optionId) throw new Error(`The board has no column "${column}" (${COLUMNS.join(", ")})`);
+  await projects.graphql(QUERIES.move, {
+    projectId: board.id,
+    itemId,
+    fieldId: board.fieldId,
+    optionId,
+  });
+}

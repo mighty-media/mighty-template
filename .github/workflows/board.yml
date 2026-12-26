@@ -1,0 +1,85 @@
+name: Board
+# Keeps the issues, the project board and the public roadmap in step (scripts/board.ts).
+# The board needs the secret PROJECT_TOKEN, the roadmap needs Quackback settings, both in the
+# environment "roadmap". Without them only the status labels move.
+on:
+  issues:
+    types: [opened, reopened, labeled, unlabeled, closed]
+  pull_request:
+    branches: [dev]
+    types: [opened, reopened, ready_for_review, converted_to_draft, closed]
+  push:
+    branches: [main]
+  # Picks up cards that people dragged, and issues created by other workflows.
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  # Moves the status labels. Needs no extra token; a fork's pull request cannot write anything.
+  stage:
+    if: >-
+      github.event_name == 'issues' || github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      # The rules of the base branch, never those of a pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/board.ts stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+      # The secrets live in an environment of the default branch, so the sync runs there.
+      - if: github.event_name != 'issues'
+        run: gh workflow run board.yml --ref "$DEFAULT_BRANCH" --repo "$REPO"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+  sync:
+    needs: stage
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.event_name != 'push' &&
+      vars.BOARD_SYNC != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: roadmap
+      deployment: false
+    # A run reconciles everything, so a waiting one may be replaced by a newer one.
+    concurrency:
+      group: board-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/board.ts sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          QUACKBACK_URL: ${{ vars.QUACKBACK_URL }}
+          QUACKBACK_BOARD: ${{ vars.QUACKBACK_BOARD }}
+          QUACKBACK_API_KEY: ${{ secrets.QUACKBACK_API_KEY }}

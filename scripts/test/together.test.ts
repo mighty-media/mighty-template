@@ -37,8 +37,13 @@ describe("what belongs together", () => {
     expect(named(["a/**", "!a/**/*.test.ts"], "a/x.ts")).toBe(true);
   });
 
-  test("stops on a row without paths", () => {
-    const table = "| N | When | With | Why |\n| - | - | - | - |\n| a | nothing | `b` | x |";
-    expect(() => parseTogether(table)).toThrow('row "a"');
+  test("stops on a malformed table instead of dropping a row", () => {
+    const head = "| N | When | With | Why |\n| - | - | - | - |\n";
+    expect(() => parseTogether(`${head}| a | nothing | \`b\` | x |`)).toThrow('row "a"');
+    expect(() => parseTogether(`${head}| a | \`c\` | \`b\` | x`)).toThrow('row "a"');
+    expect(() => parseTogether(`${head}| a | \`c\` | \`b\` |`)).toThrow('row "a"');
+    expect(() => parseTogether("| N | When | With | Why |\n| a | `c` | `b` | x |")).toThrow(
+      "table",
+    );
   });
 });

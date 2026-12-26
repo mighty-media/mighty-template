@@ -6,22 +6,35 @@ export interface Couple {
   readonly change: readonly string[];
 }
 
-const ROW = /^\|([^|]+)\|([^|]+)\|([^|]+)\|[^|]+\|$/;
+const COLUMNS = 4;
+const UNDERLINE = /^:?-+:?$/;
 
 const paths = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(([, path]) => path as string);
 
-/** The rows of the first table. A row without paths stops the check instead of passing silently. */
+const cellsOf = (line: string) =>
+  line
+    .split("|")
+    .slice(1, -1)
+    .map((cell) => cell.trim());
+
+/** The rows of the first table. Anything malformed stops the check instead of passing silently. */
 export function parseTogether(text: string): Couple[] {
   const section = text.split(/^## /m)[0] ?? "";
-  const rows = section.split("\n").flatMap((line) => {
-    const cells = ROW.exec(line.trim());
-    return cells ? [cells.slice(1).map((cell) => cell.trim())] : [];
-  });
-  // The first two rows are the heading and its underline.
-  return rows.slice(2).map(([name = "", when = "", change = ""]) => {
+  const [head, underline, ...rows] = section
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("|"));
+  const underlined = cellsOf(underline ?? "").every((cell) => UNDERLINE.test(cell));
+  if (!head || !underline || !underlined || !rows.length) {
+    throw new Error("TOGETHER.md: no table with a heading, an underline and rows.");
+  }
+  return rows.map((line) => {
+    const cells = cellsOf(line);
+    const [name = "", when = "", change = ""] = cells;
     const couple = { name, when: paths(when), change: paths(change) };
-    if (!couple.when.length || !couple.change.length) {
-      throw new Error(`TOGETHER.md: the row "${name}" lists no paths.`);
+    const whole = line.endsWith("|") && cells.length === COLUMNS;
+    if (!whole || !couple.when.length || !couple.change.length) {
+      throw new Error(`TOGETHER.md: the row "${name}" needs ${COLUMNS} cells and paths.`);
     }
     return couple;
   });

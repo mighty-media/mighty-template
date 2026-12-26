@@ -41,7 +41,9 @@ describe("spec gate", () => {
   });
 
   test("refuses a draft with empty sections, such as the template", async () => {
-    const problems = await gate(input({ readBase: async () => template }));
+    const problems = await gate(
+      input({ readBase: async (path) => (path === "TOGETHER.md" ? null : template) }),
+    );
     expect(problems[0]).toContain('status "draft"');
     expect(parseSpec(complete).empty).toEqual([]);
     expect(parseSpec("").empty).toEqual(SECTIONS);

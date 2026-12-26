@@ -278,16 +278,18 @@ jobs:
       - name: deb, installed, clicked through and restarted
         run: |
           slug="$(jq -r .slug app.config.json)"
+          # The package is named after the product, which may differ from the slug.
+          package="$(dpkg-deb -f downloads/*.deb Package)"
           sudo apt-get install -y ./downloads/*.deb
           xvfb-run -a .github/scripts/desktop-test.sh "/usr/bin/$slug"
-          sudo apt-get remove -y "$slug"
+          sudo apt-get remove -y "$package"
       - name: AppImage, clicked through and restarted
         run: |
           chmod +x downloads/*.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a .github/scripts/desktop-test.sh downloads/*.AppImage
       - name: rpm, installed and started on Fedora
         run: |
-          docker run --rm -v "$PWD:/repo:ro" -e HOME=/tmp fedora:43 bash -euc '
+          docker run --rm -v "$PWD:/repo:ro" -e HOME=/tmp fedora:45 bash -euc '
             dnf install -y /repo/downloads/*.rpm xorg-x11-server-Xvfb findutils dbus-daemon
             Xvfb :99 >/dev/null 2>&1 &
             sleep 2
@@ -362,7 +364,10 @@ jobs:
             $binary = $roots | ForEach-Object { Join-Path $_ "$name\$slug.exe" } |
               Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $binary) { throw 'The installer put no program in place' }
-            bash .github/scripts/desktop-test.sh ($binary -replace '\\', '/')
+            # Git's bash by its path: a bare "bash" may be the one of the Linux subsystem. To the
+            # host, so that the output does not become part of what this function returns.
+            & "$env:ProgramFiles\Git\bin\bash.exe" .github/scripts/desktop-test.sh ($binary -replace '\\', '/') |
+              Out-Host
             if ($LASTEXITCODE -ne 0) { throw 'The installed app failed' }
             return Split-Path $binary
           }

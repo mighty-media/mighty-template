@@ -13,6 +13,13 @@ describe("names of the downloads", () => {
     );
   });
 
+  test("every file of a build gets its own", () => {
+    expect(assetNames(app, "linux", "x64", ["deb/a.deb", "rpm/a.rpm"])).toEqual([
+      ["deb/a.deb", "my-notes-1.2.0-linux-x64.deb"],
+      ["rpm/a.rpm", "my-notes-1.2.0-linux-x64.rpm"],
+    ]);
+  });
+
   test("a build without a download, two with one name or a stray file fail", () => {
     expect(() => assetNames(app, "macos", "universal", [])).toThrow("made no download");
     expect(() => assetNames(app, "linux", "x64", ["a.deb", "b.deb"])).toThrow("same name");

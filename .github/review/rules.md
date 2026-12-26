@@ -26,7 +26,8 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
     numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test
     is skipped or weakened.
-12. Docs change together with behaviour.
+12. Docs change together with behaviour. What `TOGETHER.md` couples changes together and
+    matches in content; question an `Unchanged:` reason that the diff does not bear out.
 13. Accessibility: keyboard and screen readers, contrast, no layout jumps.
 14. Foundation (AGENTS.md): BLOCK a change that adds a tool, library, service or package, or
     changes the structure, the process or the rules in substance, without an issue and an

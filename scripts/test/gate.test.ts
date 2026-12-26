@@ -12,13 +12,22 @@ const complete = [
 const input = (change: Partial<GateInput>): GateInput => ({
   title: "feat: search",
   body: "Spec: `specs/0012-search.md`",
+  author: "someone",
   files: ["packages/core/src/note.ts", "apps/website/content/docs/search.mdx"],
-  readBase: async () => complete,
+  readBase: async (path) => (path === "TOGETHER.md" ? null : complete),
   labels: async () => [],
   ...change,
 });
 
 describe("spec gate", () => {
+  test("asks every pull request for what belongs together, except update bots", async () => {
+    const list = "| N | When | With | Why |\n| - | - | - | - |\n| a | `a/**` | `b.md` | x |";
+    const readBase = async (path: string) => (path === "TOGETHER.md" ? list : null);
+    const change = { title: "fix: a", body: "", files: ["a/b.ts"], readBase };
+    expect(await gate(input(change))).toHaveLength(1);
+    expect(await gate(input({ ...change, author: "dependabot[bot]" }))).toEqual([]);
+  });
+
   test("ignores changes that are not features", async () => {
     expect(await gate(input({ title: "fix: typo", body: "" }))).toEqual([]);
   });
@@ -32,7 +41,9 @@ describe("spec gate", () => {
   });
 
   test("refuses a draft with empty sections, such as the template", async () => {
-    const problems = await gate(input({ readBase: async () => template }));
+    const problems = await gate(
+      input({ readBase: async (path) => (path === "TOGETHER.md" ? null : template) }),
+    );
     expect(problems[0]).toContain('status "draft"');
     expect(parseSpec(complete).empty).toEqual([]);
     expect(parseSpec("").empty).toEqual(SECTIONS);

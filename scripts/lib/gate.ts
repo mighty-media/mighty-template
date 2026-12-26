@@ -1,8 +1,13 @@
-/** Decides whether a pull request respects "think before code" and its docs. See `specs/README.md`. */
+/**
+ * Decides whether a pull request respects "think before code" (`specs/README.md`), its docs and
+ * what belongs together (`TOGETHER.md`).
+ */
+import { missing, parseTogether } from "./together.ts";
 
 export interface GateInput {
   readonly title: string;
   readonly body: string;
+  readonly author: string;
   readonly files: readonly string[];
   /** A file as it is on the base branch, `null` when it does not exist there. */
   readonly readBase: (path: string) => Promise<string | null>;
@@ -26,6 +31,9 @@ const VISIBLE = /^(apps\/(app|website)\/src\/.*\.(tsx|css)|packages\/(ui|three)\
 const DOCS = /^apps\/website\/content\/docs\//;
 /** `Docs: none — reason` states on purpose that a feature needs no documentation. */
 const NO_DOCS = /^Docs:\s*none\b\W*\w/im;
+
+/** Raises versions of libraries and actions only, and cannot answer a check. */
+const UPDATE_BOT = "dependabot[bot]";
 
 const isFeature = (title: string) => /^feat(\([^)]*\))?!?:/.test(title);
 
@@ -72,6 +80,17 @@ async function specProblems(input: GateInput): Promise<string[]> {
 
 /** The reasons to refuse; an empty list lets the pull request through. */
 export async function gate(input: GateInput): Promise<string[]> {
+  return [...(await togetherProblems(input)), ...(await featureProblems(input))];
+}
+
+async function togetherProblems(input: GateInput): Promise<string[]> {
+  if (input.author === UPDATE_BOT) return [];
+  // The list of the base branch: a pull request cannot drop the row that would stop it.
+  const list = await input.readBase("TOGETHER.md");
+  return list === null ? [] : missing(parseTogether(list), input.files, input.body);
+}
+
+async function featureProblems(input: GateInput): Promise<string[]> {
   if (!isFeature(input.title)) return [];
   const problems = await specProblems(input);
   if (!input.files.some((file) => DOCS.test(file)) && !NO_DOCS.test(input.body)) {

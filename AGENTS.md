@@ -131,6 +131,8 @@ Code is read far more often than it is written. These principles apply to every 
   test. Coverage stays at 90 percent or more.
 - A bug fix starts with a test that fails. Never skip or weaken a test to get green.
 - Behaviour changes update the docs in the same pull request.
+- [TOGETHER.md](TOGETHER.md) lists what belongs together. Go through it before every pull
+  request, update the counterparts in the same one and add a row for a new pair.
 
 ## Privacy and safety
 

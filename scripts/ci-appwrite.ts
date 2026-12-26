@@ -23,7 +23,11 @@ if (!address) throw new Error("No network address found; set APPWRITE_HOST");
 
 await mkdir(`${directory}/appwrite`, { recursive: true });
 const volume = `${directory}/appwrite:/usr/src/code/appwrite:rw`;
-await $`docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ${volume} --entrypoint install ${`appwrite/appwrite:${VERSION}`} --interactive=N --no-start=true --database=postgresql --domain=${address} --http-port=80 --https-port=8443`;
+const image = `appwrite/appwrite:${VERSION}`;
+await $`docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ${volume} --entrypoint install ${image} --interactive=N --no-start=true --database=postgresql --domain=${address} --http-port=80 --https-port=8443`;
+// The installer runs as root; the steps after it, on a CI runner, do not.
+const owner = `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`;
+await $`docker run --rm -v ${volume} --entrypoint chown ${image} -R ${owner} /usr/src/code/appwrite`;
 const settings = `${directory}/appwrite/.env`;
 await Bun.write(settings, enableRuntime(await Bun.file(settings).text()));
 await $`docker compose -f ${`${directory}/appwrite/docker-compose.yml`} up -d`;

@@ -5,4 +5,5 @@
 
 :root {
   --color-fd-primary: var(--color-brand);
+  --color-fd-primary-foreground: var(--color-on-brand);
 }

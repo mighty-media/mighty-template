@@ -27,7 +27,10 @@ function Home() {
           {"{{One sentence that says what the product does}}"}
         </p>
         <div className="flex gap-3">
-          <a className="rounded-lg bg-brand px-4 py-2 font-semibold text-white" href={site.appUrl}>
+          <a
+            className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand"
+            href={site.appUrl}
+          >
             Open the app
           </a>
           <Link

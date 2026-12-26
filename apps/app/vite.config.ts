@@ -9,6 +9,7 @@ const native = !!process.env.TAURI_ENV_PLATFORM;
 
 export default defineConfig({
   envDir: "../..",
+  define: { "import.meta.env.NATIVE": JSON.stringify(native) },
   server: { port: 3000, strictPort: true },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"], include: ["json-bigint"] },

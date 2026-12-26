@@ -17,7 +17,7 @@ export function Button({
       type={type}
       className={cn(
         "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50",
-        variant === "primary" && "bg-brand text-white",
+        variant === "primary" && "bg-brand text-on-brand",
         variant === "secondary" && "border border-line bg-raised text-text",
         variant === "ghost" && "text-muted hover:text-text",
         focus,

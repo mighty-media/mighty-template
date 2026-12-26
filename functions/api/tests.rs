@@ -3,6 +3,7 @@
 use crate::db;
 use crate::routes::{handle, Request};
 use crate::store::{self, Error, Version};
+use serde_json::json;
 
 const MIGRATION: &str = include_str!("../../appwrite/migrations/0001_versions.sql");
 const PUSH: &str = include_str!("../../appwrite/contract/push.json");
@@ -68,6 +69,8 @@ async fn stores_versions_per_owner() {
         .unwrap();
     client.batch_execute(MIGRATION).await.unwrap();
     client.batch_execute(MIGRATION).await.unwrap();
+
+    assert_eq!(call("", "/health", "").await, Ok(json!({ "ok": true })));
 
     // The same request and answer that the client tests use.
     call("user-1", "/sync/push", PUSH).await.unwrap();

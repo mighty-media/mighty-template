@@ -41,6 +41,12 @@ impl Failure {
     }
 }
 
+impl From<tokio_postgres::Error> for Failure {
+    fn from(error: tokio_postgres::Error) -> Self {
+        Failure::internal(error.to_string())
+    }
+}
+
 impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         match error {
@@ -65,6 +71,11 @@ fn parse<'a, T: Deserialize<'a>>(body: &'a str) -> Result<T, Failure> {
 }
 
 pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
+    // Deploys and monitoring call it without a user. It says nothing about anyone's data.
+    if request.path == "/health" {
+        database().await?.simple_query("SELECT 1").await?;
+        return Ok(json!({ "ok": true }));
+    }
     if request.user.is_empty() {
         return Err(Failure::client(401, "not_signed_in"));
     }
@@ -77,9 +88,7 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
     ) {
         return Err(Failure::client(404, "unknown_path"));
     }
-    let url = env::var("DATABASE_URL")
-        .map_err(|_| Failure::internal("DATABASE_URL is not set".into()))?;
-    let mut database = db::connect(&url).await.map_err(Failure::internal)?;
+    let mut database = database().await?;
     match request.path {
         "/sync/push" => {
             let body: PushBody = parse(request.body)?;
@@ -98,6 +107,12 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
             Ok(json!({ "deleted": true }))
         }
     }
+}
+
+async fn database() -> Result<tokio_postgres::Client, Failure> {
+    let url = env::var("DATABASE_URL")
+        .map_err(|_| Failure::internal("DATABASE_URL is not set".into()))?;
+    db::connect(&url).await.map_err(Failure::internal)
 }
 
 async fn delete_account(user: &str, api_key: &str) -> Result<(), Failure> {

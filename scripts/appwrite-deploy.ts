@@ -1,6 +1,6 @@
 /**
  * Brings the backend of one Appwrite project up to date: database, migrations and function.
- * Runs locally and in CI after every merge. Safe to run again.
+ * Runs locally, in the self-hosting setup container and in CI after every merge. Safe to run again.
  *
  *   bun run appwrite:deploy                      uses DATABASE_URL or the existing database
  *   bun run appwrite:deploy --create-database    creates managed PostgreSQL first (costs money)
@@ -9,6 +9,7 @@ import { $ } from "bun";
 import {
   AppwriteException,
   Client,
+  ExecutionMethod,
   Functions,
   Postgresql,
   ProjectKeyScopes,
@@ -20,16 +21,20 @@ import { migrate } from "./migrate.ts";
 
 const DATABASE_ID = "app";
 const FUNCTION_ID = "api";
+const POLL_MS = 5000;
+/** A new database takes a few minutes. */
+const DATABASE_ATTEMPTS = 120;
+/** The first Rust build of a function downloads and compiles every dependency. */
+const BUILD_ATTEMPTS = 360;
 
-const {
-  VITE_APPWRITE_ENDPOINT: endpoint,
-  VITE_APPWRITE_PROJECT_ID: project,
-  APPWRITE_API_KEY: key,
-  APPWRITE_RUNTIME: runtime = "rust-1.99",
-  APPWRITE_DATABASE_SPECIFICATION: specification = "s-1vcpu-1gb",
-} = process.env;
+const env = process.env;
+const endpoint = env.APPWRITE_ENDPOINT || env.VITE_APPWRITE_ENDPOINT;
+const project = env.APPWRITE_PROJECT_ID || env.VITE_APPWRITE_PROJECT_ID;
+const key = env.APPWRITE_API_KEY;
+const runtime = env.APPWRITE_RUNTIME || "rust-1.99";
+const specification = env.APPWRITE_DATABASE_SPECIFICATION || "s-1vcpu-1gb";
 if (!endpoint || !project || !key) {
-  console.error("Set VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID and APPWRITE_API_KEY");
+  console.error("Set APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID and APPWRITE_API_KEY");
   process.exit(1);
 }
 
@@ -41,7 +46,7 @@ const isStatus = (error: unknown, code: number) =>
   error instanceof AppwriteException && error.code === code;
 
 async function databaseUrl(): Promise<string> {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  if (env.DATABASE_URL) return env.DATABASE_URL;
   if (process.argv.includes("--create-database")) {
     try {
       await databases.create({ databaseId: DATABASE_ID, name: "App", specification });
@@ -50,28 +55,32 @@ async function databaseUrl(): Promise<string> {
       if (!isStatus(error, 409)) throw error;
     }
   }
-  // A new database takes a few minutes.
-  for (let attempt = 0; attempt < 120; attempt++) {
+  for (let attempt = 0; attempt < DATABASE_ATTEMPTS; attempt++) {
     const database = await databases.get({ databaseId: DATABASE_ID });
     if (database.status === "ready") return database.connectionString;
-    await Bun.sleep(5000);
+    await Bun.sleep(POLL_MS);
   }
   throw new Error("The database did not become ready");
 }
 
+/** The repository is the source of truth for the function's settings. */
 async function ensureFunction() {
+  const settings = {
+    functionId: FUNCTION_ID,
+    name: "API",
+    runtime: runtime as Runtime,
+    execute: ["users"],
+    entrypoint: "main.rs",
+    scopes: [ProjectKeyScopes.UsersWrite],
+    // Off by default, which hides the reason of every failure.
+    logging: true,
+  };
   try {
     await functions.get({ functionId: FUNCTION_ID });
+    await functions.update(settings);
   } catch (error) {
     if (!isStatus(error, 404)) throw error;
-    await functions.create({
-      functionId: FUNCTION_ID,
-      name: "API",
-      runtime: runtime as Runtime,
-      execute: ["users"],
-      entrypoint: "main.rs",
-      scopes: [ProjectKeyScopes.UsersWrite],
-    });
+    await functions.create(settings);
     console.log("created function");
   }
 }
@@ -84,21 +93,54 @@ async function setVariable(name: string, value: string) {
   else await functions.createVariable({ ...target, variableId: name.toLowerCase() });
 }
 
-async function deployCode() {
-  const archive = `${process.env.TMPDIR ?? "/tmp"}/api-function.tar.gz`;
+async function deployCode(): Promise<string> {
+  const archive = `${env.TMPDIR ?? "/tmp"}/api-function.tar.gz`;
   const source = new URL("../functions/api/", import.meta.url).pathname;
   await $`tar -czf ${archive} --exclude=target -C ${source} .`;
-  await functions.createDeployment({
+  const deployment = await functions.createDeployment({
     functionId: FUNCTION_ID,
     code: InputFile.fromPath(archive, "api.tar.gz"),
     activate: true,
     entrypoint: "main.rs",
   });
   console.log("uploaded function, Appwrite is building it");
+  return deployment.$id;
+}
+
+/** A failed build must fail the pipeline, not stay unnoticed in the console. */
+async function waitForBuild(deploymentId: string) {
+  for (let attempt = 0; attempt < BUILD_ATTEMPTS; attempt++) {
+    const deployment = await functions.getDeployment({ functionId: FUNCTION_ID, deploymentId });
+    if (deployment.status === "ready") return;
+    if (deployment.status === "failed" || deployment.status === "canceled") {
+      console.error(deployment.buildLogs);
+      throw new Error(`The function build ${deployment.status}`);
+    }
+    await Bun.sleep(POLL_MS);
+  }
+  throw new Error("The function build did not finish in time");
+}
+
+/** Proves that the new code runs and reaches the database. */
+async function checkHealth() {
+  const execution = await functions.createExecution({
+    functionId: FUNCTION_ID,
+    xpath: "/health",
+    method: ExecutionMethod.GET,
+    async: false,
+  });
+  if (execution.responseStatusCode !== 200) {
+    throw new Error(
+      `The function answered ${execution.responseStatusCode}: ${execution.responseBody} ${execution.errors}`,
+    );
+  }
+  console.log("function is healthy and reaches the database");
 }
 
 const url = await databaseUrl();
 await migrate(url);
 await ensureFunction();
-await setVariable("DATABASE_URL", pooledUrl(url));
-await deployCode();
+// Self-hosted setups may reach the database under another name from inside the function.
+await setVariable("DATABASE_URL", env.FUNCTION_DATABASE_URL || pooledUrl(url));
+await waitForBuild(await deployCode());
+await checkHealth();

@@ -24,6 +24,8 @@ function Document({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Deployment settings. Containers overwrite the file when they start. */}
+        <script src="/app-config.js" />
       </head>
       <body className="flex min-h-screen flex-col">
         {/* The search index is a static file that is searched in the browser. */}

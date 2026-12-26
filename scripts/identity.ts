@@ -1,4 +1,9 @@
 /** What makes an app its own, and which files carry it. Used by `new-app.ts`. */
+import { accessibleShade } from "./lib/color.ts";
+
+// The backgrounds of `packages/ui/src/styles.css`.
+const LIGHT = ["#ffffff", "#fafafb"];
+const DARK = ["#19191c", "#222226"];
 export interface Identity {
   readonly name: string;
   readonly identifier: string;
@@ -77,6 +82,9 @@ export function rewrites(
       }),
     "apps/app/public/icon.svg": recolor,
     "apps/website/public/icon.svg": recolor,
-    "packages/ui/src/styles.css": recolor,
+    "packages/ui/src/styles.css": (text) =>
+      text
+        .replace(/(--brand-on-light: )#[0-9a-f]{6}/, `$1${accessibleShade(to.color, LIGHT)}`)
+        .replace(/(--brand-on-dark: )#[0-9a-f]{6}/, `$1${accessibleShade(to.color, DARK)}`),
   };
 }

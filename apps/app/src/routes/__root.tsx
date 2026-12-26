@@ -36,6 +36,8 @@ function Document({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Before the app's modules, which read it. The native app has no server to serve it. */}
+        {!import.meta.env.NATIVE && <script src="/app-config.js" />}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from our own package. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

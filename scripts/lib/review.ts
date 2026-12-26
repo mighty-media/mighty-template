@@ -105,9 +105,9 @@ export function freeModels(setting = ""): string[] {
 
 /** Generated or binary files that reviewers need not read. */
 const SKIPPED = /(^|\/)(bun\.lock|Cargo\.lock|routeTree\.gen\.ts)$|\.(svg|png|ico|icns|woff2?)$/;
-/** What serves, stores or allows: the server, data, devices and what the privacy pages say. */
+/** What serves, stores or allows, what the privacy pages say and what picks the installed code. */
 const SECURITY =
-  /^(functions|appwrite|packages\/(data|platform)\/src|apps\/app\/src-tauri)\/|privacy/;
+  /^(functions|appwrite|packages\/(data|platform)\/src|apps\/app\/src-tauri)\/|privacy|(^|\/)(bun|Cargo)\.lock$/;
 
 /**
  * Where a mistake costs the most: the foundation, security, privacy and manifests, as libraries
@@ -116,14 +116,10 @@ const SECURITY =
 export const isSensitive = (file: string) =>
   [PROTECTED, SECURITY, MANIFEST].some((pattern) => pattern.test(file));
 
-/** A release or a sensitive change: it does not pass without Claude when Claude is set up. */
-export const isCritical = (base: string, files: readonly string[]) =>
-  base === "main" || files.some(isSensitive);
-
 const LISTED_FILES = 3;
 
 function listed(files: readonly string[]): string {
-  const shown = files.slice(0, LISTED_FILES).map((file) => `\`${file}\``);
+  const shown = files.slice(0, LISTED_FILES).map(code);
   const more = files.length - shown.length;
   return more ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
 }
@@ -136,6 +132,13 @@ export interface Case {
   /** `REVIEW_CLAUDE=always`: Claude reads every pull request. */
   readonly always: boolean;
 }
+
+/**
+ * Whether nothing may pass without Claude's verdict, when Claude is set up: a release, a sensitive
+ * change, or a repository that asks for Claude every time.
+ */
+export const needsClaude = ({ base, files, always }: Omit<Case, "free">) =>
+  always || base === "main" || files.some(isSensitive);
 
 /** Why Claude is to decide; empty when the free reviewers may settle it between themselves. */
 export function escalation({ base, files, free, always }: Case): string[] {
@@ -154,32 +157,37 @@ export function escalation({ base, files, free, always }: Case): string[] {
 }
 
 /**
- * Claude decides when it answered. When it was asked about a release or a sensitive change and did
- * not, nothing merges by itself. Otherwise a block of a free reviewer stands.
+ * Claude decides when it answered. When it was needed and did not, nothing merges by itself.
+ * Otherwise a block of a free reviewer stands.
  */
 export function decide(
   free: readonly Review[],
   claude: Review | undefined,
-  critical: boolean,
+  needed: boolean,
 ): Result {
   if (claude?.verdict) return claude.verdict.verdict === "BLOCK" ? "block" : "pass";
-  if (claude && critical) return "none";
+  if (claude && needed) return "none";
   return consensus(free);
 }
 
-/** Every path the diff touches, the former one of a renamed file included. */
-export const changedFiles = (diff: string): string[] => [
-  ...new Set(
-    [...diff.matchAll(/^diff --git a\/(.*) b\/(.*)$/gm)].flatMap((match) => match.slice(1)),
-  ),
-];
+/** A changed file as GitHub lists it; unlike a diff header, the names are never quoted. */
+export interface ListedFile {
+  readonly filename: string;
+  readonly previous_filename?: string;
+}
+
+/** Every path a pull request touches, the former one of a renamed file included. */
+export const touchedPaths = (files: readonly ListedFile[]): string[] =>
+  files.flatMap(({ filename, previous_filename }) =>
+    previous_filename ? [filename, previous_filename] : [filename],
+  );
 
 /** Splits a unified diff into one piece per file. */
 export function splitDiff(diff: string): { file: string; patch: string }[] {
   return diff
     .split(/^(?=diff --git )/m)
     .filter((patch) => patch.startsWith("diff --git "))
-    .map((patch) => ({ file: /^diff --git a\/.* b\/(.*)$/m.exec(patch)?.[1] ?? "", patch }));
+    .map((patch) => ({ file: /^diff --git .* "?b\/(.*?)"?$/m.exec(patch)?.[1] ?? "", patch }));
 }
 
 /** The diff within `limit` characters, sensitive files first, and the files that did not fit. */
@@ -285,12 +293,15 @@ const ICONS = { PASS: "✅", BLOCK: "❌" } as const;
 /** Stops model output from mentioning people or closing the comment's markup. */
 const safe = (text: string) => text.replace(/@(?=[\w-])/g, "@​").replace(/<!--/g, "< !--");
 
+/** A name from a pull request as inline code, which it cannot break out of. */
+const code = (text: string) => `\`${safe(text.replace(/[`\r\n]/g, ""))}\``;
+
 function section(review: Review): string {
   if (!review.verdict) return `### ${review.reviewer}: no answer\n\n${safe(review.error ?? "")}`;
   const { verdict, summary, findings } = review.verdict;
   const list = findings.map(
     (finding) =>
-      `- **${finding.severity}** \`${safe(finding.file)}\`: ${safe(finding.issue)}${
+      `- **${finding.severity}** ${code(finding.file)}: ${safe(finding.issue)}${
         finding.suggestion ? ` _Suggestion:_ ${safe(finding.suggestion)}` : ""
       }`,
   );

@@ -20,10 +20,11 @@ little risk. Out of scope: the rules that reviewers judge by.
    over when one of them wants to block.
 2. Claude reads a pull request only when it goes into `main`, touches a sensitive file, the free
    reviewers still disagree, or one of them does not answer or is not set up.
-3. When Claude answers, its verdict decides. When Claude was asked about a release or a sensitive
-   change and does not answer, nothing merges; otherwise a block of a free reviewer stands.
+3. When Claude answers, its verdict decides. When Claude had to read it (a release, a sensitive
+   change or `REVIEW_CLAUDE=always`) and does not answer, nothing merges; otherwise a block of a
+   free reviewer stands.
 4. Sensitive are the files only a person merges, the server, data access, device permissions,
-   privacy pages and package manifests.
+   privacy pages, package manifests and lockfiles.
 5. Only free models answer on OpenRouter.
 6. `REVIEW_CLAUDE=always` has Claude read every pull request.
 
@@ -46,8 +47,8 @@ The way back: set `REVIEW_CLAUDE=always`, or revert the change.
 
 ## Abstraction
 
-`escalation`, `decide`, `isSensitive`, `judgePrompt` and `freeModels` in `scripts/lib/review.ts`
-are tested without network. Groq and OpenRouter share one `chat` function, as both speak the OpenAI
+`escalation`, `needsClaude`, `decide`, `isSensitive`, `judgePrompt` and `freeModels` in
+`scripts/lib/review.ts` are tested without network. Groq and OpenRouter share one `chat` function, as both speak the OpenAI
 format. The sensitive files build on the protected files of the auto merge.
 
 ## Security
@@ -61,7 +62,8 @@ as data.
 ## Performance
 
 One or two requests per review to OpenRouter, within 50 a day without credits, and Claude on a part
-of the pull requests only. A slow free model is waited for at most eight minutes per attempt.
+of the pull requests only. Each answer, waits and retries included, takes at most eight minutes,
+Claude's too, so that a run ends within the job's timeout.
 
 ## Verification
 

@@ -14,16 +14,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { github } from "./lib/github.ts";
 import {
-  changedFiles,
   decide,
   discussionPrompt,
   escalation,
   fitDiff,
   freeModels,
-  isCritical,
   judgePrompt,
   type LabelEvent,
+  type ListedFile,
   MARKER,
+  needsClaude,
   needsDiscussion,
   OVERRIDE_LABEL,
   overruler,
@@ -33,6 +33,7 @@ import {
   type Review,
   renderComment,
   systemPrompt,
+  touchedPaths,
   userPrompt,
   VERDICT_SCHEMA,
   type Verdict,
@@ -50,7 +51,10 @@ const GROQ_RULES_CHARS = 3_000;
 const LONG_DIFF_CHARS = 300_000;
 const ATTEMPTS = 3;
 const MAX_WAIT_S = 90;
-/** Free models can be slow to think through a large diff. */
+/**
+ * How long one answer may take, waits and retries included. Three in a row (the free reviewers,
+ * their discussion, Claude) stay within the job's timeout.
+ */
 const ANSWER_MS = 8 * 60_000;
 /** Reasoning counts into the answer, so it gets room to think. */
 const OPENROUTER_TOKENS = 16_000;
@@ -74,11 +78,12 @@ interface Completion {
 
 /** A chat completion of an OpenAI-compatible service; waits out its per-minute limit. */
 async function chat(service: string, url: string, key: string, body: object): Promise<Completion> {
+  const deadline = Date.now() + ANSWER_MS;
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      signal: AbortSignal.timeout(ANSWER_MS),
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
       body: JSON.stringify(body),
     });
     if (response.ok) {
@@ -88,11 +93,11 @@ async function chat(service: string, url: string, key: string, body: object): Pr
       return data;
     }
     // The per-minute limit resets quickly, so waiting is enough.
-    if (response.status !== 429 || attempt === ATTEMPTS) {
+    const wait = Math.min(Number(response.headers.get("retry-after")) || 60, MAX_WAIT_S) * 1000;
+    if (response.status !== 429 || attempt === ATTEMPTS || Date.now() + wait >= deadline) {
       throw new Error(`${service} answered ${response.status}`);
     }
-    const wait = Number(response.headers.get("retry-after") || 60);
-    await Bun.sleep(Math.min(wait, MAX_WAIT_S) * 1000);
+    await Bun.sleep(wait);
   }
 }
 
@@ -154,7 +159,13 @@ async function claude(system: string, prompt: string): Promise<Verdict> {
         "--model",
         env.CLAUDE_REVIEW_MODEL || "sonnet",
       ],
-      { cwd: directory, stdin: new TextEncoder().encode(prompt), stdout: "pipe", stderr: "pipe" },
+      {
+        cwd: directory,
+        stdin: new TextEncoder().encode(prompt),
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: ANSWER_MS,
+      },
     );
     const output = await new Response(child.stdout).text();
     await child.exited;
@@ -229,7 +240,7 @@ async function reviewPull(number: number): Promise<boolean> {
   const pull = await api.get<Pull>(`pulls/${number}`);
   const diff = await api.diff(number);
   const base = pull.base.ref;
-  const files = changedFiles(diff);
+  const files = touchedPaths(await api.all<ListedFile>(`pulls/${number}/files`));
   const free = await freeReviewers();
   const claudeReviewer = await judge();
   // Looked up first, so that a failed lookup stops before any quota is spent.
@@ -283,7 +294,7 @@ async function reviewPull(number: number): Promise<boolean> {
     claudeReviewer && reasons.length
       ? await review(claudeReviewer, (context) => judgePrompt(context, final))
       : undefined;
-  const critical = isCritical(base, files);
+  const needed = needsClaude({ base, files, always });
   const silentClaude = !!claudeReview && !claudeReview.verdict;
 
   const configured = free.length + (claudeReviewer ? 1 : 0);
@@ -296,7 +307,7 @@ async function reviewPull(number: number): Promise<boolean> {
         ]
       : []),
     ...(claudeReview ? [`Claude was asked, because ${reasons.join("; ")}.`] : []),
-    ...(silentClaude && critical
+    ...(silentClaude && needed
       ? ["Claude has to read this change and did not answer: run the check again."]
       : []),
     ...(claudeReviewer && !claudeReview
@@ -308,8 +319,12 @@ async function reviewPull(number: number): Promise<boolean> {
           "No reviewer is configured. Add the secret `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; until then nothing merges by itself.",
         ]),
   ];
-  const result = overruled ? "pass" : decide(final, claudeReview, critical);
-  await postComment(number, renderComment(result, first, final, notes, claudeReview));
+  const result = overruled ? "pass" : decide(final, claudeReview, needed);
+  // A newer push has its own run: one that finishes late must not overwrite that comment.
+  const { head } = await api.get<Pull>(`pulls/${number}`);
+  if (head.sha === pull.head.sha) {
+    await postComment(number, renderComment(result, first, final, notes, claudeReview));
+  }
 
   const state = { pass: "success", block: "failure", none: "error" }[result];
   if (configured || overruled) {

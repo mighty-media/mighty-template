@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
-  changedFiles,
   consensus,
   decide,
   discussionPrompt,
   escalation,
   fitDiff,
   freeModels,
-  isCritical,
   isSensitive,
   judgePrompt,
+  needsClaude,
   needsDiscussion,
   overruler,
   parseVerdict,
@@ -17,6 +16,7 @@ import {
   renderComment,
   splitDiff,
   systemPrompt,
+  touchedPaths,
   userPrompt,
 } from "../lib/review.ts";
 
@@ -138,9 +138,18 @@ describe("free reviewers first, Claude when needed", () => {
     expect(escalation({ ...harmless, files })).toEqual([
       "it changes `functions/api/a.rs`, `package.json`, `deploy/b` and 1 more",
     ]);
-    expect(isCritical("main", [])).toBe(true);
-    expect(isCritical("dev", ["appwrite/migrations/1.sql"])).toBe(true);
-    expect(isCritical("dev", harmless.files)).toBe(false);
+  });
+
+  test("needs Claude's verdict for releases, sensitive changes and on request", () => {
+    expect(needsClaude(harmless)).toBe(false);
+    expect(needsClaude({ ...harmless, base: "main" })).toBe(true);
+    expect(needsClaude({ ...harmless, files: ["appwrite/migrations/1.sql"] })).toBe(true);
+    expect(needsClaude({ ...harmless, always: true })).toBe(true);
+  });
+
+  test("cannot be broken out of with a file name", () => {
+    const [reason] = escalation({ ...harmless, files: ["functions/`@everyone`\n.rs"] });
+    expect(reason).toBe("it changes `functions/@\u200beveryone.rs`");
   });
 
   test("counts as sensitive what serves, stores, allows or brings libraries", () => {
@@ -153,14 +162,22 @@ describe("free reviewers first, Claude when needed", () => {
       "packages/platform/src/index.ts",
       "packages/ui/package.json",
       "functions/api/Cargo.toml",
+      "bun.lock",
+      "functions/api/Cargo.lock",
     ];
     expect(sensitive.filter(isSensitive)).toEqual(sensitive);
     expect(["apps/app/src/x.ts", "packages/ui/src/button.tsx"].filter(isSensitive)).toEqual([]);
   });
 
-  test("sees both names of a renamed file", () => {
-    const diff = `${patch("a.ts")}diff --git a/functions/x.rs b/apps/x.rs\nrename from x\n`;
-    expect(changedFiles(diff)).toEqual(["a.ts", "functions/x.rs", "apps/x.rs"]);
+  test("sees both names of a renamed file, and quoted names in a diff", () => {
+    const renamed = { filename: "apps/x.rs", previous_filename: "functions/x.rs" };
+    expect(touchedPaths([{ filename: "a.ts" }, renamed])).toEqual([
+      "a.ts",
+      "apps/x.rs",
+      "functions/x.rs",
+    ]);
+    const quoted = 'diff --git "a/functions/\\303\\244.rs" "b/functions/\\303\\244.rs"\n+x\n';
+    expect(splitDiff(quoted)[0]?.file).toBe("functions/\\303\\244.rs");
   });
 
   test("lets Claude decide", () => {

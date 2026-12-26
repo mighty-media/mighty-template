@@ -1,11 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import {
-  enableRuntime,
-  isUp,
-  KEY_SCOPES,
-  prepareProject,
-  RUNTIME,
-} from "../lib/appwrite-console.ts";
+import { enableRuntime, isUp, prepareProject, RUNTIME } from "../lib/appwrite-console.ts";
 
 interface Call {
   path: string;
@@ -19,7 +13,7 @@ afterAll(() => {
 });
 
 /** Answers like Appwrite's console API and records every request the SDK sends. */
-function fake(failing = "") {
+function fake(failing = "", stalling = "") {
   const calls: Call[] = [];
   const server = Bun.serve({
     port: 0,
@@ -27,6 +21,7 @@ function fake(failing = "") {
       const path = new URL(request.url).pathname.replace("/v1", "");
       const body = request.method === "POST" ? await request.json() : {};
       calls.push({ path, headers: request.headers, body });
+      if (path === stalling) await new Promise(() => {});
       if (path === failing) return Response.json({ message: `no ${path}` }, { status: 401 });
       const headers = new Headers();
       if (path === "/account/sessions/email") headers.append("set-cookie", "a_session=abc; path=/");
@@ -52,7 +47,14 @@ describe("appwrite console", () => {
     // The session of the sign-in carries the later calls.
     for (const call of calls.slice(2)) expect(call.headers.get("cookie")).toBe("a_session=abc");
     expect(calls[3]?.headers.get("x-appwrite-organization")).toBe("team1");
-    expect(calls[4]?.body).toMatchObject({ scopes: KEY_SCOPES });
+    // Spelled out, so that a broader key does not pass unnoticed.
+    expect(calls[4]?.body.scopes).toEqual([
+      "functions.read",
+      "functions.write",
+      "execution.write",
+      "users.read",
+      "users.write",
+    ]);
     for (const call of calls.slice(4)) {
       expect(call.headers.get("x-appwrite-project")).toBe("live");
       expect(call.headers.get("x-appwrite-mode")).toBe("admin");
@@ -62,6 +64,11 @@ describe("appwrite console", () => {
   test.each(["/account/sessions/email", "/teams"])("says why %s failed", async (path) => {
     const { endpoint } = fake(path);
     await expect(prepareProject(endpoint)).rejects.toThrow(`no ${path}`);
+  });
+
+  test("gives up on a sign-in that stalls", async () => {
+    const { endpoint } = fake("", "/account/sessions/email");
+    await expect(prepareProject(endpoint, 100)).rejects.toThrow("timed out");
   });
 
   test("knows whether the server answers", async () => {

@@ -33,7 +33,7 @@ const DOCS = /^apps\/website\/content\/docs\//;
 const NO_DOCS = /^Docs:\s*none\b\W*\w/im;
 
 /** Raises versions of libraries and actions only, and cannot answer a check. */
-const UPDATE_BOT = "dependabot[bot]";
+export const UPDATE_BOT = "dependabot[bot]";
 
 const isFeature = (title: string) => /^feat(\([^)]*\))?!?:/.test(title);
 

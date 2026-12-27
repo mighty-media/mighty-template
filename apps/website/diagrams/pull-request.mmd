@@ -1,10 +1,14 @@
 flowchart TB
   accTitle: What happens on a pull request
-  accDescr: CI, the gate and the AI review run; if all merge conditions are met the change is squashed into dev, otherwise it waits.
+  accDescr: CI, the gate and the AI review run; what needs a person waits for the approval label; then the change is brought up to date, tested and squashed into dev.
   open(Pull request into dev):::agent --> ci(CI: tests and security):::auto
   open --> gate(Gate: spec and docs):::auto
   ci --> review(AI review):::review
-  review --> ask{All merge<br/>conditions met?}:::auto
+  review --> ask{Needs<br/>a person?}:::auto
   gate --> ask
-  ask -- yes --> merge(Squash merge into dev):::auto
-  ask -- no --> wait(Waits for a fix or a person):::stop
+  ask -- yes --> person(A person reads it and adds<br/>merge: approved):::person
+  ask -- no --> queue(Up to date with dev<br/>and tested):::auto
+  person --> queue
+  queue --> merge(Squash merge into dev):::auto
+  ci -. fails .-> fix(Author fixes):::stop
+  review -. blocks .-> fix

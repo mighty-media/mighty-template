@@ -6,10 +6,12 @@ import {
   discussionPrompt,
   escalation,
   failure,
+  fingerprint,
   fitDiff,
   freeModels,
   isSensitive,
   judgePrompt,
+  keptVerdict,
   needsClaude,
   needsDiscussion,
   overruler,
@@ -17,6 +19,7 @@ import {
   type Review,
   renderComment,
   splitDiff,
+  stamped,
   systemPrompt,
   touchedPaths,
   userPrompt,
@@ -318,5 +321,65 @@ describe("override", () => {
     // Pushed back to an earlier commit: the newest push of it decides.
     const again = [...pushed("2026-12-26T11:00:00Z"), ...pushed("2026-12-26T07:00:00Z")];
     expect(overruler(events, again, "abc")).toBeNull();
+  });
+});
+
+describe("keeping a verdict", () => {
+  const diff = `diff --git a/a.ts b/a.ts
+index 1111111..2222222 100644
+--- a/a.ts
++++ b/a.ts
+@@ -1,2 +1,2 @@ function a() {
+-  return 1;
++  return 2;
+`;
+  const asked = { system: "rules", title: "fix: a", body: "why", diff, always: false };
+  const print = fingerprint(asked);
+
+  test("ignores what only a change of the base branch moves", () => {
+    const moved = diff
+      .replace("1111111..2222222", "3333333..4444444")
+      .replace("@@ -1,2 +1,2 @@", "@@ -7,2 +7,2 @@");
+    expect(fingerprint({ ...asked, diff: moved })).toBe(print);
+  });
+
+  test("asks again when anything the reviewers see differs", () => {
+    const others = [
+      { diff: diff.replace("return 2", "return 3") },
+      { diff: diff.replace("function a()", "function b()") },
+      { system: "other rules" },
+      { title: "feat: a" },
+      { body: "" },
+      { always: true },
+    ];
+    for (const other of others) expect(fingerprint({ ...asked, ...other })).not.toBe(print);
+  });
+
+  test("tells two versions of a binary file apart", () => {
+    const icon = (blob: string) => `diff --git a/i.png b/i.png
+index 0000000..${blob} 100644
+Binary files /dev/null and b/i.png differ
+`;
+    const of = (blob: string) => fingerprint({ ...asked, diff: diff + icon(blob) });
+    expect(of("1111111")).not.toBe(of("2222222"));
+  });
+
+  test("keeps only the newest pass that the pipeline itself wrote for it", () => {
+    const status = (change: object = {}) => ({
+      context: "ai-consensus",
+      state: "success",
+      description: stamped("AI reviewers: pass", print),
+      creator: { login: "github-actions[bot]" },
+      ...change,
+    });
+    expect(keptVerdict([status({ context: "gate", state: "failure" }), status()], print)).toBe(
+      true,
+    );
+    expect(keptVerdict([], print)).toBe(false);
+    expect(keptVerdict([status()], "0000000000000000")).toBe(false);
+    expect(keptVerdict([status({ state: "failure" }), status()], print)).toBe(false);
+    expect(keptVerdict([status({ creator: { login: "someone" } })], print)).toBe(false);
+    expect(keptVerdict([status({ creator: null })], print)).toBe(false);
+    expect(keptVerdict([status({ description: null })], print)).toBe(false);
   });
 });

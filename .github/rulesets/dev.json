@@ -52,7 +52,8 @@
             "integration_id": 15368
           },
           {
-            "context": "ai-consensus"
+            "context": "ai-consensus",
+            "integration_id": 15368
           }
         ]
       }

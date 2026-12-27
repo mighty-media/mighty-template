@@ -2,7 +2,7 @@
 
 issue: 119
 status: approved
-design: none
+design: pending
 ---
 
 # One home for every fact, and docs that are worth copying
@@ -57,11 +57,13 @@ Out of scope: the look of the docs (#112), versioned docs (#15), translated docs
    | `AGENTS.md`, `CLAUDE.md`  | Agents read them in the root; `CLAUDE.md` only imports    | Rules                                          |
 
 5. `gate` reads the list of what belongs together from its docs page. Without that page it reads
-   `TOGETHER.md` until the next release; when the base branch has neither, it refuses.
+   `TOGETHER.md` until the next release. When the base branch has neither, it refuses, unless the
+   pull request itself adds the page. Dependabot stays exempt from this check, as today.
 6. A change to that page or to the page with the licence of contributions still waits for a
    person.
 7. The AI reviewers flag a fact that a change states a second time. `.github/review/rules.md`
-   stays a short digest of `AGENTS.md`, because a reviewer with little room reads only that file.
+   stays the one deliberate copy, a short digest of `AGENTS.md`: a reviewer with little room reads
+   only that file and cannot follow a link. The row `rules` of the list keeps the two together.
 8. The docs have two tabs. **Use** is for the people who use an app and holds the skeleton of its
    product docs, with `{{placeholders}}` that `git grep "{{"` lists. **Build** is for developers,
    in groups, in the manner of appwrite.io/docs:
@@ -84,9 +86,10 @@ Out of scope: the look of the docs (#112), versioned docs (#15), translated docs
 
 ## Design
 
-`design: none`: the groups and pages use the standard Fumadocs sidebar, cards, steps and tabs with
-the theme as it is. The template's own look of the docs comes with the design in #112, which this
-spec does not touch.
+The two tabs and the grouped sidebar are visible. They use the standard Fumadocs sidebar, cards,
+steps and tabs, are drawn in OpenPencil with the template's design (#112), and the owner approves
+that drawing with `design: approved` before the second pull request is built. Moving the files
+(first pull request) and the Markdown pages (third) change no screen.
 
 ## Algorithm
 

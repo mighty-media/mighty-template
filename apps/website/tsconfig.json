@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["vite/client", "bun"],
+    // For the messages compiled into src/paraglide: JavaScript with its types in comments.
     "allowJs": true
   },
   "include": ["src", "e2e", "live", "vite.config.ts", "playwright*.config.ts"]

@@ -47,6 +47,7 @@ export const LANGUAGE_SCRIPT = languageScript(
 );
 
 export function changeLanguage(language: string): void {
+  if (!isLocale(language)) return;
   saveLanguage(language);
   location.reload();
 }

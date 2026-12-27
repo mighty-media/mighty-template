@@ -45,6 +45,8 @@ header and profile menu that hold the language control.
     request; AI reviewers get the English text of every changed key and comment on meaning and fit.
 13. Adding a language means adding its code to the project settings and its message file. No
     component, route or style changes.
+14. The template ships English and German. Right to left is proven with a test language until a
+    real one, such as Hebrew, is translated.
 
 ## Design
 
@@ -142,3 +144,4 @@ Not built: our own translation files format, a translation server, or per-user s
 | 10        | browser: offline start keeps language and direction; native: shell attributes       |
 | 12        | unit (`scripts`): the review input contains the English texts                       |
 | 13        | unit: a language added to the settings appears in picker, routes and sitemap        |
+| 14        | unit: the release build offers English and German, not the pseudo language          |

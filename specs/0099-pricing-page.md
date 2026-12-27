@@ -1,8 +1,8 @@
 ---
 
 issue: 99
-status: draft
-design: pending
+status: approved
+design: approved
 ---
 
 # A pricing page says that everything is free

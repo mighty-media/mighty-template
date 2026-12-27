@@ -74,13 +74,21 @@ async function ensureLabels(github: GitHub): Promise<void> {
   }
 }
 
+/** Leaves the environment to `branch` alone: another one would get its secrets and deployments. */
 async function ensureEnvironment(github: GitHub, name: string, branch: string): Promise<void> {
   await github.send("PUT", `environments/${name}`, {
     deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
   });
   const path = `environments/${name}/deployment-branch-policies`;
-  const { branch_policies } = await github.get<{ branch_policies: { name: string }[] }>(path);
-  if (!branch_policies.some((policy) => policy.name === branch)) {
+  const { branch_policies } = await github.get<{
+    branch_policies: { id: number; name: string; type?: string }[];
+  }>(path);
+  const wanted = (policy: { name: string; type?: string }) =>
+    policy.name === branch && policy.type !== "tag";
+  for (const other of branch_policies.filter((policy) => !wanted(policy))) {
+    await github.remove(`${path}/${other.id}`);
+  }
+  if (!branch_policies.some(wanted)) {
     await github.send("POST", path, { name: branch, type: "branch" });
   }
 }

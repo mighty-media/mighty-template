@@ -19,10 +19,15 @@ test("main requires a deployment that only a run of dev can make", async () => {
   expect(required).toEqual(["from-dev"]);
   // Only the branch dev may deploy there, whatever a workflow of another branch says.
   expect(ENVIRONMENTS).toContainEqual({ name: "from-dev", branch: "dev" });
-  const { jobs } = Bun.YAML.parse(await read("workflows/ci.yml")) as { jobs: Record<string, Job> };
+  const { jobs, concurrency } = Bun.YAML.parse(await read("workflows/ci.yml")) as {
+    jobs: Record<string, Job>;
+    concurrency: { group: string };
+  };
   const deploys = Object.values(jobs).filter(({ environment }) => environment === "from-dev");
   // Also a manual run: a merge by Auto merge starts CI that way.
   expect(deploys.map((job) => job.if)).toEqual([
     "github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'",
   ]);
+  // One group per commit: a waiting run of dev's newest commit must not give way to an older one.
+  expect(concurrency.group).toContain("|| github.sha");
 });

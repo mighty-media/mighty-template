@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Runs of main and dev are grouped by commit: GitHub drops a waiting run when another one joins
+  # its group, and main needs the deployment of dev's newest commit (job from-dev).
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   # A newer commit replaces an older run of a pull request; runs on main and dev always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

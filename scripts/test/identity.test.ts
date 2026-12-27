@@ -60,7 +60,7 @@ describe("new-app", () => {
     for (const path of ["README.md", "CONTRIBUTING.md", ".github/ISSUE_TEMPLATE/config.yml"]) {
       const text = await after(path);
       expect(text).toContain("https://support.myapp.com");
-      expect(text).not.toContain("support.mighty-media.org");
+      expect(text).not.toContain("support.example.com");
     }
     expect(await after("README.md")).not.toContain("Support the project");
     expect(await after("README.md")).not.toContain("mighty-media/mighty-template");

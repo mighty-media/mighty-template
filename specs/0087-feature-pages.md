@@ -16,8 +16,9 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
 ## Behaviour
 
 1. Every feature has one file with a title, one sentence, an icon, a group, a text for users and,
-   where there is one, its specs.
-2. `/features` lists all features by group; each links to `/features/<name>`.
+   where there is one, its specs. It can have a picture and be marked as a highlight.
+2. `/features` lists all features by group; each links to `/features/<name>`. The top bar links
+   to `/features`. On narrow screens the cards stack in one column.
 3. The start page shows the features marked as highlights and links to `/features`.
 4. Feature pages are prerendered, have title, description and canonical URL and are found by the
    site search.
@@ -30,8 +31,8 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
 
 ## Design
 
-To be drawn in OpenPencil (start page section, overview, feature page) once the behaviour is
-agreed.
+[mighty-template · Dev](https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394),
+group "Feature pages": start page with highlights, overview, feature page and empty overview.
 
 ## Algorithm
 

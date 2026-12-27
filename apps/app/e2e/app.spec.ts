@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const name = (page: Page) => page.getByRole("textbox", { name: "Your name" });
@@ -57,4 +58,49 @@ test("several tabs share one database, also after the first tab closes", async (
   await saveName(second, "after takeover");
   await second.reload();
   await expect(name(second)).toHaveValue("after takeover");
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the shared components are accessible in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/settings");
+    await expect(name(page)).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(violations).toEqual([]);
+  });
+}
+
+test("the shared components follow the theme and work with the keyboard", async ({ page }) => {
+  await page.goto("/settings");
+  const save = page.getByRole("button", { name: "Save" });
+  await page.addStyleTag({ content: ":root { --brand: rgb(1, 2, 3); --radius: 2px; }" });
+  await expect(save).toHaveCSS("background-color", "rgb(1, 2, 3)");
+  await expect(save).toHaveCSS("border-radius", "2px");
+
+  await name(page).fill("Keyboard");
+  await name(page).press("Tab");
+  await expect(save).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+});
+
+/** Stands in for translations until they exist: right to left, three times as long, on a small phone. */
+test("nothing overflows right to left with much longer text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/", "/settings"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (path === "/settings") await expect(name(page)).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      for (const element of document.querySelectorAll("button, a, h1, h2, p")) {
+        for (const text of element.childNodes) {
+          if (text.nodeType !== Node.TEXT_NODE || !text.textContent?.trim()) continue;
+          text.textContent = `${text.textContent} ${text.textContent}${text.textContent}`;
+        }
+      }
+      return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    });
+    expect(overflow, path).toBe(0);
+  }
 });

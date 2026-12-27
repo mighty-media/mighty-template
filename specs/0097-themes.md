@@ -22,7 +22,7 @@ diagrams and installed app icons.
 Numbered acceptance criteria.
 
 1. The developer picks the theme of an app in one place. Website, docs and app follow it
-   completely: colours, tints, shadows, glows, fonts and seasonal decoration.
+   completely: colours, tints, shadows, glows, corner radius, fonts and seasonal decoration. This includes components added later from shadcn/ui and the Fumadocs pages of the docs.
 2. A theme needs one brand colour. Every shade is derived from it, in light and in dark.
 3. Fonts are part of the theme: one for text and one for large headings, both IBM Plex Sans Hebrew
    unless a theme says otherwise. Fonts are bundled, never loaded from elsewhere.
@@ -49,13 +49,11 @@ fonts, decoration) feeds the set `Site` (Dark, Light), and all shared components
 
 ## Algorithm
 
-1. `packages/ui/src/themes.ts` lists the themes: id, brand colour, fonts and decoration. The
-   default takes the brand colour of `app.config.json`.
+1. `packages/ui/src/themes.ts` lists the themes: id, brand colour, fonts, corner radius and decoration. The default takes the brand colour of `app.config.json`.
 2. `app.config.json` names the active theme (`theme`). This is the one variable to change.
 3. At build time the shades for light and dark, the tint and the shadow are computed from the brand
    colour with the contrast rule that `bun run new-app` already uses, and written as CSS
-   variables. Components only use the semantic names (`brand`, `surface`, `font-display` and so
-   on).
+   variables. Components only use the semantic names (`brand`, `surface`, `font-display` and so on). One mapping in `packages/ui` gives the names that shadcn/ui and Fumadocs expect (`--primary`, `--background`, `--border`, `--ring`, `--radius`, `--color-fd-*` and the rest) the same values, so no component needs adapting. shadcn/ui's `--muted` is a background and its text colour is `--muted-foreground`, so today's `muted` text colour is mapped to the latter.
 4. A decoration is a small component that is loaded only when the active theme names it, and drawn
    with CSS animations.
 5. Light or dark stays the `dark` class on `<html>`. A small script in `<head>` reads the stored
@@ -71,8 +69,7 @@ every visit. A date-based switch is left out until someone needs it.
 
 Only `packages/ui` knows themes: the list, the shade rule (moved from `scripts/lib/color.ts`, which
 then imports it), the light or dark functions, the switch and the decorations. `apps/app` and
-`apps/website` place them. No package is added or moved and no library is needed. A theme that
-needs more values (corner radius, spacing) gets new fields in the same list.
+`apps/website` place them. No package is added or moved and no library is needed. A theme that needs more values (spacing, say) gets new fields in the same list.
 
 ## Security
 
@@ -98,5 +95,5 @@ elements and stop with reduced motion. No requests, function executions or datab
 | 11       | browser tests by accessible name and keyboard, existing accessibility check in light and dark                    |
 | 12       | the browser tests run without a backend                                                                          |
 
-A further unit test fails when a component under `apps/*/src` or `packages/ui/src` writes a fixed
+A unit test checks that every name of the mapping resolves to a theme value. A further unit test fails when a component under `apps/*/src` or `packages/ui/src` writes a fixed
 colour or font instead of a semantic one.

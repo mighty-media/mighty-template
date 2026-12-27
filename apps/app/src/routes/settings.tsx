@@ -28,7 +28,7 @@ function Appearance() {
   return (
     <Card>
       <h2 className="mb-3 font-semibold">Appearance</h2>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(["system", "light", "dark"] as const).map((option) => (
           <Button
             key={option}
@@ -61,14 +61,16 @@ function NotificationSettings() {
           Send a test
         </Button>
       ) : permission === "unsupported" ? (
-        <p className="text-muted">This device does not support notifications.</p>
+        <p className="text-muted-foreground">This device does not support notifications.</p>
       ) : (
         <Button onClick={async () => setPermission(await notifications().request())}>
           Allow notifications
         </Button>
       )}
       {permission === "denied" && (
-        <p className="mt-2 text-sm text-muted">Allow them in your system or browser settings.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Allow them in your system or browser settings.
+        </p>
       )}
     </Card>
   );
@@ -110,13 +112,13 @@ function AccountSettings() {
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="font-semibold">Account and storage</h2>
-      <p className="text-sm text-muted">
+      <p className="text-sm text-muted-foreground">
         {info.persistent
           ? "Your data is stored on this device."
           : "This browser keeps data only until you close it."}
       </p>
       {!info.backend ? (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           No backend is configured, so nothing leaves the device.
         </p>
       ) : info.user ? (
@@ -152,7 +154,7 @@ function AccountSettings() {
             placeholder="Password"
             autoComplete="current-password"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="submit">Sign in</Button>
             <Button type="submit" variant="secondary" value="register">
               Create account

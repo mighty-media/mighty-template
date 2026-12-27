@@ -14,7 +14,7 @@ function Home() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{config.name}</h1>
-      <p className="text-muted">{DESCRIPTION}</p>
+      <p className="text-muted-foreground">{DESCRIPTION}</p>
       <Card className="flex flex-col gap-2">
         <h2 className="font-semibold">Your app starts here</h2>
         <p>

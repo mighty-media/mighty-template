@@ -1,0 +1,98 @@
+---
+title: Connect your domain and services
+description: Every address in the template is a placeholder. Here is where yours go.
+---
+
+The template ships with **no real address**. `example.com` and everything below it is reserved for
+examples, so links to it lead nowhere until you connect your own. In the tables, replace
+`example.com` with your domain.
+
+## 🌍 1. Choose your addresses
+
+| Address                | What answers there                            | Needed                     |
+| ---------------------- | --------------------------------------------- | -------------------------- |
+| `example.com`          | your website and documentation                | yes                        |
+| `app.example.com`      | your web app                                  | yes                        |
+| `appwrite.example.com` | your Appwrite, if you host it yourself        | for accounts and sync      |
+| `support.example.com`  | your support portal (Quackback)               | for user feedback          |
+| `stats.example.com`    | your analytics (Betterlytics), if self-hosted | later, nothing is sent yet |
+
+At your domain provider, create a DNS record for each address you use. It points to your server, or
+to the target that Appwrite Sites or the other service shows you. Every address needs HTTPS:
+browsers offer storage, offline use and sign-in only there.
+
+## 🏷️ 2. Enter them in your repository
+
+```bash
+bun run new-app --name "My App" --identifier com.company.myapp --domain your-domain.com --color "#2f6fed"
+```
+
+This writes your domain into these files. Check them, change what runs elsewhere, then commit:
+
+| File                                | What it holds                                                |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `app.config.json`                   | `websiteUrl` and `appUrl`: links, search engines and sitemap |
+| `README.md`, `CONTRIBUTING.md`      | the link to your support portal                              |
+| `.github/ISSUE_TEMPLATE/config.yml` | the same link on the page for new issues                     |
+
+Fill the remaining `{{placeholders}}` too (`git grep "{{"`): the imprint, the privacy page and the
+security contact need your name, address and email.
+
+## 🔌 3. Connect your services
+
+Only fill in what you use. **Never commit keys or `deploy/.env`.**
+
+### With Appwrite Sites
+
+| Where                                             | Enter                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Appwrite: each site → **Domains**                 | your app and website address                                                 |
+| Appwrite: project **Overview** → web platforms    | `localhost`, your app's domain and `tauri.localhost`                         |
+| Appwrite: app site → variables                    | `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`                                   |
+| GitHub: **Settings → Environments** `development` | `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` |
+
+The `development` environment also needs the secret `APPWRITE_API_KEY`. The addresses there are
+those of your **test** project, not the one your users use.
+
+### On your own server
+
+Copy `deploy/.env.example` to `deploy/.env` and fill it in (see [self-hosting](/docs/self-hosting)):
+
+| Variable                             | Enter                                                             |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `APP_DOMAIN`, `WEBSITE_DOMAIN`       | the hosts of `appUrl` and `websiteUrl`, for the `https` profile   |
+| `APPWRITE_ENDPOINT`                  | `https://appwrite.example.com/v1`                                 |
+| `APPWRITE_PROJECT_ID`                | the ID of your project in the Appwrite console                    |
+| `APPWRITE_API_KEY`                   | an API key of that project                                        |
+| `ANALYTICS_URL`, `ANALYTICS_SITE_ID` | your Betterlytics, later: nothing is sent yet                     |
+| `FEEDBACK_URL`                       | your support portal, later: the app does not show a link to it yet |
+
+With your own reverse proxy, leave out the `https` profile and forward your two addresses to the
+ports `APP_PORT` (3000) and `WEBSITE_PORT` (3001).
+
+### Desktop and phone apps
+
+They have no server that could hand them the address, so it is set **when they are built**:
+
+```bash
+cd apps/app
+VITE_APPWRITE_ENDPOINT=https://appwrite.example.com/v1 \
+VITE_APPWRITE_PROJECT_ID=<project id> bunx tauri build   # phones: tauri android build, tauri ios build
+```
+
+The files that a release builds by itself do not get these values yet, so they run without
+accounts and sync.
+
+### Support portal
+
+To sync the board and roadmap, add `QUACKBACK_URL`, `QUACKBACK_BOARD` and the secret
+`QUACKBACK_API_KEY` to the GitHub environment `roadmap`: see
+[the support portal](/docs/planning#-the-support-portal). Until the portal runs, the links to it
+lead nowhere.
+
+## ✅ 4. Check it
+
+1. Open your website and app address. Both load over HTTPS.
+2. Sign up in the app, add something and see it on a second device.
+3. Run `git grep "example.com" -- app.config.json README.md CONTRIBUTING.md .github`: it should
+   find nothing.

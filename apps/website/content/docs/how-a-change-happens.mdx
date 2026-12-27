@@ -11,8 +11,8 @@ Every change takes the same way. The colour says who acts:
 
 - **Think it through:** features need an approved spec and, for anything visible, an approved design.
 - **Build:** a person gives an AI agent the task, or writes the change. No workflow starts an agent.
-- **Merge into dev:** pull requests of agents merge by themselves when every condition is met,
-  otherwise a person decides.
+- **Merge into dev:** pull requests of agents and small updates merge by themselves when every
+  condition is met; others once a person has read them and adds `merge: approved`.
 - **Live tests:** when they fail, an issue opens and only `fix:` and `revert:` pull requests merge.
 - **Merge into main:** only an owner. Without it nothing reaches your users.
 
@@ -20,7 +20,7 @@ Every change takes the same way. The colour says who acts:
 
 | Branch | What it is                             | Who merges                                    |
 | ------ | -------------------------------------- | --------------------------------------------- |
-| `dev`  | Where work comes together and is tested | Automatic for AI agents, otherwise a person |
+| `dev`  | Where work comes together and is tested | Automatic; a person approves what needs it  |
 | `main` | Production: what your users get         | Only an owner, and only from `dev`          |
 
 ## Read on

@@ -5,6 +5,12 @@ all-features = true
 [advisories]
 # Unmaintained transitive crates (for example Tauri's GTK bindings) are reported, not fatal.
 unmaintained = "workspace"
+# Temporary, each with the reason and the issue that removes it again.
+ignore = [
+  # zbus 5 can be cut off from D-Bus by another local program (Linux desktop app only). Fixed in
+  # zbus 6.9, which tauri-plugin-notification does not allow yet. Remove with #92.
+  "RUSTSEC-2026-0724",
+]
 
 [licenses]
 # Compatible with distributing the project under the EUPL 1.2.

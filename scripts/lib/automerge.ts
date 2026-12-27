@@ -1,6 +1,6 @@
 /** Decides whether a pull request may merge into `dev`, and whether a person has to approve it. */
 import { parseSpec, UPDATE_BOT } from "./gate.ts";
-import type { LabelEvent, Push } from "./review.ts";
+import type { LabelEvent, PostedStatus, Push } from "./review.ts";
 
 export interface ChangedFile {
   readonly filename: string;
@@ -59,10 +59,14 @@ export function changesRequested(reviews: readonly ReviewState[]): boolean {
 export const APPROVAL_LABEL = "merge: approved";
 /** The commit status that tells the merge queue what it may merge (.github/mergify.yml). */
 export const RULES_STATUS = "merge-rules";
+/** Who writes the statuses of the pipeline's workflows. */
+export const ACTIONS_BOT = "github-actions[bot]";
 /** The queue's own pushes only bring in `dev`, so they keep an approval. */
 const QUEUE_BOT = "mergify[bot]";
 /** GitHub's limit for the description of a status. */
 const STATUS_CHARS = 140;
+/** How many of a branch's newest pushes are read at once. */
+export const ACTIVITY_PAGE = 100;
 /** The job names of CI and of the spec gate. */
 const REQUIRED_CHECKS = ["approval", "gate"];
 /** Branches that agents and translation tools use. A person approves their own branches. */
@@ -215,11 +219,31 @@ export function approver(
   );
   if (added?.actor.type !== "User" || !pushes.some((push) => push.after === sha)) return null;
   const since = Date.parse(added.created_at);
+  // In the same second nobody can tell which came first, so such a push counts as unseen.
   const unseen = pushes.some(
-    (push) => Date.parse(push.timestamp) > since && push.actor?.login !== QUEUE_BOT,
+    (push) => Date.parse(push.timestamp) >= since && push.actor?.login !== QUEUE_BOT,
   );
-  return unseen ? null : added.actor.login;
+  // A full page that does not reach back to the label may hide such a push.
+  const cut =
+    pushes.length >= ACTIVITY_PAGE && pushes.every((push) => Date.parse(push.timestamp) >= since);
+  return unseen || cut ? null : added.actor.login;
 }
+
+/** The candidate as its labels say now: one may have been taken away while the run judged. */
+export const withLabels = (pull: Candidate, labels: readonly string[]): Candidate => ({
+  ...pull,
+  labels,
+  approvedBy: labels.includes(APPROVAL_LABEL) ? pull.approvedBy : null,
+});
+
+/** What GitHub Actions last said about the live tests of a commit; anyone else does not count. */
+export const liveState = (statuses: readonly PostedStatus[]) =>
+  statuses.find(
+    (status) => status.context === "live-tests" && status.creator?.login === ACTIONS_BOT,
+  )?.state;
+
+/** Whether GitHub refused a call. Any other failure leaves open what happened. */
+export const refusedByGitHub = (error: string) => /\(HTTP 4\d\d\)/.test(error);
 
 /** What the status `merge-rules` says about a commit. */
 export function queueStatus(pull: Candidate): {

@@ -2,7 +2,7 @@ name: Auto merge
 # Judges the pull requests into dev (scripts/lib/automerge.ts). By itself it merges the first one
 # that meets every rule. With the variable MERGE_QUEUE=mergify it merges nothing and only says in
 # the status "merge-rules" what the merge queue may merge (.github/mergify.yml, specs/0094).
-# Switch the automatic merges off with the repository variable AUTO_MERGE=off.
+# With the repository variable AUTO_MERGE=off nothing merges that no person approved.
 on:
   workflow_run:
     workflows: [CI, Gate, AI review, Live tests]
@@ -22,7 +22,7 @@ permissions:
 jobs:
   merge:
     if: >-
-      vars.MERGE_QUEUE != 'mergify' && vars.AUTO_MERGE != 'off' &&
+      vars.MERGE_QUEUE != 'mergify' &&
       (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["merge: approved", "hold", "needs: human"]'), github.event.label.name)))
@@ -52,6 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          AUTO_MERGE: ${{ vars.AUTO_MERGE }}
 
   # Cannot merge: it only tells the queue.
   queue:

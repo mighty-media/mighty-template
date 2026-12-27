@@ -5,21 +5,25 @@
  * merge (specs/0094). Needs `REPO` and `GH_TOKEN`.
  */
 import {
+  ACTIVITY_PAGE,
   APPROVAL_LABEL,
   approver,
   type Candidate,
   type ChangedFile,
   changesRequested,
+  liveState,
   MANIFEST,
   newOrApprovedSpecs,
   queueStatus,
   type ReviewState,
   RULES_STATUS,
   refusals,
+  refusedByGitHub,
+  withLabels,
 } from "./lib/automerge.ts";
 import { majorUpdates, newLibraries } from "./lib/dependencies.ts";
 import { github } from "./lib/github.ts";
-import type { LabelEvent, Push } from "./lib/review.ts";
+import type { LabelEvent, PostedStatus, Push } from "./lib/review.ts";
 
 const repo = process.env.REPO;
 if (!repo) throw new Error("REPO is required");
@@ -57,7 +61,8 @@ async function statusesOf(ref: string): Promise<Status[]> {
 async function devIsRed(): Promise<boolean> {
   const commits = await api.get<{ sha: string }[]>(`commits?sha=dev&per_page=${HISTORY}`);
   for (const { sha } of commits) {
-    const state = (await statusesOf(sha)).find((status) => status.context === "live-tests")?.state;
+    // The list, not the combined status: only it says who wrote a status.
+    const state = liveState(await api.get<PostedStatus[]>(`commits/${sha}/statuses?per_page=100`));
     if (state === "success") return false;
     if (state === "failure" || state === "error") return true;
   }
@@ -87,7 +92,7 @@ async function approvedBy(pull: Pull): Promise<string | null> {
   if (!home || !pull.labels.some((label) => label.name === APPROVAL_LABEL)) return null;
   const events = await api.all<LabelEvent>(`issues/${pull.number}/events`);
   const pushes = await api.get<Push[]>(
-    `/repos/${home}/activity?ref=${encodeURIComponent(pull.head.ref)}&per_page=100`,
+    `/repos/${home}/activity?ref=${encodeURIComponent(pull.head.ref)}&per_page=${ACTIVITY_PAGE}`,
   );
   const login = approver(events, pushes, pull.head.sha);
   if (!login) return null;
@@ -164,6 +169,8 @@ async function merge(pull: Pull): Promise<boolean> {
       commit_title: `${pull.title} (#${pull.number})`,
     });
   } catch (error) {
+    // Without a refusal the merge may have happened: stop, the next run sees what is true.
+    if (!refusedByGitHub((error as Error).message)) throw error;
     // For example a change of a workflow, which the workflow token may not merge.
     console.log(`::warning::#${pull.number} was not merged: ${(error as Error).message}`);
     return false;
@@ -177,6 +184,13 @@ async function merge(pull: Pull): Promise<boolean> {
   return true;
 }
 
+/** A label may have changed since the run started: read them again right before merging. */
+async function stillAllowed(pull: Pull, judged: Candidate): Promise<boolean> {
+  const { labels } = await api.get<Pull>(`pulls/${pull.number}`);
+  const now = labels.map((label) => label.name);
+  return refusals(withLabels(judged, now)).length === 0;
+}
+
 const red = await devIsRed();
 for (const pull of await api.all<Pull>("pulls?state=open&base=dev")) {
   const statuses = await statusesOf(pull.head.sha);
@@ -184,5 +198,5 @@ for (const pull of await api.all<Pull>("pulls?state=open&base=dev")) {
   const reasons = refusals(judged);
   console.log(`#${pull.number}: ${reasons.join("; ") || "may merge"}`);
   if (queued) await tellQueue(pull, statuses, judged);
-  else if (!reasons.length && (await merge(pull))) break;
+  else if (!reasons.length && (await stillAllowed(pull, judged)) && (await merge(pull))) break;
 }

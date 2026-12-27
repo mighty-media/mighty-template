@@ -2,7 +2,7 @@
  * The logic of the AI review: what the reviewers are asked, how their answers are read, when Claude
  * is called in and when a change is blocked. No network here, so that all of it is tested.
  */
-import { MANIFEST, PROTECTED } from "./automerge.ts";
+import { ACTIONS_BOT, MANIFEST, PROTECTED } from "./automerge.ts";
 
 export type Severity = "blocker" | "major" | "minor" | "note";
 
@@ -398,8 +398,8 @@ export interface LabelEvent {
 }
 
 /**
- * What the reviewers would be asked, as a short hash. A merge of the base branch moves line numbers
- * and blob ids in a diff without changing it, so they do not count.
+ * What the reviewers would be asked, as a hash. A merge of the base branch moves line numbers and
+ * blob ids in a diff without changing it, so they do not count.
  */
 export function fingerprint(asked: {
   readonly system: string;
@@ -415,7 +415,8 @@ export function fingerprint(asked: {
       : patch.replace(/^index .*$/gm, "").replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@"),
   );
   const text = JSON.stringify([asked.system, asked.title, asked.body, diff, asked.always]);
-  return new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16);
+  // The whole digest: for a shortened one, a second diff with the same value could be searched for.
+  return new Bun.CryptoHasher("sha256").update(text).digest("hex");
 }
 
 /** A status with who wrote it, as the list of a commit's statuses gives them, newest first. */
@@ -437,7 +438,7 @@ export function keptVerdict(earlier: readonly PostedStatus[], print: string): bo
   const latest = earlier.find((status) => status.context === CONSENSUS);
   return (
     latest?.state === "success" &&
-    latest.creator?.login === "github-actions[bot]" &&
+    latest.creator?.login === ACTIONS_BOT &&
     !!latest.description?.endsWith(stamped("", print))
   );
 }

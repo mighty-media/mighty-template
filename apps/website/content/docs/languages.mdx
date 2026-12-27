@@ -51,7 +51,8 @@ in the app. Direction, fonts and date formats follow from the code.
 - Let rows wrap and boxes grow. A translation can be much longer than English; do not cut it off.
 - Text written by people gets `dir="auto"` on its box, or `isolate()` inside a sentence.
 
-`bun run dev` offers two test languages besides the real ones: `en-XA` is much longer than
-English, `he-XB` runs from right to left. The browser tests open every page in them, also on a
-small phone with large text, and fail when something is cut off or leaves the screen. Build for
-them with `bun run build:test`.
+`bun run dev` offers three test languages besides the real ones. `en-XA` is much longer than
+English, `he-XB` runs from right to left, and `ja-XA` is written in Japanese letters without
+spaces, so a line can break anywhere. The browser tests open every page in them, also on a small
+phone with large text, and fail when something is cut off, leaves the screen or is squeezed into a
+narrow column. Build for them with `bun run build:test`.

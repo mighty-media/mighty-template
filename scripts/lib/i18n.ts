@@ -9,8 +9,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-/** `en-XA` is much longer than English, `he-XB` is written from right to left in Hebrew letters. */
-export const TEST_LOCALES = { "en-XA": "longer", "he-XB": "rtl" } as const;
+/**
+ * `en-XA` is much longer than English, `he-XB` is written from right to left in Hebrew letters,
+ * `ja-XA` in wide Japanese letters without spaces, so that a line breaks between any two.
+ */
+export const TEST_LOCALES = { "en-XA": "longer", "he-XB": "rtl", "ja-XA": "unspaced" } as const;
 export type TestLanguage = (typeof TEST_LOCALES)[keyof typeof TEST_LOCALES];
 
 /** Test languages are in the development server and in builds for tests, never in a release. */
@@ -64,6 +67,18 @@ export function checkMessages(all: Record<string, Messages>, base: string): stri
   );
 }
 
+/** Which letter of another alphabet stands for each Latin one. */
+const alphabet = (letters: string): Record<string, string> =>
+  Object.fromEntries(
+    [..."abcdefghijklmnopqrstuvwxyz"].flatMap((latin, i): [string, string][] => {
+      const letter = [...letters][i] ?? latin;
+      return [
+        [latin, letter],
+        [latin.toUpperCase(), letter],
+      ];
+    }),
+  );
+
 const ACCENTED: Record<string, string> = Object.fromEntries(
   [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter, i): [string, string] => [
     letter,
@@ -71,15 +86,23 @@ const ACCENTED: Record<string, string> = Object.fromEntries(
   ]),
 );
 
-const HEBREW: Record<string, string> = Object.fromEntries(
-  [..."abcdefghijklmnopqrstuvwxyz"].flatMap((letter, i): [string, string][] => {
-    const hebrew = "אבגדהוזחטיכלמנסעפצקרשתךםןף"[i] ?? letter;
-    return [
-      [letter, hebrew],
-      [letter.toUpperCase(), hebrew],
-    ];
-  }),
-);
+const HEBREW = alphabet("אבגדהוזחטיכלמנסעפצקרשתךםןף");
+
+/** Without spaces, and with the punctuation of those languages. */
+const JAPANESE: Record<string, string> = {
+  ...alphabet("あいうえおかきくけこさしすせそ日本語漢字中文設定表示"),
+  " ": "",
+  ".": "。",
+  ",": "、",
+  "!": "！",
+  "?": "？",
+};
+
+const LETTERS: Record<TestLanguage, Record<string, string>> = {
+  longer: ACCENTED,
+  rtl: HEBREW,
+  unspaced: JAPANESE,
+};
 
 /** How much longer than English a translation can get, by the length of the English text. */
 const growth = (length: number) =>
@@ -89,13 +112,13 @@ const FILLER = " ĺöřéɱ ïƥšüɱ đöĺöř šíţ áɱéţ";
 
 /** One text of a test language. Placeholders and escaped braces are left alone. */
 export function pseudoText(text: string, language: TestLanguage): string {
-  const letters = language === "rtl" ? HEBREW : ACCENTED;
+  const letters = LETTERS[language];
   const parts = text.split(PROTECTED);
   // Odd parts are the protected ones.
   const changed = parts
     .map((part, i) => (i % 2 ? part : [...part].map((c) => letters[c] ?? c).join("")))
     .join("");
-  if (language === "rtl") return changed;
+  if (language !== "longer") return changed;
   const length = parts.filter((_, i) => i % 2 === 0).join("").length;
   const extra = Math.ceil(length * (growth(length) - 1));
   return `[${changed}${FILLER.repeat(Math.ceil(extra / FILLER.length)).slice(0, extra)}]`;

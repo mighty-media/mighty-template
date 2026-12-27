@@ -10,10 +10,10 @@ interface Page {
 }
 
 /**
- * What leaves the screen, what is cut off or sticks out of its box, and whether the page scrolls
- * sideways. Words are measured one by one, so that icons with negative margins and spaces at the
- * end of a line do not count. Boxes that scroll, such as tables and code, may be wider inside, and
- * an ellipsis is a deliberate cut.
+ * What leaves the screen, what is cut off or sticks out of its box, what is squeezed into a narrow
+ * column of single letters and whether the page scrolls sideways. Words are measured one by one,
+ * so that icons with negative margins and spaces at the end of a line do not count. Boxes that
+ * scroll, such as tables and code, may be wider inside, and an ellipsis is a deliberate cut.
  */
 export const misfits = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
@@ -68,6 +68,16 @@ export const misfits = (page: Page): Promise<string[]> =>
         if (["auto", "scroll"].includes(overflow(up, "overflowX"))) break;
       }
       if (deliberate) continue;
+      // Three lines and more, none wider than a few letters: a row left the text no room.
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()];
+      const narrow = 2.5 * Number.parseFloat(getComputedStyle(box).fontSize);
+      if (
+        new Set(lines.map((line) => Math.round(line.top))).size >= 3 &&
+        lines.every((line) => line.width < narrow)
+      ) {
+        found.add(`squeezed into a column: "${text.textContent?.slice(0, 40)}"`);
+      }
       for (const word of (text.textContent ?? "").matchAll(/\S+/g)) {
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);

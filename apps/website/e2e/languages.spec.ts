@@ -1,6 +1,7 @@
 /**
  * The website in every language. Besides English and German there are two test languages,
- * generated from English: `en-XA` is much longer, `he-XB` is written from right to left. They
+ * generated from English: `en-XA` is much longer, `he-XB` is written from right to left, `ja-XA`
+ * has no spaces. They
  * are only in builds made with `bun run build:test`.
  */
 import { expect, type Page, test } from "@playwright/test";
@@ -13,6 +14,7 @@ const LANGUAGES = [
   { code: "de", prefix: "/de", dir: "ltr" },
   { code: "en-XA", prefix: "/en-XA", dir: "ltr" },
   { code: "he-XB", prefix: "/he-XB", dir: "rtl" },
+  { code: "ja-XA", prefix: "/ja-XA", dir: "ltr" },
 ] as const;
 const PAGES = ["/", "/docs", "/docs/data-and-sync", "/docs/languages"];
 /** A small phone, a tablet and a laptop. */
@@ -39,6 +41,9 @@ test.beforeAll(async ({ playwright }, info) => {
   expect(response.status(), "build with `bun run build:test` first").toBe(200);
   await request.dispose();
 });
+
+/** The docs answer clicks and keys only when their scripts have run. */
+const alive = (page: Page) => page.waitForLoadState("networkidle");
 
 /** Waits for the layout to settle: the docs measure themselves after a change of size. */
 const fits = (page: Page, where: string) => expect.poll(() => misfits(page), where).toEqual([]);
@@ -69,8 +74,10 @@ for (const { code, prefix, dir } of LANGUAGES) {
     await page.setViewportSize({ width: 320, height: 640 });
     for (const large of [false, true]) {
       await page.goto(`${prefix}/docs`);
+      await alive(page);
       if (large) await page.addStyleTag({ content: "html { font-size: 200% }" });
       await page.locator('[aria-controls="nd-sidebar-mobile"]').first().click();
+      await expect(page.locator("#nd-sidebar-mobile")).toBeVisible();
       await fits(page, `the sidebar, large text: ${large}`);
       await page.keyboard.press("Escape");
       await page.keyboard.press("Control+k");
@@ -137,6 +144,7 @@ test("search engines find every language at its own address", async ({ request }
 
 test("search works in every language", async ({ page }) => {
   await page.goto("/de/docs");
+  await alive(page);
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Suchen" }).fill("sqlite");
   await expect(page.getByRole("dialog").getByText("per platform")).toBeVisible();

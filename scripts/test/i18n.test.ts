@@ -84,6 +84,13 @@ describe("test languages", () => {
     expect(text).toMatch(/^[֐-׿]{4} \{name\}$/);
   });
 
+  test("write like Japanese, without spaces and with its punctuation", () => {
+    const text = pseudoText("Open {name}, then save.", "unspaced");
+    expect(text).toMatch(
+      /^[\u3040-\u30ff\u4e00-\u9fff]{4}\{name\}、[\u3040-\u30ff\u4e00-\u9fff]{8}。$/,
+    );
+  });
+
   test("change every variant of a plural", () => {
     const files = [{ match: { "count=one": "file", "count=other": "files" } }];
     const [part] = pseudoMessages({ files }, "rtl").files as typeof files;
@@ -114,7 +121,13 @@ describe("the settings a build compiles", () => {
     const copy = buildSettings(given, where, false);
     expect(copy.modules).toEqual([`../../../node_modules/${plugin}/dist/index.js`]);
     expect(copy.locales).toEqual(["en", "de"]);
-    expect(buildSettings(given, where, true).locales).toEqual(["en", "de", "en-XA", "he-XB"]);
+    expect(buildSettings(given, where, true).locales).toEqual([
+      "en",
+      "de",
+      "en-XA",
+      "he-XB",
+      "ja-XA",
+    ]);
   });
 
   test("refuse another version or another plugin", () => {
@@ -150,7 +163,7 @@ describe("preparing a build", () => {
 
   test("writes the project and the test languages into the app", () => {
     const project = prepareProject({ ...repository({ title: "Titel" }), testLanguages: true });
-    expect(project.locales).toEqual(["en", "de", "he", "en-XA", "he-XB"]);
+    expect(project.locales).toEqual(["en", "de", "he", "en-XA", "he-XB", "ja-XA"]);
     expect(project.baseLocale).toBe("en");
     const copy = JSON.parse(readFileSync(join(project.path, "settings.json"), "utf8"));
     expect(copy["plugin.inlang.messageFormat"].pathPattern).toEqual([

@@ -1,7 +1,7 @@
 /**
- * Every page in every language. Besides English and German there are two test languages,
- * generated from English: `en-XA` is much longer, `he-XB` is written from right to left. They
- * are only in builds made with `bun run build:test`.
+ * Every page in every language. Besides English and German there are three test languages,
+ * generated from English: `en-XA` is much longer, `he-XB` is written from right to left, `ja-XA`
+ * has no spaces. They are only in builds made with `bun run build:test`.
  */
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import app from "../../../app.config.json" with { type: "json" };
@@ -12,6 +12,7 @@ const LANGUAGES = [
   { code: "de", dir: "ltr" },
   { code: "en-XA", dir: "ltr" },
   { code: "he-XB", dir: "rtl" },
+  { code: "ja-XA", dir: "ltr" },
 ] as const;
 const PAGES = ["/", "/settings", "/legal/privacy", "/legal/imprint", "/nowhere"];
 /** A small phone, a tablet and a laptop. */
@@ -129,6 +130,7 @@ test.describe("the account and its states", () => {
 test("what does not fit and what is not translated is found", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.setContent(`<div style="width:80px;overflow:hidden">Incomprehensibilities</div>
+    <div style="width:12px;overflow-wrap:anywhere">Squeezed</div>
     <p style="position:relative;left:300px">Gone</p>
     <input aria-label="Name">`);
   expect(await misfits(page)).toEqual(
@@ -136,9 +138,10 @@ test("what does not fit and what is not translated is found", async ({ page }) =
       "the page scrolls sideways",
       expect.stringContaining("leaves the screen: P"),
       'cut off or sticking out: "Incomprehensibilities"',
+      'squeezed into a column: "Squeezed"',
     ]),
   );
-  expect(await untranslated(page, ["Gone"])).toEqual(["Incomprehensibilities", "Name"]);
+  expect(await untranslated(page, ["Gone", "Squeezed"])).toEqual(["Incomprehensibilities", "Name"]);
 });
 
 test("the start and the end of a line swap right to left", async ({ page, context, baseURL }) => {

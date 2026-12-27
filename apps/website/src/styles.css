@@ -16,3 +16,17 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+/*
+ * A table in a search result puts its columns under each other where side by side they would be a
+ * few letters wide, as with large text on a phone. Fumadocs keeps them side by side.
+ */
+#fd-search-list > :has(> .grid) {
+  container-type: inline-size;
+}
+
+@container (max-width: 14rem) {
+  #fd-search-list > div > .grid {
+    display: block;
+  }
+}

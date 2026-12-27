@@ -30,6 +30,11 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | App builds | a release, a change to the builds, or by hand | builds and tests every app file for Linux, Windows, macOS and Android |
 | Sync dev | a merge into `main` | brings it back into `dev`, so both branches stay level |
 
+GitHub starts no workflow for what a workflow's own token did. So when **Auto merge** merges, it
+starts CI, the live tests and the board for that pull request itself. A new workflow that has to run
+on a push to `dev` or on a merged pull request belongs in that list
+(`scripts/lib/after-merge.ts`). Merges by Mergify start them as usual.
+
 [Mergify](https://mergify.com) is a GitHub app, not a workflow. With the repository variable
 `MERGE_QUEUE=mergify` it brings pull requests up to date and [merges them](/docs/pull-requests#the-merge-queue)
 into `dev`.

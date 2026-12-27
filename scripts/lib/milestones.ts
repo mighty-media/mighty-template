@@ -47,35 +47,41 @@ function planned(milestones: readonly Milestone[], released: Released | null): s
   return versions.length > 0 ? versions : [followUp(released?.version ?? "0.0.0")];
 }
 
-/** The milestone `issue` should move to, or `null` when it is where it belongs. */
-function target(
+/** Alarms of the live tests, dropped ideas and duplicates are no scope of a release. */
+const isScope = (issue: PlannedIssue) =>
+  !issue.pull_request &&
+  !issue.labels.some((label) => label.name === "live-failure") &&
+  issue.state_reason !== "not_planned" &&
+  issue.state_reason !== "duplicate";
+
+const isOut = (version: string, released: Released | null) =>
+  released !== null && VERSION.test(version) && compare(version, released.version) <= 0;
+
+/** Where finished work goes: with the next release, whenever it was planned. */
+function forDone(issue: PlannedIssue, next: string, released: Released | null): string | null {
+  const onDev = issue.labels.some((label) => label.name === labelOf("On dev"));
+  const current = issue.milestone?.title;
+  // What a released milestone holds has shipped, unless its label says it still waits.
+  if (issue.milestone?.state === "closed" || (current && isOut(current, released))) {
+    return onDev ? next : null;
+  }
+  const waiting = onDev || !released || (issue.closed_at ?? "") > released.at;
+  const later = !current || (VERSION.test(current) && compare(current, next) > 0);
+  return waiting && later ? next : null;
+}
+
+/** Where open work goes. What a person planned stays, unless that version is already out. */
+function forOpen(
   issue: PlannedIssue,
   versions: readonly string[],
   released: Released | null,
 ): string | null {
-  const labels = issue.labels.map((label) => label.name);
-  // Alarms of the live tests and dropped ideas are no scope of a release.
-  if (issue.pull_request || labels.includes("live-failure")) return null;
-  if (issue.state_reason === "not_planned" || issue.milestone?.state === "closed") return null;
-
   const next = versions[0] as string;
   const current = issue.milestone?.title;
-
-  if (issue.state === "closed") {
-    const waiting =
-      labels.includes(labelOf("On dev") as string) ||
-      !released ||
-      (issue.closed_at ?? "") > released.at;
-    // Finished work ships with the next release, whenever it was planned.
-    const later = !current || (VERSION.test(current) && compare(current, next) > 0);
-    return waiting && later ? next : null;
-  }
-
   if (current) {
-    // An open issue of a version that is already out moves on.
-    const out = released && VERSION.test(current) && compare(current, released.version) <= 0;
-    return out ? next : null;
+    return issue.milestone?.state === "closed" || isOut(current, released) ? next : null;
   }
+  const labels = issue.labels.map((label) => label.name);
   const idea = columnOf(labels, true) === "Backlog" && !labels.includes("bug");
   // An idea nobody works on must not hold up the next release.
   return idea ? (versions.at(-1) as string) : next;
@@ -88,7 +94,11 @@ export function planMilestones(
 ): Assignment[] {
   const versions = planned(milestones, released);
   return issues.flatMap((issue) => {
-    const version = target(issue, versions, released);
+    if (!isScope(issue)) return [];
+    const version =
+      issue.state === "closed"
+        ? forDone(issue, versions[0] as string, released)
+        : forOpen(issue, versions, released);
     return version ? [{ issue: issue.number, version }] : [];
   });
 }

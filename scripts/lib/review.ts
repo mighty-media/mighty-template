@@ -397,10 +397,56 @@ export interface LabelEvent {
   readonly actor: { readonly login: string; readonly type: string };
 }
 
+/**
+ * What the reviewers would be asked, as a short hash. A merge of the base branch moves line numbers
+ * and blob ids in a diff without changing it, so they do not count.
+ */
+export function fingerprint(asked: {
+  readonly system: string;
+  readonly title: string;
+  readonly body: string;
+  readonly diff: string;
+  readonly always: boolean;
+}): string {
+  const diff = splitDiff(asked.diff).map(({ patch }) =>
+    // Of a binary file the blob ids are all that tells one version from another.
+    /^Binary files /m.test(patch)
+      ? patch
+      : patch.replace(/^index .*$/gm, "").replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@"),
+  );
+  const text = JSON.stringify([asked.system, asked.title, asked.body, diff, asked.always]);
+  return new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/** A status with who wrote it, as the list of a commit's statuses gives them, newest first. */
+export interface PostedStatus {
+  readonly context: string;
+  readonly state: string;
+  readonly description: string | null;
+  readonly creator: { readonly login: string } | null;
+}
+
+/** How a passing status ends, so that a later run can tell what it passed. */
+export const stamped = (description: string, print: string) => `${description} · ${print}`;
+
+/**
+ * Whether the pass of an earlier commit holds: the pipeline itself passed exactly what the
+ * reviewers would be asked now. A status that anyone else wrote is not passed on.
+ */
+export function keptVerdict(earlier: readonly PostedStatus[], print: string): boolean {
+  const latest = earlier.find((status) => status.context === CONSENSUS);
+  return (
+    latest?.state === "success" &&
+    latest.creator?.login === "github-actions[bot]" &&
+    !!latest.description?.endsWith(stamped("", print))
+  );
+}
+
 /** An entry of a branch's activity, newest first. */
 export interface Push {
   readonly after: string;
   readonly timestamp: string;
+  readonly actor?: { readonly login: string } | null;
 }
 
 /**

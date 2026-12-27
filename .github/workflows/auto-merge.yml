@@ -1,32 +1,44 @@
 name: Auto merge
-# Merges the pull requests of AI agents into dev once every rule is met (scripts/lib/automerge.ts).
-# Switch it off with the repository variable AUTO_MERGE=off.
+# Judges the pull requests into dev (scripts/lib/automerge.ts). By itself it merges the first one
+# that meets every rule. With the variable MERGE_QUEUE=mergify it merges nothing and only says in
+# the status "merge-rules" what the merge queue may merge (.github/mergify.yml, specs/0094).
+# Switch the automatic merges off with the repository variable AUTO_MERGE=off.
 on:
   workflow_run:
     workflows: [CI, Gate, AI review, Live tests]
     types: [completed]
-  # A safety net, for example after a "hold" label was removed.
+  # An approval or a hold takes effect at once. A fork cannot write, so the next hour covers it.
+  pull_request:
+    branches: [dev]
+    types: [labeled, unlabeled]
+  # A safety net.
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
-  actions: write
-  checks: read
-  contents: write
-  issues: read
-  pull-requests: write
-  statuses: read
-
-concurrency:
-  group: auto-merge
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   merge:
-    if: vars.AUTO_MERGE != 'off'
+    if: >-
+      vars.MERGE_QUEUE != 'mergify' && vars.AUTO_MERGE != 'off' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["merge: approved", "hold", "needs: human"]'), github.event.label.name)))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # On the job, so that a skipped run never takes the place of a waiting one.
+    concurrency:
+      group: auto-merge
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      issues: read
+      pull-requests: write
+      statuses: read
     steps:
       # The rules of dev, never those of a pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,3 +52,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+
+  # Cannot merge: it only tells the queue.
+  queue:
+    if: >-
+      vars.MERGE_QUEUE == 'mergify' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["merge: approved", "hold", "needs: human"]'), github.event.label.name)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: auto-merge
+      cancel-in-progress: false
+    permissions:
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    steps:
+      # The rules of dev, never those of a pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/auto-merge.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MERGE_QUEUE: mergify
+          AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -35,9 +35,24 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
    and name the issue (`Issue: #12`).
    Merging it closes the issue. For only a part of an issue, write `Refs #12` instead.
 7. The checks must pass: `approval` (CI), `gate` (spec, docs and what belongs together) and
-   `ai-consensus` (the AI review). People's branches are merged by a maintainer; pull requests of
-   AI agents are merged automatically when everything passes and no
-   [protected file](#protected-files) changes.
+   `ai-consensus` (the AI review). Then it [merges](#merging).
+
+## Merging
+
+Pull requests of AI agents, and minor and patch updates of Dependabot, merge into `dev` by
+themselves when every check passes and they leave the [protected files](#protected-files) alone.
+Everything else waits for a person: an admin or maintainer reads it and adds the label
+**`merge: approved`**. A push after that takes the approval away. The label `hold` keeps a pull
+request out whatever else is true.
+
+With the merge queue ([Mergify](https://mergify.com), on when the repository variable `MERGE_QUEUE`
+is `mergify`), a pull request behind `dev` is brought up to date and checked again before it is
+squashed, and `fix:` and `revert:` go first. The status `merge-rules` says why something waits. To
+stop the queue for a while, for example while you read a release, press **Pause** in the
+[Mergify dashboard](https://dashboard.mergify.com). Without the queue, the workflow **Auto merge**
+squashes one pull request per run.
+
+`main` takes only releases from `dev`, merged by an owner; no queue or bot can.
 
 ## Releases and versions
 
@@ -107,7 +122,8 @@ change passes only with two verdicts. Claude reads one only when it goes into `m
 manifest or a lockfile, or when the free models disagree or fewer than two answered; then Claude
 decides.
 A maintainer can overrule the review with the label `override: ai-review`, which counts for the
-version they saw: after a new push it has to be added again.
+version they saw: after a new push it has to be added again. An update that only brings in `dev`,
+such as one of the merge queue, keeps the verdict.
 
 ## Licence of contributions
 
@@ -118,14 +134,14 @@ and of the apps they build from it. Contribute only what you have the right to l
 
 ## Protected files
 
-Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fixed):
+A person approves changes to [the foundation](AGENTS.md#the-foundation-is-fixed):
 
 - `.github/`, `scripts/`, `deploy/` and `bunfig.toml`, which run with keys or on servers,
 - `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`, `biome.json` and `deny.toml`,
 - new libraries, new packages and files outside the known folders,
 - changes to existing migrations, because the database history only grows.
 
-A person also merges every new [spec](specs/README.md), every approval and every change to an
+A person also approves every new [spec](specs/README.md), every approval and every change to an
 approved spec, because merging a spec approves it.
 
 Changed tests and new migrations are listed in the release pull request for a closer look.

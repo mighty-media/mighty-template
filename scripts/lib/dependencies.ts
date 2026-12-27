@@ -1,4 +1,7 @@
-/** Which libraries a changed manifest brings in. A new library changes the foundation (AGENTS.md). */
+/**
+ * What a changed manifest brings: new libraries, which change the foundation (AGENTS.md), and major
+ * updates, which may break what uses them.
+ */
 
 /** `Bun.TOML` and JSON both give plain objects. */
 type Table = Record<string, unknown>;
@@ -22,20 +25,33 @@ function library(name: string, spec: unknown): string {
   return String(table(spec).package ?? name);
 }
 
-function libraries(path: string, text: string): Set<string> {
+/** The first number of a version that breaks callers when it changes: below 1.0 the second one. */
+function breaking(spec: unknown): string {
+  const version = typeof spec === "string" ? spec : String(table(spec).version ?? "");
+  // After the last `@`, so that the name in an alias such as `npm:s3@2.0.0` is not read.
+  const [, major = "", minor = "0"] =
+    /(\d+)(?:\.(\d+))?/.exec(version.split("@").at(-1) ?? "") ?? [];
+  return major === "0" ? `0.${minor}` : major;
+}
+
+/** Every library of a manifest with the breaking numbers of its versions. */
+function libraries(path: string, text: string): Map<string, Set<string>> {
   const cargo = path.endsWith("Cargo.toml");
   const manifest = table(cargo ? Bun.TOML.parse(text) : JSON.parse(text));
   const sections = cargo
     ? [manifest, table(manifest.workspace), ...Object.values(table(manifest.target)).map(table)]
     : [manifest];
   const keys = cargo ? CARGO_KEYS : PACKAGE_KEYS;
-  return new Set(
-    sections.flatMap((section) =>
-      keys.flatMap((key) =>
-        Object.entries(table(section[key])).map(([name, spec]) => library(name, spec)),
-      ),
-    ),
-  );
+  const found = new Map<string, Set<string>>();
+  for (const section of sections) {
+    for (const key of keys) {
+      for (const [name, spec] of Object.entries(table(section[key]))) {
+        const real = library(name, spec);
+        found.set(real, (found.get(real) ?? new Set()).add(breaking(spec)));
+      }
+    }
+  }
+  return found;
 }
 
 /**
@@ -45,7 +61,22 @@ function libraries(path: string, text: string): Set<string> {
 export function newLibraries(path: string, before: string, after: string): string[] {
   try {
     const known = libraries(path, before);
-    return [...libraries(path, after)].filter((name) => !known.has(name));
+    return [...libraries(path, after).keys()].filter((name) => !known.has(name));
+  } catch {
+    return ["unreadable manifest"];
+  }
+}
+
+/** The libraries whose major version changes; an unreadable manifest counts as one. */
+export function majorUpdates(path: string, before: string, after: string): string[] {
+  try {
+    const old = libraries(path, before);
+    return [...libraries(path, after)]
+      .filter(([name, versions]) => {
+        const had = old.get(name);
+        return had !== undefined && [...versions].some((version) => !had.has(version));
+      })
+      .map(([name]) => name);
   } catch {
     return ["unreadable manifest"];
   }

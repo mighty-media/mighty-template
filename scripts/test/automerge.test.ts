@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  APPROVAL_LABEL,
+  approver,
   type Candidate,
   changesRequested,
   newOrApprovedSpecs,
   protectedFiles,
+  queueStatus,
   refusals,
   worthALook,
 } from "../lib/automerge.ts";
@@ -14,6 +17,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   base: "dev",
   sameRepository: true,
   branch: "claude/search",
+  author: "someone",
   draft: false,
   title: "feat: search",
   labels: [],
@@ -26,7 +30,10 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   changesRequested: false,
   devIsRed: false,
   newDependencies: [],
+  majorUpdates: [],
   newOrApprovedSpecs: [],
+  approvedBy: null,
+  switchedOff: false,
   ...change,
 });
 
@@ -165,8 +172,62 @@ describe("auto merge", () => {
     expect(reasons).toHaveLength(12);
   });
 
+  test("merges small updates of Dependabot by itself, but no major ones", () => {
+    const update = candidate({
+      branch: "dependabot/bun/react-19.1.0",
+      author: "dependabot[bot]",
+      title: "build(deps): Bump react",
+      files: [file("apps/app/package.json"), file("bun.lock")],
+    });
+    expect(refusals(update)).toEqual([]);
+    const majorUpdates = ["react (apps/app/package.json)"];
+    expect(refusals({ ...update, majorUpdates })).toEqual([
+      "major updates: react (apps/app/package.json)",
+    ]);
+    // Only Dependabot's own branches, and only Dependabot's updates are held for their version.
+    expect(refusals({ ...update, author: "someone" })).toEqual([
+      "not a branch of an agent or of Dependabot",
+    ]);
+    expect(refusals(candidate({ majorUpdates }))).toEqual([]);
+  });
+
+  test("lets a person's approval through what only a person may decide", () => {
+    const asks = candidate({
+      sameRepository: false,
+      branch: "feature",
+      labels: [APPROVAL_LABEL, "needs: human"],
+      files: [file(".github/workflows/ci.yml")],
+      newOrApprovedSpecs: ["specs/0001-x.md"],
+      switchedOff: true,
+    });
+    expect(refusals({ ...asks, approvedBy: "owner" })).toEqual([]);
+    // Nothing that shows the change is not ready.
+    expect(
+      refusals({
+        ...asks,
+        approvedBy: "owner",
+        draft: true,
+        labels: [APPROVAL_LABEL, "hold"],
+        checks: new Map([["approval", "success"]]),
+        statuses: new Map([["ai-consensus", "failure"]]),
+        changesRequested: true,
+        devIsRed: true,
+      }),
+    ).toHaveLength(6);
+  });
+
+  test("says when an approval no longer counts, and nothing when none is needed", () => {
+    const labels = [APPROVAL_LABEL];
+    expect(refusals(candidate({ labels }))).toEqual([]);
+    expect(refusals(candidate({ labels, switchedOff: true }))).toEqual([
+      '"merge: approved" does not count: an admin adds it after the last push',
+      "AUTO_MERGE is off",
+    ]);
+  });
+
   test("lets only repairs onto a red dev, and translations only change messages", () => {
     expect(refusals(candidate({ devIsRed: true, title: "fix(app): sync" }))).toEqual([]);
+    expect(refusals(candidate({ devIsRed: true, title: 'Revert "feat: sync"' }))).toEqual([]);
     expect(refusals(candidate({ devIsRed: true }))).toHaveLength(1);
     const translation = candidate({ branch: "translations", files: [file("messages/de.json")] });
     expect(refusals(translation)).toEqual([]);
@@ -186,4 +247,69 @@ test("only a person's latest request for changes holds a merge back", () => {
   const later = [review("ann", "CHANGES_REQUESTED"), review("ann", "APPROVED")];
   expect(changesRequested([...later, review("ann", "COMMENTED")])).toBe(false);
   expect(changesRequested([{ state: "CHANGES_REQUESTED", user: null }])).toBe(true);
+});
+
+describe("an approval", () => {
+  const at = (minute: number) => `2026-01-01T10:${String(minute).padStart(2, "0")}:00Z`;
+  const labeled = (minute: number, type = "User", name = APPROVAL_LABEL) => ({
+    event: "labeled",
+    created_at: at(minute),
+    label: { name },
+    actor: { login: "owner", type },
+  });
+  const push = (after: string, minute: number, login: string | null = "agent") => ({
+    after,
+    timestamp: at(minute),
+    actor: login === null ? null : { login },
+  });
+  const pushes = [push("head", 1)];
+
+  test("counts when a person gave it after the last push", () => {
+    expect(approver([labeled(2)], pushes, "head")).toBe("owner");
+    expect(approver([labeled(0), labeled(2)], pushes, "head")).toBe("owner");
+  });
+
+  test("does not count from a bot, under another label or for an unknown commit", () => {
+    expect(approver([], pushes, "head")).toBeNull();
+    expect(approver([labeled(2, "Bot")], pushes, "head")).toBeNull();
+    expect(approver([labeled(2, "User", "hold")], pushes, "head")).toBeNull();
+    expect(approver([labeled(2)], pushes, "other")).toBeNull();
+  });
+
+  test("survives the queue's own update and nothing else", () => {
+    const update = [push("merged", 5, "mergify[bot]"), ...pushes];
+    expect(approver([labeled(2)], update, "merged")).toBe("owner");
+    for (const login of ["agent", null]) {
+      expect(approver([labeled(2)], [push("new", 5, login), ...update], "new")).toBeNull();
+    }
+    expect(approver([labeled(0)], update, "merged")).toBeNull();
+  });
+});
+
+describe("what the queue is told", () => {
+  test("lets a ready commit through and names who approved it", () => {
+    expect(queueStatus(candidate())).toEqual({
+      state: "success",
+      description: "The queue may merge this",
+    });
+    expect(queueStatus(candidate({ approvedBy: "owner" })).description).toBe(
+      "The queue may merge this, approved by owner",
+    );
+  });
+
+  test("waits, and asks for a person only when nothing else is missing", () => {
+    expect(queueStatus(candidate({ statuses: new Map() }))).toEqual({
+      state: "pending",
+      description: "Waits: no AI consensus",
+    });
+    expect(queueStatus(candidate({ branch: "feature" }))).toEqual({
+      state: "pending",
+      description: 'Add "merge: approved" to merge: not a branch of an agent or of Dependabot',
+    });
+    const many = Array.from({ length: 20 }, (_, i) => file(`scripts/${i}.ts`));
+    const long = queueStatus(candidate({ files: many })).description;
+    // GitHub takes 140 characters, and a trailing space would look like a change on every run.
+    expect(long.length).toBeLessThanOrEqual(140);
+    expect(long).toBe(long.trimEnd());
+  });
 });

@@ -12,15 +12,16 @@ design: none
 Checks run against the `dev` of the last push. In the last 29 merges into `dev`, 10 were behind it
 at the time of the merge, so that combination was first tested afterwards, by the live tests, when
 `dev` may already be red. The auto merge merges one pull request per run. A pull request that needs
-a person has to be merged by hand, after waiting for its checks. Dependabot updates always do.
+a person has to be merged by hand, after waiting for its checks, and so does every update of
+Dependabot.
 
 Out of scope: `main`. Releases stay as they are and only an owner merges them.
 
 ## Behaviour
 
 1. A pull request into `dev` may merge when `approval`, `gate` and `ai-consensus` pass, it is no
-   draft, has no `hold` label, nobody asks for changes, and `dev` passes its live tests (or it is a
-   `fix:`, a `revert:` or a revert of GitHub).
+   draft, has no `hold` label, nobody asks for changes, and the last finished live test of `dev`
+   did not fail (or it is a `fix:`, a `revert:` or a revert of GitHub).
 2. Pull requests of agents merge without a person when they leave the foundation alone, as today.
    Minor and patch updates of Dependabot do too.
 3. Everything else waits for a person, who adds the label `merge: approved` after reading it. Only
@@ -33,10 +34,12 @@ Out of scope: `main`. Releases stay as they are and only an owner merges them.
 6. Mergify never merges into `main`.
 7. Without the queue, as in a new app made from the template, the pipeline merges by itself as
    before, one pull request per run.
-8. `AUTO_MERGE=off` stops every merge nobody approved. The pause button of Mergify stops the queue
-   at once, for example while an owner reads a release.
+8. `AUTO_MERGE=off` stops every merge nobody approved, from the next run of Auto merge on (start it
+   by hand to apply it now). The pause button of Mergify stops the queue at once, for example while
+   an owner reads a release.
 9. Every merge starts CI and the live tests.
-10. When Mergify is down, nothing is lost: pull requests wait, and a person can merge them.
+10. When Mergify is down, nothing is lost: pull requests wait, and a person can update and merge
+    them.
 
 ## Design
 
@@ -55,8 +58,9 @@ Nothing visible in the apps changes (`design: none`).
    rules of `dev`. It takes one at a time on the pull request itself (`max_parallel_checks: 1`),
    merges `dev` into the branch if needed, waits for the checks and squashes. A check that never
    reports drops the pull request after 90 minutes.
-5. An approval is the newest `merge: approved` label of a person, when the head is on the branch and
-   every push after the label came from `mergify[bot]` (GitHub's own record of pushes).
+5. An approval is the newest `merge: approved` label, when a person with the role admin or
+   maintainer added it, the head is on the branch and every push after the label came from
+   `mergify[bot]` (GitHub's own record of pushes).
 6. The AI review keeps a verdict when the head is a merge commit, has no verdict yet, targets `dev`,
    and its first parent has a pass, written by GitHub Actions, with the same fingerprint. The
    fingerprint covers the rules, title, description and diff, without the line numbers and blob ids
@@ -96,14 +100,17 @@ could replace it. New: `.github/mergify.yml` and the label `merge: approved`. Ch
 - It reads its config from `main`, so a pull request cannot change how it is merged.
 - It gets no bypass of any rule. Only an admin can merge into `main`, so even a compromised Mergify
   cannot reach production. On `dev` the required checks bind it too.
-- The rules accept `ai-consensus` and `live-tests` only from GitHub Actions, so no other app or
-  token can fake them. Who may push can still write a workflow that does, as before.
+- New with this change: the branch rules accept `ai-consensus` and `live-tests` only from GitHub
+  Actions, so no other app or token can fake them. Who may push can still write a workflow that
+  does, as before.
 - Who may push, Mergify included, can read organisation secrets with a workflow on a branch. The
   reviewer keys are safer in the environment `ai`, which only `main` can use; the owner decides.
 - Agents work with the owner's account and could set the approval label; `AGENTS.md` forbids it.
   Enforcing it needs a separate account for agents.
 - Verdicts are only kept from GitHub Actions itself, so a status set by hand is never passed on.
-- Dependabot updates keep their two weeks of cooldown, and Claude reads lockfile changes.
+- Version updates of Dependabot keep their two weeks of cooldown; security updates come at once.
+  Reviewers see the changed manifests, not the lockfiles, and CI scans every update for known
+  vulnerabilities and licences.
 
 ## Performance
 

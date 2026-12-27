@@ -40,6 +40,12 @@ export interface Settings {
 const PROTECTED = /(\\[\\{}]|\{[^{}]*\})/;
 const PLACEHOLDER = /(?<!\\)\{([^{}]*)\}/g;
 
+/**
+ * Bidirectional embeddings and overrides. They reorder the text around them, which can disguise
+ * what a button or a warning says. Marks and isolates, which right-to-left texts need, are fine.
+ */
+const REORDERING = /[\u202A-\u202E]/;
+
 const patterns = (message: Message): string[] =>
   typeof message === "string" ? [message] : message.flatMap((part) => Object.values(part.match));
 
@@ -47,9 +53,9 @@ const placeholders = (message: Message) =>
   new Set(patterns(message).flatMap((text) => [...text.matchAll(PLACEHOLDER)].map((m) => m[1])));
 
 /**
- * What a translation must not do: invent keys, change the placeholders or leave a text empty. A
- * translator cannot break a page or move a link this way. A missing key is fine, English is shown
- * for it.
+ * What a translation must not do: invent keys, change the placeholders, leave a text empty or
+ * reorder what is read. A translator cannot break a page or move a link this way. A missing key is
+ * fine, English is shown for it.
  */
 export function checkMessages(all: Record<string, Messages>, base: string): string[] {
   const english = all[base] ?? {};
@@ -58,6 +64,9 @@ export function checkMessages(all: Record<string, Messages>, base: string): stri
       const source = english[key];
       if (source === undefined) return [`${locale}: "${key}" does not exist in ${base}`];
       if (patterns(message).some((text) => !text.trim())) return [`${locale}: "${key}" is empty`];
+      if (patterns(message).some((text) => REORDERING.test(text))) {
+        return [`${locale}: "${key}" has characters that reorder text`];
+      }
       const expected = [...placeholders(source)].sort().join(" ");
       const found = [...placeholders(message)].sort().join(" ");
       return expected === found

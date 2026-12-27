@@ -54,6 +54,13 @@ describe("what a translation must not do", () => {
     ]);
   });
 
+  test("includes reordering what is read, but not the marks of right-to-left texts", () => {
+    const de = { greeting: "\u202E{name} ollaH", title: "\u200F\u2067Titel\u2069" };
+    expect(checkMessages({ en: english, de }, "en")).toEqual([
+      'de: "greeting" has characters that reorder text',
+    ]);
+  });
+
   test("but a missing text is fine: English is shown", () => {
     expect(checkMessages({ en: english, de: {} }, "en")).toEqual([]);
   });

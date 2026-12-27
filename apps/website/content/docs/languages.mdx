@@ -33,7 +33,8 @@ A translation from the repository's own branch merges by itself once they agree;
 a person.
 
 Words in braces are filled in by the app: keep `{email}` as it is, and keep `{#link}` and
-`{/link}` around the words that become a link. A translation that changes them fails the build.
+`{/link}` around the words that become a link. A translation that changes them fails the build, as
+does one with characters that reorder the text around them (Unicode embeddings and overrides).
 
 ## ➕ Add a language
 

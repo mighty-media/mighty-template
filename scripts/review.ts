@@ -24,8 +24,10 @@ import {
   discussionPrompt,
   escalation,
   failure,
+  fingerprint,
   fitDiff,
   judgePrompt,
+  keptVerdict,
   type LabelEvent,
   type ListedFile,
   MARKER,
@@ -33,11 +35,13 @@ import {
   needsDiscussion,
   OVERRIDE_LABEL,
   overruler,
+  type PostedStatus,
   type PullRequest,
   type Push,
   parseVerdict,
   type Review,
   renderComment,
+  stamped,
   systemPrompt,
   touchedPaths,
   userPrompt,
@@ -224,6 +228,33 @@ async function overruledBy(number: number, pull: Pull): Promise<string | null> {
   return role_name === "admin" || role_name === "maintain" ? login : null;
 }
 
+const post = (sha: string, state: string, description: string) =>
+  api.send("POST", `statuses/${sha}`, {
+    state,
+    context: CONSENSUS,
+    description,
+    target_url: env.RUN_URL,
+  });
+
+/**
+ * Keeps the pass of the commit before an update that only brought in the base branch, such as one of
+ * the merge queue: asking again would cost quota and could turn a pass into a block. Only on the
+ * first run of such a commit, so that running the check again asks the reviewers, and never for a
+ * release.
+ */
+async function keep(pull: Pull, print: string, now: readonly CommitStatus[]): Promise<boolean> {
+  if (pull.base.ref !== "dev" || now.some((status) => status.context === CONSENSUS)) return false;
+  const { parents } = await api.get<{ parents: { sha: string }[] }>(`commits/${pull.head.sha}`);
+  const [before, merged] = parents;
+  if (!before || !merged) return false;
+  const earlier = await api.get<PostedStatus[]>(`commits/${before.sha}/statuses?per_page=100`);
+  if (!keptVerdict(earlier, print)) return false;
+  const description = `AI reviewers: pass, unchanged since ${before.sha.slice(0, 7)}`;
+  await post(pull.head.sha, "success", stamped(description, print));
+  console.log(`Kept the verdict of ${before.sha}: the update changed nothing to review`);
+  return true;
+}
+
 async function postComment(number: number, body: string) {
   const comments = await api.all<{ id: number; body: string }>(`issues/${number}/comments`);
   const existing = comments.find((comment) => comment.body.startsWith(MARKER));
@@ -239,6 +270,15 @@ async function reviewPull(number: number): Promise<boolean> {
   const files = touchedPaths(await api.all<ListedFile>(`pulls/${number}/files`));
   const statuses = () => api.get<CommitStatus[]>(`commits/${pull.head.sha}/statuses?per_page=100`);
   const before = await statuses();
+  const always = env.REVIEW_CLAUDE === "always";
+  const print = fingerprint({
+    system: systemPrompt(await allRules(), base),
+    title: pull.title,
+    body: pull.body ?? "",
+    diff,
+    always,
+  });
+  if (await keep(pull, print, before)) return true;
   const free = await freeReviewers();
   const claudeReviewer = await judge();
   // Looked up first, so that a failed lookup stops before any quota is spent.
@@ -287,7 +327,6 @@ async function reviewPull(number: number): Promise<boolean> {
   }
 
   // Asked only now, so that its quota is spent only where it is needed.
-  const always = env.REVIEW_CLAUDE === "always";
   const reasons = escalation({ base, files, free: final, always });
   const claudeReview =
     claudeReviewer && reasons.length
@@ -345,28 +384,23 @@ async function reviewPull(number: number): Promise<boolean> {
   const state = { pass: "success", block: "failure", none: "error" }[result];
   if (configured || overruled) {
     const missing = unanswered ? "Claude did not answer" : "Too few reviewers answered";
-    const post = (state: string, description: string) =>
-      api.send("POST", `statuses/${pull.head.sha}`, {
-        state,
-        context: CONSENSUS,
-        description,
-        target_url: env.RUN_URL,
-      });
+    const description = overruled
+      ? "Overruled by a maintainer"
+      : result === "none"
+        ? `${missing}: run the check again`
+        : `AI reviewers: ${result}${claudeReview?.verdict ? " (Claude decided)" : ""}`;
     await post(
+      pull.head.sha,
       state,
-      overruled
-        ? "Overruled by a maintainer"
-        : result === "none"
-          ? `${missing}: run the check again`
-          : `AI reviewers: ${result}${claudeReview?.verdict ? " (Claude decided)" : ""}`,
+      state === "success" ? stamped(description, print) : description,
     );
     // A block can arrive between the look above and the pass just written.
     if (state === "success" && !overruled) {
       const blocked = await blockedSince().catch(() => undefined);
       if (blocked !== false) {
         await (blocked
-          ? post("failure", "Blocked by another run")
-          : post("error", "Could not look for a block: run the check again"));
+          ? post(pull.head.sha, "failure", "Blocked by another run")
+          : post(pull.head.sha, "error", "Could not look for a block: run the check again"));
         return false;
       }
     }

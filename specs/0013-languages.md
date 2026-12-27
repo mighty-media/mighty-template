@@ -1,4 +1,5 @@
 ---
+
 issue: 13
 status: draft
 design: pending
@@ -133,15 +134,15 @@ Not built: our own translation files format, a translation server, or per-user s
 
 ## Verification
 
-| Criterion | Test                                                                                |
-| --------- | ----------------------------------------------------------------------------------- |
-| 1, 11     | unit: every language has only known keys; browser: the pseudo language marks all    |
+| Criterion | Test                                                                                 |
+| --------- | ------------------------------------------------------------------------------------ |
+| 1, 11     | unit: every language has only known keys; browser: the pseudo language marks all     |
 | 2, 3      | unit (`core`): matching; browser: with another browser language, then after a choice |
-| 4         | unit: picker names                                                                  |
-| 5, 6      | unit: no physical direction classes; browser: pseudo language and Hebrew input      |
-| 7         | unit: formats and plurals                                                           |
-| 8, 9      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules  |
-| 10        | browser: offline start keeps language and direction; native: shell attributes       |
-| 12        | unit (`scripts`): the review input contains the English texts                       |
-| 13        | unit: a language added to the settings appears in picker, routes and sitemap        |
-| 14        | unit: the release build offers English and German, not the pseudo language          |
+| 4         | unit: picker names                                                                   |
+| 5, 6      | unit: no physical direction classes; browser: pseudo language and Hebrew input       |
+| 7         | unit: formats and plurals                                                            |
+| 8, 9      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules   |
+| 10        | browser: offline start keeps language and direction; native: shell attributes        |
+| 12        | unit (`scripts`): the review input contains the English texts                        |
+| 13        | unit: a language added to the settings appears in picker, routes and sitemap         |
+| 14        | unit: the release build offers English and German, not the pseudo language           |

@@ -22,6 +22,8 @@ export interface Ruleset {
 export const ENVIRONMENTS = [
   { name: "ai", branch: "main" },
   { name: "development", branch: "dev" },
+  // Proof that a commit is on dev: `main` only takes commits that were deployed here (ci.yml).
+  { name: "from-dev", branch: "dev" },
   { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
   { name: "sync", branch: "main" },

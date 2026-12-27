@@ -65,7 +65,8 @@ export async function openRelease(
     `pulls?state=open&base=main&head=${owner}:dev`,
   );
   if (open) {
-    await github.send("PATCH", `pulls/${open.number}`, { body });
+    // Also the title: one opened by hand carries the subject of a commit and hides that it releases.
+    await github.send("PATCH", `pulls/${open.number}`, { title: TITLE, body });
     return open.number;
   }
   const created = await github.send<{ number: number }>("POST", "pulls", {

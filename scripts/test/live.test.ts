@@ -87,6 +87,8 @@ describe("release pull request", () => {
     const again = fake(answers([{ number: 3 }]));
     expect(await openRelease(again.api, "owner", "abc", "0.2.0")).toBe(3);
     expect(again.writes[0]?.[1]).toBe("repos/owner/app/pulls/3");
+    // One opened by hand carries the subject of a commit and reads like a change of its own.
+    expect(again.writes[0]?.[2]).toMatchObject({ title: "chore: release dev into main" });
   });
 
   test("shows the notes that merging would publish, or says that nothing is released", async () => {

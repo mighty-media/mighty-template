@@ -335,3 +335,16 @@ jobs:
       - name: Every check passed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+  # main requires this deployment, and only the branch dev may deploy to the environment
+  # "from-dev": GitHub refuses it to a job of any other branch. A required check alone is not
+  # enough, because it counts the newest result of a commit, from any pull request or run.
+  from-dev:
+    name: from dev
+    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    environment: from-dev
+    steps:
+      - run: echo "This commit is on dev."

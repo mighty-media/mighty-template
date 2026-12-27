@@ -59,7 +59,7 @@ Numbered acceptance criteria.
 
 ## Design
 
-Behaviour 1, 4 and 7 is drawn on the page **Themes** of `mighty-template · Dev` (link above): the
+Behaviour 1, 4 and 7 is drawn on the page **31 Themes and feasts** of `mighty-template · Dev` (link above): the
 same screen under the themes in dark and light, the three modes (light, dim, dark), and the Christian scenes with their motion. The
 design follows the split of the code: the variable set `Theme` (one mode per theme: brand, tints,
 fonts, decoration) feeds the set `Site` (Light, Dim, Dark), and all shared components use only those.

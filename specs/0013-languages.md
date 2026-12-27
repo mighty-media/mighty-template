@@ -1,7 +1,6 @@
 ---
-
 issue: 13
-status: draft
+status: approved
 design: pending
 ---
 
@@ -47,13 +46,14 @@ language control.
     request; AI reviewers get the English text of every changed key and comment on meaning and fit.
 13. Adding a language means adding its code to the project settings and its message file. No
     component, route or style changes.
-14. The template ships English and German. Long text and right to left are proven with two test
-    languages generated from English, until real ones, such as Hebrew, are translated.
+14. The template ships English and German. Long text, right to left and writing without spaces
+    are proven with three test languages generated from English, until real ones, such as Hebrew
+    or Japanese, are translated.
 15. A translation may be much longer than English: a short label three times, running text about
     40 %. Layouts wrap and grow. From 320 px width up, and with text at 200 %, nothing is cut off,
-    overlaps or scrolls sideways. Only text written by people may be shortened with an ellipsis,
-    and the whole of it can still be opened. Form fields have a visible label, because a
-    placeholder would be cut off.
+    overlaps, scrolls sideways or is squeezed into a column a few letters wide. Only text written
+    by people may be shortened with an ellipsis, and the whole of it can still be opened. Form
+    fields have a visible label, because a placeholder would be cut off.
 16. Every screen and shared component is right in every variant: left to right and right to left,
     short and long text, phone, tablet and desktop, every colour mode, and its empty, loading,
     error and offline states.
@@ -63,10 +63,12 @@ language control.
 Drawn in `mighty-template · Dev` with the header and profile menu, before anything is built:
 
 - the language control in the top corner, closed and open, desktop and phone,
-- every kind of page of the website and the app, and every shared component, four times: English,
-  long German, right to left in Hebrew, and on a 320 px phone,
+- every kind of page of the website and the app, and every shared component, five times: English,
+  long German, right to left in Hebrew, Japanese without spaces, and on a 320 px phone,
 - the empty, loading, error and offline states where a screen has them,
 - one page in each colour mode, as modes only switch variables.
+
+The language of a drawn page changes in one place, as a theme does.
 
 Approval: label `design: approved` on issue #13.
 
@@ -98,7 +100,8 @@ blocks with text from people get `dir="auto"`.
 **Room for long text.** Layouts are built to grow: flex and grid items may shrink, rows wrap,
 text containers have minimum heights instead of fixed ones, and no width is made to fit an English
 word. Long words break as a last resort, and running text hyphenates by its language. Tables and
-code scroll inside their own box. All of this is CSS; nothing measures text in JavaScript.
+code scroll inside their own box; a table in a search result puts its columns under each other
+when they would be a few letters wide. All of this is CSS; nothing measures text in JavaScript.
 
 **Fink.** Translators edit `messages/<language>.json` on a branch whose name starts with
 `translations`, from `dev`, or in a fork, and open a pull request. The AI review receives the
@@ -132,10 +135,10 @@ Considered and not chosen:
   language, a sitemap and `robots.txt`.
 - The shared components (issue #102) wrap, and their tests refuse classes bound to one side or
   cutting text off. This spec extends the checks to every page and language.
-- Two test languages exist only in development and test builds (`bun run build:test`): `en-XA`,
-  much longer and accented, and `he-XB`, right to left in Hebrew letters. Both change every
-  translated text, so hard-coded text, overflow and broken mirroring show up without any real
-  translation.
+- Three test languages exist only in development and test builds (`bun run build:test`): `en-XA`,
+  much longer and accented, `he-XB`, right to left in Hebrew letters, and `ja-XA`, wide letters
+  without spaces. They change every translated text, so hard-coded text, overflow, bad line breaks
+  and broken mirroring show up without any real translation.
 
 Not built: our own translation files format, a translation server, or per-user server settings.
 
@@ -157,7 +160,8 @@ Not built: our own translation files format, a translation server, or per-user s
 - A page's bundle holds only the texts it uses, in every language; with many languages, builds
   per language come later. No request is made to find the language.
 - Fonts are split by alphabet; Hebrew files load only for Hebrew text and are preloaded only on
-  Hebrew pages. Arabic is not part of IBM Plex Sans Hebrew and would use the system font.
+  Hebrew pages. Arabic, Japanese and other scripts that IBM Plex Sans Hebrew does not cover use
+  the system font.
 - Build time and the number of static files grow with each language (pages × languages).
 - The redirect costs one extra request on a first visit in another language, and nothing after.
 - One right-to-left stylesheet is avoided by logical properties.
@@ -177,5 +181,5 @@ Not built: our own translation files format, a translation server, or per-user s
 | 12        | unit (`scripts`): the review input contains the English texts                           |
 | 13        | unit: a language added to the settings is in the build; picker and routes read its list |
 | 14        | unit: German and English are complete; test languages only in development and tests     |
-| 15        | browser: every page, long test language, 320 to 1280 px and 200 % text: no overflow     |
+| 15        | browser: every page in every language, 320 to 1280 px and 200 % text: nothing cut off   |
 | 16        | browser: the same right to left, account and error states; review of the drawings       |

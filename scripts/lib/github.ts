@@ -86,6 +86,11 @@ export function github(repo: string, run: Run = commandRunner("gh")) {
       return (JSON.parse(out) as { data: T }).data;
     },
 
+    /** Removes what is at `suffix`; the answer has no content. */
+    async remove(suffix: string): Promise<void> {
+      await call(["-X", "DELETE", path(suffix)]);
+    },
+
     async send<T = unknown>(
       method: "POST" | "PATCH" | "PUT",
       suffix: string,

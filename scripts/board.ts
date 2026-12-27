@@ -3,6 +3,7 @@
  * run that has no event of its own (see `lib/after-merge.ts`).
  *
  *   bun scripts/board.ts stage   moves status labels after an issue, pull request or release
+ *   bun scripts/board.ts milestones   gives every issue the milestone of its release
  *   bun scripts/board.ts sync    mirrors the labels on the project board and the public roadmap
  *   bun scripts/board.ts changelog   adds each GitHub release to the Quackback changelog
  */
@@ -11,6 +12,7 @@ import { syncChangelog } from "./lib/changelog.ts";
 import { parseSpec } from "./lib/gate.ts";
 import { commandRunner, github } from "./lib/github.ts";
 import { close, type Issue, setStage } from "./lib/issues.ts";
+import { assignMilestones } from "./lib/milestones.ts";
 import { syncBoard } from "./lib/project.ts";
 import { quackback, roadmapSettings, syncRoadmap } from "./lib/roadmap.ts";
 import { applies, type Move, onIssue, onPull, onRelease, referencedIssues } from "./lib/stage.ts";
@@ -140,6 +142,10 @@ async function sync(): Promise<void> {
 
 const command = process.argv[2];
 if (command === "stage") for (const move of await moves()) await apply(move);
-else if (command === "sync") await sync();
+else if (command === "milestones") {
+  for (const { issue, version } of await assignMilestones(api)) {
+    console.log(`#${issue} → milestone ${version}`);
+  }
+} else if (command === "sync") await sync();
 else if (command === "changelog") await changelog();
-else throw new Error("Use: bun scripts/board.ts stage|sync|changelog");
+else throw new Error("Use: bun scripts/board.ts stage|milestones|sync|changelog");

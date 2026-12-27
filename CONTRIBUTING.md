@@ -70,8 +70,10 @@ choose **Unstack** in the stack menu at the top of the pull request.
 
 - **Read the [app map](apps/website/content/docs/app-map.mdx)** before you merge a release, and
   correct what is no longer true.
-- **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
-  idea without a planned release has no milestone.
+- **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope.
+- **Every issue gets a milestone by itself** (workflow **Board**): bugs and started work the next
+  release, ideas in the backlog the last planned one. Merged work moves into the next release. Move
+  an open issue to another milestone whenever you plan differently; that stays.
 - **The story of a release** is the milestone's description: a few friendly paragraphs for users,
   in English. It opens the release notes and the changelog, so write it before you merge; the
   release pull request shows the result. What follows a line `---` is for the team only.

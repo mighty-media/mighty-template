@@ -67,7 +67,9 @@ the label `merge: approved`.
 
 No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
-`.github/rulesets/`. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
+`.github/rulesets/`. `main` requires a deployment to the environment `from-dev`, so create it:
+**Settings → Environments → New environment** `from-dev`, allowing only the branch `dev` under
+**Deployment branches and tags**. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
 twice, no passphrase), then:
 
 1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An

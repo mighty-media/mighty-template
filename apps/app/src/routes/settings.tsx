@@ -28,7 +28,7 @@ function Appearance() {
   return (
     <Card>
       <h2 className="mb-3 font-semibold">Appearance</h2>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(["system", "light", "dark"] as const).map((option) => (
           <Button
             key={option}
@@ -154,7 +154,7 @@ function AccountSettings() {
             placeholder="Password"
             autoComplete="current-password"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="submit">Sign in</Button>
             <Button type="submit" variant="secondary" value="register">
               Create account

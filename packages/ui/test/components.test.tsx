@@ -31,6 +31,23 @@ describe("one library for components and one for icons", () => {
   });
 });
 
+/** Classes that stay on one side when a language is written from right to left. */
+const ONE_SIDED =
+  /(?<=["' :])-?(?:(?:ml|mr|pl|pr|left|right)-[\d[]|(?:border|rounded)-[lr]\b|text-(?:left|right)\b)/;
+
+describe("right to left", () => {
+  test("no screen or component uses a class that is bound to one side", () => {
+    const paths = ["apps", "packages"].flatMap((folder) => files(`${folder}/*/src/**/*.tsx`));
+    expect(paths.filter((path) => ONE_SIDED.test(read(path)))).toEqual([]);
+  });
+
+  test("the check knows both kinds", () => {
+    expect(ONE_SIDED.test('"pl-4"')).toBe(true);
+    expect(ONE_SIDED.test('"sm:text-left"')).toBe(true);
+    expect(ONE_SIDED.test('"ps-4 text-start"')).toBe(false);
+  });
+});
+
 describe("theme names", () => {
   const names = [
     "background",

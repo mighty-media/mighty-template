@@ -6,7 +6,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
     <InputPrimitive
       className={cn(
-        "w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground",
+        "w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-foreground",
         focusRing,
         className,
       )}

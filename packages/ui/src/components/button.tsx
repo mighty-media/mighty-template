@@ -5,7 +5,8 @@ import type { ComponentProps } from "react";
 
 const buttonVariants = cva(
   cn(
-    "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50",
+    // Grows with its label: a translation can be twice as long, so it wraps and never overflows.
+    "inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-sm font-semibold wrap-anywhere disabled:opacity-50",
     focusRing,
   ),
   {

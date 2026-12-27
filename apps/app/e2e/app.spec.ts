@@ -83,3 +83,24 @@ test("the shared components follow the theme and work with the keyboard", async 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status")).toHaveText("Saved");
 });
+
+/** Stands in for translations until they exist: right to left, three times as long, on a small phone. */
+test("nothing overflows right to left with much longer text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/", "/settings"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (path === "/settings") await expect(name(page)).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      for (const element of document.querySelectorAll("button, a, h1, h2, p")) {
+        for (const text of element.childNodes) {
+          if (text.nodeType !== Node.TEXT_NODE || !text.textContent?.trim()) continue;
+          text.textContent = `${text.textContent} ${text.textContent}${text.textContent}`;
+        }
+      }
+      return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    });
+    expect(overflow, path).toBe(0);
+  }
+});

@@ -58,3 +58,20 @@ test("several tabs share one database, also after the first tab closes", async (
   await second.reload();
   await expect(name(second)).toHaveValue("after takeover");
 });
+
+test("recovers from a first start that was interrupted", async ({ page }) => {
+  // A plain file of the same origin, so that no app code holds the storage yet.
+  await page.goto("/robots.txt");
+  // What is left when the tab closes while the database prepares its storage: one of its slots.
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const pool = await root.getDirectoryHandle(".app", { create: true });
+    const slots = await pool.getDirectoryHandle(".opaque", { create: true });
+    await slots.getFileHandle("interrupted", { create: true });
+  });
+
+  await page.goto("/settings");
+  await saveName(page, "Ada");
+  await page.reload();
+  await expect(name(page)).toHaveValue("Ada");
+});

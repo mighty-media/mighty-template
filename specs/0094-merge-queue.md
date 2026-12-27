@@ -1,40 +1,41 @@
 ---
-
 issue: 94
-status: draft
+status: approved
 design: none
 ---
 
-# Merge into dev through a Mergify queue
+# Merge into dev through a queue, with a person's approval where it counts
 
 ## Problem
 
 Checks run against the `dev` of the last push. In the last 29 merges into `dev`, 10 were behind it
 at the time of the merge, so that combination was first tested afterwards, by the live tests, when
-`dev` may already be red. The auto merge merges one pull request per run, and starts CI and the
-live tests by hand because merges with the workflow token start nothing.
+`dev` may already be red. The auto merge merges one pull request per run. A pull request that needs
+a person has to be merged by hand, after waiting for its checks. Dependabot updates always do.
 
 Out of scope: `main`. Releases stay as they are and only an owner merges them.
 
 ## Behaviour
 
-1. A pull request into `dev` that is behind `dev` is brought up to date and passes `approval`,
-   `gate` and `ai-consensus` again before it is merged. One that is up to date merges at once.
-2. A pull request of an agent enters the queue by itself when today's rules of the auto merge are
-   met. A protected change, a new library, a new or approved spec, a draft or a hold label keeps it
-   out, as today.
-3. A push takes that permission away until the rules are checked again.
-4. A person queues any other pull request into `dev` with the label `queue`, which only people
-   with access to the repository can set.
-5. `fix:` and `revert:` go first. While `dev` fails its live tests, only they enter the queue, and
-   a pull request that entered earlier leaves it.
-6. Merges stay squash commits titled `title (#number)`, so release notes do not change.
-7. Every merge starts CI and the live tests by itself.
-8. A pull request that conflicts or fails in the queue leaves it with the reason.
-9. Mergify never merges into `main`.
-10. An update that only brings in `dev` and leaves the diff of the pull request unchanged keeps the
-    verdicts of the AI reviewers, so it costs no quota.
-11. When Mergify is down, nothing is lost: pull requests wait, and a person can merge them.
+1. A pull request into `dev` may merge when `approval`, `gate` and `ai-consensus` pass, it is no
+   draft, has no `hold` label, nobody asks for changes, and `dev` passes its live tests (or it is a
+   `fix:`, a `revert:` or a revert of GitHub).
+2. Pull requests of agents merge without a person when they leave the foundation alone, as today.
+   Minor and patch updates of Dependabot do too.
+3. Everything else waits for a person, who adds the label `merge: approved` after reading it. Only
+   the label of an admin or maintainer counts. A push by anyone but the queue takes it away.
+4. With the queue (`MERGE_QUEUE=mergify`), a pull request behind `dev` is brought up to date and
+   checked again before it is squashed; one that is up to date merges at once. Fixes and reverts go
+   first. Commits stay titled `title (#number)`.
+5. An update that only brings in `dev` keeps the AI verdict when the reviewers would be asked the
+   same, so it costs no quota and cannot turn a pass into a block.
+6. Mergify never merges into `main`.
+7. Without the queue, as in a new app made from the template, the pipeline merges by itself as
+   before, one pull request per run.
+8. `AUTO_MERGE=off` stops every merge nobody approved. The pause button of Mergify stops the queue
+   at once, for example while an owner reads a release.
+9. Every merge starts CI and the live tests.
+10. When Mergify is down, nothing is lost: pull requests wait, and a person can merge them.
 
 ## Design
 
@@ -42,101 +43,81 @@ Nothing visible in the apps changes (`design: none`).
 
 ## Algorithm
 
-1. `scripts/auto-merge.ts` judges as today, but no longer merges. It writes the commit status
-   `merge-rules` (success, or failure with the first reason) on the head commit. A status belongs
-   to one commit, so a push clears it without anyone having to.
-2. Mergify queues a pull request with that status. It takes one at a time, updates its branch with
-   `dev` if needed, waits for the checks and squashes it.
-3. The queue is serial and tests in place (`batch_size: 1`, `max_parallel_checks: 1`), so no draft
-   pull requests or queue branches appear and the workflows see ordinary pull requests.
-
-A sketch of `.github/mergify.yml`, to be checked with the config editor of Mergify:
-
-```yaml
-merge_queue:
-  max_parallel_checks: 1
-queue_rules:
-  - name: dev
-    batch_size: 1
-    merge_method: squash
-    update_method: merge
-    queue_conditions:
-      - base = dev
-      - "-draft"
-      - label != hold
-      - or:
-          - check-success = merge-rules
-          - label = queue
-    merge_conditions:
-      - check-success = approval
-      - check-success = gate
-      - check-success = ai-consensus
-merge_protections_settings:
-  auto_merge_conditions:
-    - base = dev
-    - or:
-        - check-success = merge-rules
-        - label = queue
-```
-
-Priorities and the commit title are set in the same file.
+1. `scripts/auto-merge.ts` judges every open pull request into `dev` by the rules of
+   `scripts/lib/automerge.ts`, after every check, on the approval and hold labels, and hourly.
+2. Without the queue it squashes the first one that may merge and starts CI and the live tests. A
+   merge that GitHub refuses, such as a workflow change, which the workflow token may not merge,
+   is reported and the next one is tried.
+3. With the queue it writes the commit status `merge-rules` instead: `success`, or `pending` with
+   the first reason. A status belongs to one commit, so a push clears it.
+4. Mergify (`.github/mergify.yml`) queues a commit with that status and the required checks of the
+   rules of `dev`. It takes one at a time on the pull request itself (`max_parallel_checks: 1`),
+   merges `dev` into the branch if needed, waits for the checks and squashes. A check that never
+   reports drops the pull request after 90 minutes.
+5. An approval is the newest `merge: approved` label of a person, when the head is on the branch and
+   every push after the label came from `mergify[bot]` (GitHub's own record of pushes).
+6. The AI review keeps a verdict when the head is a merge commit, has no verdict yet, targets `dev`,
+   and its first parent has a pass, written by GitHub Actions, with the same fingerprint. The
+   fingerprint covers the rules, title, description and diff, without the line numbers and blob ids
+   that a change of `dev` alone moves.
+7. A major update is a changed first version number, or a changed second one below 1.0.
 
 Alternatives:
 
-- **The merge queue of GitHub.** Free for public repositories of an organisation and no third
-  party. It tests on queue branches, so CI, gate and AI review would have to learn the
-  `merge_group` event, and it has no priorities. It is the simplest way to criterion 1.
-- **"Require branches to be up to date".** No new service, but somebody has to press update on
-  every waiting pull request.
-- **Batches.** Several pull requests tested together save CI runs, but need draft pull requests
-  that `gate` and the AI review cannot judge. Later, if the queue gets long.
-- **Not used from Mergify:** Workflow Automation and CI Insights (both being removed), Test Engine
-  (it quarantines failing tests, which our rules forbid) and stacks (forbidden here).
+- **The merge queue of GitHub.** Free and no third party, but it tests on queue branches, so CI,
+  gate and AI review would have to learn `merge_group`, and it has no priorities.
+- **"Require branches to be up to date".** No new service, but somebody presses update on every
+  waiting pull request.
+- **Only `main`, released by tags.** `dev` already is the trunk here (short branches, merged within
+  hours) and `main` marks releases. Changing that would rebuild releases, live tests and sync for
+  no gain.
+- **Batches.** Fewer CI runs, but they need draft pull requests that `gate` and the AI review cannot
+  judge. Later, if the queue gets long.
+- **Not used from Mergify:** Workflow Automation and CI Insights (being removed), Test Engine (it
+  quarantines failing tests, which our rules forbid) and stacks (forbidden here).
 
-The way back: remove `.github/mergify.yml`, uninstall the app and let `auto-merge.ts` merge again.
+The way back: remove the variable `MERGE_QUEUE`, and the pipeline merges again; uninstall the app
+and remove `.github/mergify.yml`.
 
 ## Abstraction
 
-The rules stay in `scripts/lib/automerge.ts`, tested and independent of who merges. Mergify only
-orders, updates and merges. Changed: `scripts/auto-merge.ts`, `scripts/lib/review.ts` and
-`scripts/review.ts` (criterion 10), `.github/mergify.yml` (new), the auto merge workflow,
-`CONTRIBUTING.md`, the docs, `SETUP.md` (new apps install Mergify themselves) and `TOGETHER.md`.
-`.github/mergify.yml` falls under the protected `.github/`.
+The rules stay pure and tested: `refusals`, `approver` and `queueStatus` in
+`scripts/lib/automerge.ts`, `majorUpdates` in `scripts/lib/dependencies.ts`, `fingerprint` and
+`keptVerdict` in `scripts/lib/review.ts`. Mergify only orders, updates and merges, so another queue
+could replace it. New: `.github/mergify.yml` and the label `merge: approved`. Changed:
+`auto-merge.yml`, `auto-merge.ts`, `review.ts`, the rules of `main` and `dev`, `AGENTS.md`,
+`CONTRIBUTING.md`, `SETUP.md`, `TOGETHER.md` and the docs.
 
 ## Security
 
-- Mergify is a third party whose GitHub app may write contents, pull requests, issues and
-  workflows, and reads organisation members. It gets this repository only.
-- It reads its config from the default branch, `main`, so a pull request cannot change its own
-  rules, and a change to them acts after the next release.
-- No bypass on `main`: its rules and the owners-only rule keep Mergify out. For `dev`, Mergify
-  asks for an `exempt` bypass; start without one and add it only if the pilot shows that the queue
-  cannot work otherwise, because it would let the app skip every check.
-- `merge-rules` can be written by whoever may write commit statuses, the same trust as
-  `ai-consensus` today. The required checks still have to pass.
-- Verdicts are kept only when the diff against `dev` is the same, byte for byte, and never for
-  `main`.
-- No user data reaches Mergify. It sees what is public anyway.
+- Mergify is a third party whose GitHub app may write contents, pull requests, issues and workflows,
+  and reads organisation members. It gets this repository only.
+- It reads its config from `main`, so a pull request cannot change how it is merged.
+- It gets no bypass of any rule. Only an admin can merge into `main`, so even a compromised Mergify
+  cannot reach production. On `dev` the required checks bind it too.
+- The rules accept `ai-consensus` and `live-tests` only from GitHub Actions, so no other app or
+  token can fake them. Who may push can still write a workflow that does, as before.
+- Who may push, Mergify included, can read organisation secrets with a workflow on a branch. The
+  reviewer keys are safer in the environment `ai`, which only `main` can use; the owner decides.
+- Agents work with the owner's account and could set the approval label; `AGENTS.md` forbids it.
+  Enforcing it needs a separate account for agents.
+- Verdicts are only kept from GitHub Actions itself, so a status set by hand is never passed on.
+- Dependabot updates keep their two weeks of cooldown, and Claude reads lockfile changes.
 
 ## Performance
 
-The Open Source plan costs nothing and has no seat limit; it keeps data for 7 days. A pull request
-that is up to date costs what it costs today. One that is behind costs one more CI run (median 4
-minutes, at most about 8) and, with criterion 10, no further review. A serial queue merges about ten
-an hour, well above the rate here.
+The Open Source plan costs nothing and has no seat limit. A pull request that is up to date costs
+what it costs today. One that is behind costs one more CI run (median 4 minutes) and usually no
+review. A queue that takes one at a time merges about ten an hour, well above the rate here. Every
+label that matters starts one short run.
 
 ## Verification
 
-| Criterion | Test                                                                         |
-| --------- | ---------------------------------------------------------------------------- |
-| 2, 3, 5   | `automerge.test.ts`: the status written for each reason                      |
-| 10        | `review.test.ts`: verdicts kept for an unchanged diff, not for a changed one |
-| 6         | pilot: title of the first squash commit                                      |
-| 1, 4, 7–9 | pilot: two pull requests at once, one behind, one command, one conflict      |
-| 11        | way back written in the docs                                                 |
-
-## Open for the owner
-
-- Mergify, or the merge queue of GitHub without a third party?
-- Should minor and patch updates of Dependabot enter the queue by themselves?
-- Should the queue pause while a release pull request is being reviewed, so that it stops growing?
+| Criterion | Test                                                                                   |
+| --------- | -------------------------------------------------------------------------------------- |
+| 1, 2, 8   | `automerge.test.ts`: every reason, Dependabot, switched off                            |
+| 3         | `automerge.test.ts`: who approves, and what takes the approval away                    |
+| 4         | `automerge.test.ts`: the status; a pilot with two pull requests, one of them behind    |
+| 5         | `review.test.ts`: kept for a mere update, not for a changed diff, rules or other state |
+| 2, 7      | `dependencies.test.ts`: major updates                                                  |
+| 6, 9, 10  | pilot: a release, the runs after the first queued merge, and the way back              |

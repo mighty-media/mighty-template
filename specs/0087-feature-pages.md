@@ -28,11 +28,19 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
    no feature section. A file with a missing or unknown field fails the build and names it.
 7. A `feat:` pull request that changes no feature file is refused by `gate`, unless it says why.
 8. The template ships one placeholder feature.
+9. Every public page of the website has the same header and footer, laid out like the ones of
+   appwrite.io. The header has a features menu with the features by group, docs, changelog,
+   roadmap, search, GitHub and the app. Changelog and roadmap lead to the support portal and are
+   hidden without one.
+10. On narrow screens the header becomes a menu button and the footer columns fold.
+11. The menu, cards and page sections move gently. With "reduce motion" switched on, nothing
+    moves. Without JavaScript all content and links are still there.
 
 ## Design
 
-[mighty-template · Dev](https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394),
-group "Feature pages": start page with highlights, overview, feature page and empty overview.
+[mighty-template · Dev](https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394):
+components, a desktop flow and a phone flow with their transitions. Light and dark follow the
+variables of the collection "Site".
 
 ## Algorithm
 
@@ -45,8 +53,15 @@ review of every change and can claim what the app does not do.
 
 ## Abstraction
 
-Only `apps/website` gets a collection and two routes. `gate` gets one rule, and `TOGETHER.md` one
-row. No new library or package. The app does not read the catalogue; that waits for a second use.
+Only `apps/website` gets a collection, two routes and the header and footer (#36 builds on them).
+`gate` gets one rule, and `TOGETHER.md` one row. The app does not read the catalogue; that waits
+for a second use.
+
+One new library, asked for by the owner: [Motion](https://motion.dev) (formerly Framer Motion,
+MIT), pinned to a release at least 14 days old, used only in `apps/website`. The alternative, CSS
+transitions, needs no library but makes entry, exit and staggered effects hand-written code. Cost:
+more JavaScript on the website and one more dependency to update. Way back: the effects live in
+few components, which can return to CSS.
 
 ## Security
 
@@ -56,8 +71,9 @@ personal data, no third-party requests.
 ## Performance
 
 Static pages and no extra requests at run time. Build time grows with the number of features.
+Motion loads only the features in use, so that the page speed check stays green.
 
 ## Verification
 
-Browser tests for criteria 2 to 4 and the empty state of 6; unit tests for the field check (6) and
+Browser tests for criteria 2 to 4, the empty state of 6 and 9 to 11; unit tests for the field check (6) and
 the `gate` rule (7); the build for 5 and 8.

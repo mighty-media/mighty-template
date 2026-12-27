@@ -45,13 +45,15 @@ Page "Pricing" in
 [mighty-template · Dev](https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394):
 components (gift, pillar, verse, Premium pass, promise card, proof step, support card, question),
 desktop and phone page, both also in the panel "Pricing" of the clickable prototype. Header, footer
-and text, icon and button components are those of spec 0087; colours and fonts follow the
+and text, icon and button components are those of spec 0087 (feature pages,
+[pull request #88](https://github.com/mighty-media/mighty-template/pull/88)); colours and fonts follow the
 collections "Site" and "Theme". Motion (from spec 0087) moves the sections and the gift.
 
 ## Algorithm
 
 A static route renders the page from fixed texts and `app.config.json`. The open gift and the open
-answers are local state. The gift is drawn with CSS 3D transforms or SVG, not with a 3D engine,
+answers are local state. The search index in `routes/api.search.ts`, built from the docs
+today, gets an entry for `/pricing`. The gift is drawn with CSS 3D transforms or SVG, not with a 3D engine,
 so that the page stays light.
 
 Alternative: a docs page in Fumadocs needs no route, but cannot show this layout.
@@ -59,9 +61,10 @@ Alternative: a docs page in Fumadocs needs no route, but cannot show this layout
 ## Abstraction
 
 Only `apps/website` gets the route and its components. `app.config.json` gets `supportUrl` and
-`repositoryUrl`; `scripts/identity.ts` sets them for a new app (support empty). No pricing data
+`repositoryUrl`; The `app.config.json` rewrite in `scripts/identity.ts` sets both for a new app: `supportUrl`
+empty, `repositoryUrl` the new repository on GitHub, or empty without one. No pricing data
 model: there is one price. The page is built on the header and footer of spec 0087, so that spec
-comes first.
+comes first: it is built after pull request #88 is merged.
 
 ## Security
 
@@ -73,9 +76,20 @@ the same pull request (row in `TOGETHER.md`).
 ## Performance
 
 One static page, no queries and no function executions. Only the gift and the questions need script.
+For a heavy user each visit costs one prerendered page and the website's shared files, which the
+browser caches: no image, no 3D engine, no new library and no request to another origin. The server
+does no work per request beyond sending files, which is the least a page can cost.
 
 ## Verification
 
-Browser tests for criteria 1 to 3, 5 to 9 (also with reduce motion and without JavaScript); a test
-that compares each quotation with the licensed text for 4; unit tests of `identity` for 8; a browser
-test of the app's privacy page for 10.
+| Criterion | Test                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1         | `apps/website/e2e/pricing.spec.ts`: "is linked, prerendered and found by search"                                   |
+| 2         | same file: "tells the story and names no amount"                                                                   |
+| 3         | same file: "opens the gift by keyboard, with reduce motion and without script"                                     |
+| 4         | `apps/website/e2e/pricing.spec.ts`: "quotes the licensed text word for word"                                       |
+| 5, 6      | same file: "shows the promises and the ways to check them"                                                         |
+| 7         | same file: "thanks for a prayer without sending a request"                                                         |
+| 8         | same file: "hides what has no address"; `scripts/test/identity.test.ts`: "sets the support and repository address" |
+| 9         | `apps/website/e2e/pricing.spec.ts`: "stands in one column on a phone"                                              |
+| 10        | `apps/app/e2e/privacy.spec.ts`: "names everything the server stores"                                               |

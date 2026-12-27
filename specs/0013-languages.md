@@ -14,9 +14,10 @@ or the app in their own language, and a language written right to left, such as 
 layouts to be rebuilt later. Adding a language must become translation work only, without code.
 
 Out of scope: translating the long documentation pages (their routes and fallback are built, the
-texts come later), legal texts (every product writes its own), the language of e-mails that
-Appwrite sends (issue #17), syncing the chosen language between devices, and the design of the
-header and profile menu that hold the language control.
+texts come later), the wording of a product's legal texts (the template's placeholders are
+translated like every text), the language of e-mails that Appwrite sends (issue #17), syncing the
+chosen language between devices, and the design of the header and profile menu that hold the
+language control.
 
 ## Behaviour
 
@@ -51,7 +52,8 @@ header and profile menu that hold the language control.
 15. A translation may be much longer than English: a short label three times, running text about
     40 %. Layouts wrap and grow. From 320 px width up, and with text at 200 %, nothing is cut off,
     overlaps or scrolls sideways. Only text written by people may be shortened with an ellipsis,
-    and the whole of it can still be opened.
+    and the whole of it can still be opened. Form fields have a visible label, because a
+    placeholder would be cut off.
 16. Every screen and shared component is right in every variant: left to right and right to left,
     short and long text, phone, tablet and desktop, every colour mode, and its empty, loading,
     error and offline states.
@@ -81,9 +83,12 @@ Each page has a canonical address of its own, `hreflang` links to all its transl
 itself, and `x-default` pointing at the address without prefix. The sitemap lists them. An
 untranslated documentation page points its canonical at the English one and gets no `hreflang`.
 
-**App.** The inline script that already sets the theme also sets `lang` and `dir` from the same
-choice. The page prerendered for offline use is the same for every language. Changing the language
-saves it and reloads the page, which is simple and leaves no half-translated state.
+**App.** The server renders in the language of the cookie, else of the request's `Accept-Language`
+(a strategy of our own in Paraglide: its built-in cookie would keep a detected language as if it
+had been chosen). The page prerendered for offline use and the native shells is the same for every
+language: a short inline script sets `lang` and `dir` from the saved choice or the device before
+the first paint, and texts appear once the app has started. Changing the language saves it and
+reloads the page, which is simple and leaves no half-translated state.
 
 **Mirroring.** Styles use logical properties only (`ms-`, `pe-`, `start-`, `text-start`), so one
 stylesheet serves both directions. Direction arrows are flipped with `rtl:`. `dir` sits on `<html>`
@@ -96,8 +101,9 @@ word. Long words break as a last resort, and running text hyphenates by its lang
 code scroll inside their own box. All of this is CSS; nothing measures text in JavaScript.
 
 **Fink.** Translators edit `messages/<language>.json` on a branch whose name starts with
-`translations`, from `dev`, and open a pull request. The AI review receives the English source
-next to each changed text.
+`translations`, from `dev`, or in a fork, and open a pull request. The AI review receives the
+English source next to each changed text. A build stops on a key that English does not have, on
+changed placeholders or markup and on an empty text.
 
 Considered and not chosen:
 
@@ -114,19 +120,22 @@ Considered and not chosen:
 ## Abstraction
 
 - `messages/<language>.json` and `project.inlang/` at the root: the one source of languages and
-  texts.
-- Paraglide JS (pinned, at least 14 days old, MIT) compiles them in each app's build. Generated
-  code is not committed. No new package of our own.
-- `packages/core`: two pure functions, "which language" and "which alternate addresses", with
-  tests. They are reused by both apps.
+  texts. Fink reads the settings there; a build compiles a copy that loads the same version of the
+  message format from the installed, locked package.
+- Paraglide JS and its message format plugin (pinned, at least 14 days old, MIT) compile them in
+  each app's build. Generated code is not committed. No new package of our own.
+- `packages/core`: pure functions for "which language", the alternate addresses and the two
+  inline scripts, with tests. Both apps use them.
 - `packages/ui`: a `LanguagePicker` that takes the languages, the current one and a callback, so
   the header decides where it sits. Shared components get their texts from the caller.
-- `apps/website`: Fumadocs' own `i18n` for routes, its interface texts and search.
-- The shared components (issue #102) wrap, and their tests refuse classes bound to one side and
-  stretch texts threefold right to left. This spec extends both to every page and language.
-- Two test languages exist only in development and test builds: `en-XA`, much longer and accented,
-  and `ar-XB`, right to left. Both mark every translated text, so hard-coded text, overflow and
-  broken mirroring show up without any real translation.
+- `apps/website`: Fumadocs' own `i18n` for the docs and its interface texts, a search index per
+  language, a sitemap and `robots.txt`.
+- The shared components (issue #102) wrap, and their tests refuse classes bound to one side or
+  cutting text off. This spec extends the checks to every page and language.
+- Two test languages exist only in development and test builds (`bun run build:test`): `en-XA`,
+  much longer and accented, and `he-XB`, right to left in Hebrew letters. Both change every
+  translated text, so hard-coded text, overflow and broken mirroring show up without any real
+  translation.
 
 Not built: our own translation files format, a translation server, or per-user server settings.
 
@@ -138,13 +147,15 @@ Not built: our own translation files format, a translation server, or per-user s
   merge only takes changes under `messages/` from translation branches.
 - The saved choice and the browser list are matched against the fixed list of languages before
   they are used in an address or attribute, so no crafted value redirects anywhere.
-- The inline script is constant code of ours; the security policy does not change.
-- The inlang settings turn telemetry off and pin the message format plugin to an exact version.
+- The inline scripts are constant code of ours; the security policy does not change.
+- The build takes the message format plugin from the locked npm package, so it runs no code from
+  the network. Fink loads the same pinned version from a CDN in the translator's browser.
 - No personal data: the choice stays in the browser.
 
 ## Performance
 
-- Only the texts a page uses are in its bundle. No request is made to find the language.
+- A page's bundle holds only the texts it uses, in every language; with many languages, builds
+  per language come later. No request is made to find the language.
 - Fonts are split by alphabet; Hebrew files load only for Hebrew text and are preloaded only on
   Hebrew pages. Arabic is not part of IBM Plex Sans Hebrew and would use the system font.
 - Build time and the number of static files grow with each language (pages × languages).
@@ -154,17 +165,17 @@ Not built: our own translation files format, a translation server, or per-user s
 
 ## Verification
 
-| Criterion | Test                                                                                 |
-| --------- | ------------------------------------------------------------------------------------ |
-| 1, 11     | unit: only known keys, no literal text in components; browser: all text is marked    |
-| 2, 3      | unit (`core`): matching; browser: with another browser language, then after a choice |
-| 4         | unit: picker names                                                                   |
-| 5, 6      | unit: no one-sided classes; browser: right-to-left test language and Hebrew input    |
-| 7         | unit: formats and plurals                                                            |
-| 8, 9      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules   |
-| 10        | browser: offline start keeps language and direction; native: shell attributes        |
-| 12        | unit (`scripts`): the review input contains the English texts                        |
-| 13        | unit: a language added to the settings appears in picker, routes and sitemap         |
-| 14        | unit: the release build offers English and German, no test language                  |
-| 15        | browser: every page, long test language, 320 to 1280 px and 200 % text: no overflow  |
-| 16        | browser: the same right to left and in every colour mode; review of the drawings     |
+| Criterion | Test                                                                                    |
+| --------- | --------------------------------------------------------------------------------------- |
+| 1, 11     | unit: no unknown keys, empty texts or changed placeholders; browser: all text is marked |
+| 2, 3      | unit (`core`): matching; browser: with another browser language, then after a choice    |
+| 4         | unit: picker names                                                                      |
+| 5, 6      | unit: no one-sided classes; browser: right-to-left test language                        |
+| 7         | none yet: no date, number or plural is shown; the first one comes with its test         |
+| 8, 9      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules      |
+| 10        | browser: offline start keeps language and direction; the native app loads that shell    |
+| 12        | unit (`scripts`): the review input contains the English texts                           |
+| 13        | unit: a language added to the settings is in the build; picker and routes read its list |
+| 14        | unit: German and English are complete; test languages only in development and tests     |
+| 15        | browser: every page, long test language, 320 to 1280 px and 200 % text: no overflow     |
+| 16        | browser: the same right to left, account and error states; review of the drawings       |

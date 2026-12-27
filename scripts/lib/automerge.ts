@@ -1,5 +1,6 @@
-/** Decides whether AI agents may merge a pull request into `dev` without a person. */
-import { parseSpec } from "./gate.ts";
+/** Decides whether a pull request may merge into `dev`, and whether a person has to approve it. */
+import { parseSpec, UPDATE_BOT } from "./gate.ts";
+import type { LabelEvent, PostedStatus, Push } from "./review.ts";
 
 export interface ChangedFile {
   readonly filename: string;
@@ -12,6 +13,8 @@ export interface Candidate {
   readonly base: string;
   readonly sameRepository: boolean;
   readonly branch: string;
+  /** The login that opened it. */
+  readonly author: string;
   readonly draft: boolean;
   readonly title: string;
   readonly labels: readonly string[];
@@ -25,8 +28,14 @@ export interface Candidate {
   readonly devIsRed: boolean;
   /** Libraries that the pull request brings in, as `name (manifest)`. */
   readonly newDependencies: readonly string[];
+  /** Libraries that an update changes in a way that breaks callers; looked up for Dependabot. */
+  readonly majorUpdates: readonly string[];
   /** See `newOrApprovedSpecs`. */
   readonly newOrApprovedSpecs: readonly string[];
+  /** The person whose approval counts for this commit, see `approver`. */
+  readonly approvedBy: string | null;
+  /** `AUTO_MERGE=off` while the merge queue runs: only what a person approved goes in. */
+  readonly switchedOff: boolean;
 }
 
 export interface ReviewState {
@@ -46,11 +55,24 @@ export function changesRequested(reviews: readonly ReviewState[]): boolean {
   return [...verdicts.values()].includes("CHANGES_REQUESTED");
 }
 
+/** A person's word that they have read this version: it may merge. */
+export const APPROVAL_LABEL = "merge: approved";
+/** The commit status that tells the merge queue what it may merge (.github/mergify.yml). */
+export const RULES_STATUS = "merge-rules";
+/** Who writes the statuses of the pipeline's workflows. */
+export const ACTIONS_BOT = "github-actions[bot]";
+/** The queue's own pushes only bring in `dev`, so they keep an approval. */
+const QUEUE_BOT = "mergify[bot]";
+/** GitHub's limit for the description of a status. */
+const STATUS_CHARS = 140;
+/** How many of a branch's newest pushes are read at once. */
+export const ACTIVITY_PAGE = 100;
 /** The job names of CI and of the spec gate. */
 const REQUIRED_CHECKS = ["approval", "gate"];
-/** Branches that agents and translation tools use. People merge their own branches. */
+/** Branches that agents and translation tools use. A person approves their own branches. */
 const AGENT_BRANCH = /^(claude|agent|translations|docs-snapshot)([/-]|$)/;
-const HOLD_LABELS = ["hold", "needs: human"];
+/** What may still merge while `dev` fails its live tests. */
+const REPAIR = /^((fix|revert)(\([^)]*\))?!?:|Revert ")/;
 /**
  * The foundation (AGENTS.md), which only a person merges: what runs with keys or on servers
  * (`bunfig.toml` can preload code in jobs with keys), the rules and the settings of the checks.
@@ -120,19 +142,40 @@ export async function newOrApprovedSpecs(
   return specs;
 }
 
-/** The reasons against an automatic merge; an empty list allows it. */
-export function refusals(pull: Candidate): string[] {
+/** What stands whoever asks: the change is not ready. */
+function notReady(pull: Candidate): string[] {
   const reasons: string[] = [];
   if (pull.base !== "dev") reasons.push("only pull requests into dev");
-  if (!pull.sameRepository) reasons.push("comes from a fork");
-  if (!AGENT_BRANCH.test(pull.branch)) reasons.push("not a branch of an agent");
   if (pull.draft) reasons.push("draft");
-  const hold = pull.labels.filter((label) => HOLD_LABELS.includes(label));
-  if (hold.length) reasons.push(`label ${hold.join(", ")}`);
+  if (pull.labels.includes("hold")) reasons.push("label hold");
+  for (const check of REQUIRED_CHECKS) {
+    if (pull.checks.get(check) !== "success") reasons.push(`check "${check}" has not passed`);
+  }
+  if (pull.statuses.get("ai-consensus") !== "success") reasons.push("no AI consensus");
+  if (pull.changesRequested) reasons.push("a reviewer requested changes");
+  if (pull.devIsRed && !REPAIR.test(pull.title)) {
+    reasons.push("dev is failing its live tests: only fix: and revert: may merge");
+  }
+  return reasons;
+}
+
+/** What only a person may let through, by approving. */
+function forAPerson(pull: Candidate): string[] {
+  const reasons: string[] = [];
+  if (pull.switchedOff) reasons.push("AUTO_MERGE is off");
+  if (!pull.sameRepository) reasons.push("comes from a fork");
+  const update = pull.author === UPDATE_BOT && pull.branch.startsWith("dependabot/");
+  if (!update && !AGENT_BRANCH.test(pull.branch)) {
+    reasons.push("not a branch of an agent or of Dependabot");
+  }
+  if (pull.labels.includes("needs: human")) reasons.push("label needs: human");
   const guarded = protectedFiles(pull.files);
   if (guarded.length) reasons.push(`changes the foundation: ${guarded.join(", ")}`);
   if (pull.newDependencies.length) {
     reasons.push(`new libraries: ${pull.newDependencies.join(", ")}`);
+  }
+  if (update && pull.majorUpdates.length) {
+    reasons.push(`major updates: ${pull.majorUpdates.join(", ")}`);
   }
   if (pull.newOrApprovedSpecs.length) {
     reasons.push(`new or approved specs: ${pull.newOrApprovedSpecs.join(", ")}`);
@@ -147,13 +190,73 @@ export function refusals(pull: Candidate): string[] {
     const other = pull.files.filter((file) => !file.filename.startsWith("messages/"));
     if (other.length) reasons.push("translations may only change messages/");
   }
-  for (const check of REQUIRED_CHECKS) {
-    if (pull.checks.get(check) !== "success") reasons.push(`check "${check}" has not passed`);
-  }
-  if (pull.statuses.get("ai-consensus") !== "success") reasons.push("no AI consensus");
-  if (pull.changesRequested) reasons.push("a reviewer requested changes");
-  if (pull.devIsRed && !/^(fix|revert)(\([^)]*\))?!?:/.test(pull.title)) {
-    reasons.push("dev is failing its live tests: only fix: and revert: may merge");
-  }
   return reasons;
+}
+
+/** The reasons against a merge; an empty list allows it. */
+export function refusals(pull: Candidate): string[] {
+  const waiting = notReady(pull);
+  if (pull.approvedBy) return waiting;
+  const asks = forAPerson(pull);
+  if (asks.length && pull.labels.includes(APPROVAL_LABEL)) {
+    asks.unshift(`"${APPROVAL_LABEL}" does not count: an admin adds it after the last push`);
+  }
+  return [...waiting, ...asks];
+}
+
+/**
+ * The person whose approval counts for `sha`: who last added the approval label, if the commit is on
+ * the branch and since then only the merge queue pushed. Times and pushers come from GitHub's own
+ * records, not from the commits, which can claim anything.
+ */
+export function approver(
+  events: readonly LabelEvent[],
+  pushes: readonly Push[],
+  sha: string,
+): string | null {
+  const added = events.findLast(
+    (event) => event.event === "labeled" && event.label?.name === APPROVAL_LABEL,
+  );
+  if (added?.actor.type !== "User" || !pushes.some((push) => push.after === sha)) return null;
+  const since = Date.parse(added.created_at);
+  // In the same second nobody can tell which came first, so such a push counts as unseen.
+  const unseen = pushes.some(
+    (push) => Date.parse(push.timestamp) >= since && push.actor?.login !== QUEUE_BOT,
+  );
+  // A full page that does not reach back to the label may hide such a push.
+  const cut =
+    pushes.length >= ACTIVITY_PAGE && pushes.every((push) => Date.parse(push.timestamp) >= since);
+  return unseen || cut ? null : added.actor.login;
+}
+
+/** The candidate as its labels say now: one may have been taken away while the run judged. */
+export const withLabels = (pull: Candidate, labels: readonly string[]): Candidate => ({
+  ...pull,
+  labels,
+  approvedBy: labels.includes(APPROVAL_LABEL) ? pull.approvedBy : null,
+});
+
+/** What GitHub Actions last said about the live tests of a commit; anyone else does not count. */
+export const liveState = (statuses: readonly PostedStatus[]) =>
+  statuses.find(
+    (status) => status.context === "live-tests" && status.creator?.login === ACTIONS_BOT,
+  )?.state;
+
+/** Whether GitHub refused a call. Any other failure leaves open what happened. */
+export const refusedByGitHub = (error: string) => /\(HTTP 4\d\d\)/.test(error);
+
+/** What the status `merge-rules` says about a commit. */
+export function queueStatus(pull: Candidate): {
+  state: "success" | "pending";
+  description: string;
+} {
+  const [first] = refusals(pull);
+  if (!first) {
+    const by = pull.approvedBy ? `, approved by ${pull.approvedBy}` : "";
+    return { state: "success", description: `The queue may merge this${by}` };
+  }
+  // Nothing left but a person's decision: say what to do.
+  const ask = notReady(pull).length ? "Waits" : `Add "${APPROVAL_LABEL}" to merge`;
+  // Never "failure": Mergify drops such a commit and does not take it back by itself.
+  return { state: "pending", description: `${ask}: ${first}`.slice(0, STATUS_CHARS).trimEnd() };
 }

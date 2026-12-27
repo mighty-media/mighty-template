@@ -1,0 +1,40 @@
+# The merge queue of dev (specs/0094), in use once the variable MERGE_QUEUE is "mergify". Our rules
+# decide what may merge and say so in the status "merge-rules" (scripts/lib/automerge.ts). Mergify
+# brings that commit up to date, waits for the required checks of the branch rules and squashes it.
+# It reads this file from main, and it never merges into main.
+merge_queue:
+  # One at a time, on the pull request itself: no draft pull requests and no queue branches.
+  max_parallel_checks: 1
+  status_comments: outcomes
+  queue_controls_comment: false
+
+queue_rules:
+  - name: dev
+    queue_conditions:
+      - base = dev
+      - "-draft"
+      - label != hold
+      - "#changes-requested-reviews-by = 0"
+      # Only as GitHub Actions posts it: a status of the same name set by hand does not count.
+      - check-success = @github-actions/merge-rules
+    merge_method: squash
+    # A merge commit, so that the AI review can keep a verdict that an update does not change.
+    update_method: merge
+    commit_message_format:
+      title: pr-title
+    # A check that never reports must not hold up the queue for ever.
+    checks_timeout: 90 m
+
+priority_rules:
+  - name: repairs first
+    conditions:
+      - 'title ~= ^((fix|revert)(\([^)]*\))?!?:|Revert ")'
+    priority: high
+    # Also past a pull request that waits because dev is red.
+    allow_checks_interruption: true
+
+merge_protections_settings:
+  auto_merge_conditions:
+    - base = dev
+    - check-success = @github-actions/merge-rules
+  post_comment: false

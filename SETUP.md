@@ -61,7 +61,9 @@ that keeps `dev` level with `main`, and the security features, and lists what it
 features (branch rules, CodeQL) are free only for public repositories.
 
 With the branch rules, only owners can merge into `main` (tick the bypass box when merging), and
-only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`.
+only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`. Into `dev`,
+pull requests of agents merge by themselves; anything that needs a person merges once an admin adds
+the label `merge: approved`.
 
 No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
@@ -145,6 +147,11 @@ the AI review, and GitHub issues close to the public, so that users write to the
 
 ## More reviews and reports (optional, free for public repositories)
 
+- **Mergify**, a merge queue: a pull request behind `dev` is brought up to date and tested again
+  before it merges. Install [Mergify](https://github.com/apps/mergify) for this repository only,
+  give it no bypass on a branch rule, and add the repository variable `MERGE_QUEUE` with the value
+  `mergify` (**Settings → Secrets and variables → Actions → Variables**). It reads its config from
+  `main`, so it takes over after your next release.
 - **Appwrite Reviews**, Appwrite's AI review: in the Appwrite Console, switch it on for this
   repository (Repositories tab) with the strength **Basic**. The 100 free credits a month are then
   about ten reviews. It reads `AGENTS.md`.

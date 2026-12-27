@@ -22,7 +22,7 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | CI | a pull request or push to `dev` or `main` | tests and security checks |
 | Gate | a pull request into `dev` | asks features for spec, design and docs, and every change for what belongs together |
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
-| Auto merge | a check finished, and hourly | merges agents' pull requests into `dev` |
+| Auto merge | a check finished, an approval or hold, and hourly | merges into `dev`, or tells the merge queue what it may merge |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
 | Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
 | Release | a merge into `main` | draft, images and app files, tests, then publishes |
@@ -30,15 +30,23 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | App builds | a release, a change to the builds, or by hand | builds and tests every app file for Linux, Windows, macOS and Android |
 | Sync dev | a merge into `main` | brings it back into `dev`, so both branches stay level |
 
+[Mergify](https://mergify.com) is a GitHub app, not a workflow. With the repository variable
+`MERGE_QUEUE=mergify` it brings pull requests up to date and [merges them](/docs/pull-requests#the-merge-queue)
+into `dev`.
+
 Dependabot proposes updates into `dev`, two weeks after they appeared. Security updates do not
-wait. A person merges them. Codecov reports test coverage and blocks nothing.
+wait. Minor and patch updates of libraries merge by themselves; major ones, and updates of
+workflows or containers, wait for a person. Codecov reports test coverage and blocks nothing.
 
 ## Switches
 
 | To | Do this |
 | -- | ------- |
 | Keep one pull request from merging | add the label `hold` |
-| Stop all automatic merges | set the repository variable `AUTO_MERGE=off` |
+| Approve a pull request that waits for a person | an admin or maintainer adds the label `merge: approved` |
+| Stop all merges nobody approved | set the repository variable `AUTO_MERGE=off`; it applies from the next run of Auto merge, which you can start by hand |
+| Stop the merge queue at once | press **Pause** in the [Mergify dashboard](https://dashboard.mergify.com) |
+| Merge without Mergify | remove the repository variable `MERGE_QUEUE` |
 | Stop the board and roadmap sync | set `BOARD_SYNC=off`; status labels keep moving |
 | Have Claude read every pull request | set `REVIEW_CLAUDE=always`: Claude then decides every review |
 | Use other review models | set `GROQ_MODEL`, `OPENROUTER_MODELS` (only free ones, ending in `:free`) or `CLOUDFLARE_MODEL` |

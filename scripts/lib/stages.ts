@@ -75,6 +75,7 @@ export const COLUMNS: readonly Column[] = [...STAGES.map((stage) => stage.column
 /** Labels for everything else the pipeline reads. */
 export const OTHER_LABELS = [
   { label: "design: approved", color: "5319e7", description: "The owner approved the design" },
+  { label: "merge: approved", color: "0e8a16", description: "A person has read it: merge it" },
   { label: "internal", color: "cfd3d7", description: "Not shown on the public roadmap" },
   { label: "hold", color: "b60205", description: "Do not merge automatically" },
   { label: "needs: human", color: "d93f0b", description: "A person has to decide" },

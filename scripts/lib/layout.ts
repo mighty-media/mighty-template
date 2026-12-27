@@ -48,6 +48,8 @@ export const misfits = (page: Page): Promise<string[]> =>
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
+    /** The text of each box and where it is drawn, to judge its lines as a whole. */
+    const boxes = new Map<Element, { text: string; rects: DOMRect[] }>();
     while (walker.nextNode()) {
       const text = walker.currentNode;
       // The box the words should stay in: the nearest element that is not part of a line.
@@ -68,16 +70,11 @@ export const misfits = (page: Page): Promise<string[]> =>
         if (["auto", "scroll"].includes(overflow(up, "overflowX"))) break;
       }
       if (deliberate) continue;
-      // Three lines and more, none wider than a few letters: a row left the text no room.
       range.selectNodeContents(text);
-      const lines = [...range.getClientRects()];
-      const narrow = 2.5 * Number.parseFloat(getComputedStyle(box).fontSize);
-      if (
-        new Set(lines.map((line) => Math.round(line.top))).size >= 3 &&
-        lines.every((line) => line.width < narrow)
-      ) {
-        found.add(`squeezed into a column: "${text.textContent?.slice(0, 40)}"`);
-      }
+      const drawn = boxes.get(box) ?? { text: "", rects: [] };
+      drawn.text += text.textContent ?? "";
+      drawn.rects.push(...range.getClientRects());
+      boxes.set(box, drawn);
       for (const word of (text.textContent ?? "").matchAll(/\S+/g)) {
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);
@@ -90,6 +87,26 @@ export const misfits = (page: Page): Promise<string[]> =>
             if (out && !scrolls(element)) found.add(`cut off or sticking out: "${word[0]}"`);
           }
         }
+      }
+    }
+
+    // Three lines and more, none wider than a few letters: a row left the text no room. Whole
+    // lines count: words between code or links may wrap into short pieces in a wide box.
+    for (const [box, { text, rects }] of boxes) {
+      const lines: { top: number; bottom: number; left: number; right: number }[] = [];
+      for (const { top, bottom, left, right } of rects) {
+        const middle = (top + bottom) / 2;
+        const line = lines.find((line) => middle > line.top && middle < line.bottom);
+        if (!line) lines.push({ top, bottom, left, right });
+        else
+          Object.assign(line, {
+            left: Math.min(line.left, left),
+            right: Math.max(line.right, right),
+          });
+      }
+      const narrow = 2.5 * Number.parseFloat(getComputedStyle(box).fontSize);
+      if (lines.length >= 3 && lines.every((line) => line.right - line.left < narrow)) {
+        found.add(`squeezed into a column: "${text.slice(0, 40)}"`);
       }
     }
     return [...found];

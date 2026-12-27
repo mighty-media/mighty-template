@@ -48,6 +48,29 @@ const alive = (page: Page) => page.waitForLoadState("networkidle");
 /** Waits for the layout to settle: the docs measure themselves after a change of size. */
 const fits = (page: Page, where: string) => expect.poll(() => misfits(page), where).toEqual([]);
 
+/** The pages of the sitemap, by their address without language. */
+const everyPage = async (request: import("@playwright/test").APIRequestContext) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const addresses = [...sitemap.matchAll(/hreflang="x-default" href="([^"]*)"/g)];
+  return [...new Set(addresses.map(([, url]) => new URL(url as string).pathname))];
+};
+
+// The longest texts on the smallest screen: the layouts that break are found here.
+test("every page of the website has room for the longest texts", async ({ page, request }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const paths = await everyPage(request);
+  expect(paths.length).toBeGreaterThan(PAGES.length);
+  for (const path of paths) {
+    for (const prefix of ["/en-XA", "/he-XB"]) {
+      await page.goto(`${prefix}${path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.addStyleTag({ content: "html { font-size: 200% }" });
+      await fits(page, `${prefix}${path} with large text`);
+    }
+  }
+});
+
 for (const { code, prefix, dir } of LANGUAGES) {
   test(`every page fits in ${code}`, async ({ page }) => {
     for (const path of PAGES) {
@@ -87,11 +110,17 @@ for (const { code, prefix, dir } of LANGUAGES) {
   });
 }
 
-test("visitors reach their language from an address without one", async ({ browser, baseURL }) => {
+test("only the home page follows the browser, a link keeps its language", async ({
+  browser,
+  baseURL,
+}) => {
   const german = await visitor(browser, baseURL as string, "de-CH");
   const page = await german.newPage();
-  await page.goto("/docs/backend?from=test#top");
-  await expect(page).toHaveURL(/\/de\/docs\/backend\?from=test#top$/);
+  await page.goto("/?from=test#top");
+  await expect(page).toHaveURL(/\/de\/\?from=test#top$/);
+  await page.goto("/docs/backend");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(/\/docs\/backend$/);
   // An address with a language is never changed.
   await page.goto("/he-XB/docs");
   await expect(page.locator("html")).toHaveAttribute("lang", "he-XB");
@@ -111,13 +140,29 @@ const choose = async (page: Page, language: string) => {
   await page.getByRole("button", { name: languageName(language), exact: true }).click();
 };
 
+// Nothing redirects a link without a choice, so the links themselves carry the language.
+test("links on a page in another language stay in that language", async ({ page }) => {
+  for (const path of PAGES) {
+    await page.goto(`/de${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const links = await page
+      .locator("a[href^='/']")
+      .evaluateAll((all) => all.map((link) => link.getAttribute("href") as string));
+    expect(links.length, path).toBeGreaterThan(0);
+    expect(
+      links.filter((href) => !/^\/de($|[/?#])/.test(href)),
+      path,
+    ).toEqual([]);
+  }
+});
+
 test("a chosen language wins over the browser's from then on", async ({ page }) => {
   await page.goto("/");
   await choose(page, "de");
   await expect(page).toHaveURL(/\/de\/$/);
   await expect(page.getByRole("link", { name: "Doku lesen" })).toBeVisible();
-  await page.goto("/docs");
-  await expect(page).toHaveURL(/\/de\/docs$/);
+  await page.goto("/docs/backend");
+  await expect(page).toHaveURL(/\/de\/docs\/backend$/);
 });
 
 test("search engines find every language at its own address", async ({ request }) => {
@@ -144,9 +189,12 @@ test("search engines find every language at its own address", async ({ request }
 });
 
 test("search works in every language", async ({ page }) => {
+  // The German index, not the English one: untranslated pages read the same in both.
+  const index = page.waitForRequest((request) => request.url().endsWith("/api/search/de"));
   await page.goto("/de/docs");
   await alive(page);
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Suchen" }).fill("sqlite");
   await expect(page.getByRole("dialog").getByText("per platform")).toBeVisible();
+  await index;
 });

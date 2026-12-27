@@ -34,9 +34,10 @@ language control.
 6. Text written by people keeps its own direction, so a Hebrew note reads correctly in an English
    interface and the other way round.
 7. Public website pages have one address per language: English without prefix (`/docs`), others
-   with one (`/de/docs`, `/he/docs`). A visitor without a saved choice who opens an address without
-   prefix is taken to their language before the page is painted. An address with a prefix is never
-   redirected.
+   with one (`/de/docs`, `/he/docs`). The address decides the language: one with a prefix is never
+   redirected. A visitor without a saved choice is taken to the browser's language from the home
+   page without prefix only, and one with a choice from every address without prefix, before the
+   page is painted.
 8. A documentation page that is not translated shows the English text, marked as English and left
    to right, inside the translated navigation. It is not announced to search engines as a
    translation.
@@ -79,9 +80,13 @@ Approval: label `design: approved` on issue #13.
 `navigator.languages` on the base language, else `en`. Direction comes from the language
 (`getTextDirection`), never from a list in our code.
 
-**Website.** Every language is prerendered. A short inline script on addresses without prefix
-redirects (`location.replace`, keeping query and hash) when the chosen language is not English and
-the page exists in it. Choosing a language saves it and opens the same page at its new address.
+**Website.** Every language is prerendered, so no page needs a server to choose its language. A
+short inline script redirects (`location.replace`, keeping query and hash) from an address without
+prefix: to a saved choice from any of them, and, without one, to the browser's language from the
+home page only. Google advises against redirecting on a guess, and a shared link should open in
+its language. Crawlers see the address they ask for: Google's sends no `Accept-Language` and
+renders in English, and the crawlers of AI services run no scripts. Choosing a language saves it
+and opens the same page at its new address.
 Each page has a canonical address of its own, `hreflang` links to all its translations and to
 itself, and `x-default` pointing at the address without prefix. The sitemap lists them. An
 untranslated documentation page points its canonical at the English one and gets no `hreflang`.
@@ -115,10 +120,13 @@ changed placeholders or markup, on an empty text and on characters that reorder 
 
 Considered and not chosen:
 
-- **One address for all languages on the website.** No redirect, but search engines would only ever
-  see English.
-- **A banner that offers the other language instead of redirecting.** Safest for search engines,
-  but the browser language would not be the default.
+- **One address for all languages on the website**, as the app has it. No redirect, but search
+  engines and AI crawlers would only ever see English, and a server would have to render every
+  request instead of serving files.
+- **A banner that offers the other language instead of redirecting the home page.** Safest for
+  search engines, but the browser language would not be the default.
+- **Redirecting every address by the browser's language.** Google advises against redirecting on a
+  guess, and a link someone shares would open in another language.
 - **A redirect by the server.** Static hosting has none, and crawlers could be locked out of a
   version. Search engines render with English, so the script leaves English addresses to them.
 - **Runtime translation libraries (i18next and others).** They ship every text and a lookup to the
@@ -162,9 +170,9 @@ Not built: our own translation files format, a translation server, or per-user s
   merge only takes changes under `messages/` from translation branches.
 - The saved choice and the browser list are matched against the fixed list of languages before
   they are used in an address or attribute, so no crafted value redirects anywhere.
-- The inline scripts are constant code of ours; no security policy changes. The website allows
-  inline scripts, and Tauri adds the hash of each script of the bundled page to the native policy
-  at build time.
+- The inline scripts are constant code of ours; no security policy changes. The policies of the
+  website and the web app allow inline scripts, and Tauri adds the hash of each script of the
+  bundled page to the native policy at build time.
 - The build takes the message format plugin from the locked npm package, so it runs no code from
   the network. Fink loads the same pinned version from a CDN in the translator's browser.
 - No personal data: the choice stays in the browser.

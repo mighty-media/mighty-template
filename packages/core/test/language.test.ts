@@ -144,11 +144,17 @@ describe("the script of a static page", () => {
 describe("the redirect of an address without prefix", () => {
   const script = redirectScript(["en", "de"], "en");
 
-  test("takes a visitor to their language, keeping query and anchor", () => {
-    expect(run(script, { path: "/docs/x", languages: ["de-DE"] }).replaced).toEqual([
-      "/de/docs/x?q=1#top",
-    ]);
-    expect(run(script, { path: "/", languages: ["de"] }).replaced).toEqual(["/de/?q=1#top"]);
+  test("takes the home page to the browser's language, keeping query and anchor", () => {
+    expect(run(script, { path: "/", languages: ["de-DE"] }).replaced).toEqual(["/de/?q=1#top"]);
+  });
+
+  test("takes every address to a chosen language", () => {
+    expect(run(script, { path: "/docs/x", stored: "de" }).replaced).toEqual(["/de/docs/x?q=1#top"]);
+  });
+
+  test("lets a link keep its language when nothing was chosen", () => {
+    expect(run(script, { path: "/docs/x", languages: ["de"] }).replaced).toEqual([]);
+    expect(run(script, { path: "/docs/x", languages: ["de"], stored: "fr" }).replaced).toEqual([]);
   });
 
   test("leaves the base language, a choice of it and prefixed addresses alone", () => {

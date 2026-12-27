@@ -107,10 +107,11 @@ export function languageScript(
 }
 
 /**
- * For pages with one address per language: a visitor of an address without language prefix is
- * taken to theirs. An address with a prefix is never redirected, so that links keep their
- * language, and search engines see every language (they visit with English).
+ * For pages with one address per language: the address decides, and one with a prefix is never
+ * redirected. One without is taken to the chosen language. Without a choice only the home page,
+ * the neutral entry, follows the browser: search engines advise against redirecting on a guess,
+ * and a shared link should open in its own language.
  */
 export function redirectScript(languages: readonly string[], base: string): string {
-  return `(function(){var resolve=${resolveLanguage};var languages=${JSON.stringify(languages)};var base=${JSON.stringify(base)};var path=location.pathname;var first=path.split("/")[1];if(first!==base&&languages.indexOf(first)>=0)return;${READ_CHOICE};var language=resolve(chosen,navigator.languages||[],languages,base);if(language!==base)location.replace("/"+language+path+location.search+location.hash)})()`;
+  return `(function(){var resolve=${resolveLanguage};var languages=${JSON.stringify(languages)};var base=${JSON.stringify(base)};var path=location.pathname;var first=path.split("/")[1];if(first!==base&&languages.indexOf(first)>=0)return;${READ_CHOICE};if(path!=="/"&&languages.indexOf(chosen)<0)return;var language=resolve(chosen,navigator.languages||[],languages,base);if(language!==base)location.replace("/"+language+path+location.search+location.hash)})()`;
 }

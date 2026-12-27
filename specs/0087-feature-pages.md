@@ -30,10 +30,12 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
 8. The template ships one placeholder feature.
 9. Every public page of the website has the same header and footer, laid out like the ones of
    appwrite.io. The header has a features menu with the features by group, docs, changelog,
-   roadmap, search, GitHub and the app. Changelog and roadmap lead to the support portal and are
+   roadmap, GitHub, signing in and the app. The footer has link columns and a bottom bar with the
+   legal links. Changelog and roadmap lead to the support portal and are
    hidden without one.
 10. On narrow screens the header becomes a menu button and the footer columns fold.
-11. The menu, cards and page sections move gently. With "reduce motion" switched on, nothing
+11. The menu, cards and page sections move gently, and on the start page the highlighted features
+    light up one after another while scrolling. With "reduce motion" switched on, nothing
     moves. Without JavaScript all content and links are still there.
 
 ## Design

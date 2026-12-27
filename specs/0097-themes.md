@@ -1,4 +1,5 @@
 ---
+
 issue: 97
 status: draft
 design: https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394
@@ -23,7 +24,7 @@ Numbered acceptance criteria.
 
 1. Website, docs and app offer the same two choices: a colour theme, and light, dark or system.
 2. On wide screens the header shows one dot per colour theme and a light/dark button. One click
-   on either changes the whole page at once, without reloading.
+   on either changes the whole page at once, without reloading. The footer repeats the button.
 3. On narrow screens the light/dark button stays in the header and the dots are in the menu.
 4. The app settings offer system, light and dark and the colour themes by name.
 5. The two choices are independent: changing one keeps the other.
@@ -90,14 +91,14 @@ function executions, no database, no extra downloads.
 
 ## Verification
 
-| Criteria | Test |
-| -------- | ---- |
-| 5, 7, 8  | unit tests of reading and applying in `packages/ui` |
-| 6, 8     | unit test that runs the head script with empty, unknown and blocked storage |
-| 10, 12   | unit test over the theme list: unique ids, contrast of every shade on every background |
-| 1 to 4, 9 | browser tests in app and website: click a dot and the button, compare computed colours, reload, second tab |
-| 11       | browser tests by accessible name and keyboard, existing accessibility check in light and dark for every theme |
-| 13       | the browser tests run without a backend |
+| Criteria  | Test                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| 5, 7, 8   | unit tests of reading and applying in `packages/ui`                                                           |
+| 6, 8      | unit test that runs the head script with empty, unknown and blocked storage                                   |
+| 10, 12    | unit test over the theme list: unique ids, contrast of every shade on every background                        |
+| 1 to 4, 9 | browser tests in app and website: click a dot and the button, compare computed colours, reload, second tab    |
+| 11        | browser tests by accessible name and keyboard, existing accessibility check in light and dark for every theme |
+| 13        | the browser tests run without a backend                                                                       |
 
 A further unit test fails when a component under `apps/*/src` or `packages/ui/src` writes a fixed
 colour instead of a semantic one.

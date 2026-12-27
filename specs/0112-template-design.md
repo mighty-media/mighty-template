@@ -117,13 +117,13 @@ system fonts, so no large font file is shipped.
 
 ## Verification
 
-| Criteria  | Proof                                                                     |
-| --------- | ------------------------------------------------------------------------- |
-| 1, 2      | page list and component list of the file                                       |
-| 3, 9, 10  | export of one screen in each mode, language and width                     |
-| 4 to 8    | export of each screen page                                                |
-| 11, 12    | theme page and preview with reduced motion                                |
-| 13        | click-through of the prototype and of the HTML preview, listed per flow   |
+| Criteria | Proof                                                                   |
+| -------- | ----------------------------------------------------------------------- |
+| 1, 2     | page list and component list of the file                                |
+| 3, 9, 10 | export of one screen in each mode, language and width                   |
+| 4 to 8   | export of each screen page                                              |
+| 11, 12   | theme page and preview with reduced motion                              |
+| 13       | click-through of the prototype and of the HTML preview, listed per flow |
 
 The owner approves with the label `design: approved` on issue #112 (and on #13, #16, #97 and #99,
 whose screens are part of this file).

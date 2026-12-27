@@ -17,7 +17,7 @@ their data instead. Out of scope: paid plans, payments inside the app and compar
 1. Every app has a `/pricing` page, linked as "Pricing" in the website header, the phone menu and
    the footer. It is prerendered, has title, description and canonical URL and is found by the
    site search.
-2. The page reads as one story: "They said nothing is free. They were wrong.", that the service is
+2. The page reads as one story: "They said nothing is free. They were wrong!", that the service is
    free just as eternal life is God's free gift, and the four points free to use, no hidden fees,
    completely open, you are the user and not the product. It names no amount and no currency.
 3. A three-dimensional gift opens on tap or click and shows "Premium". It works with a keyboard.

@@ -11,7 +11,7 @@ design: pending
 
 Visitors, users and contributors find no place that says what the app can do today. Specs record
 changes, not the current state: a later spec can replace parts of an earlier one. Out of scope:
-the pricing, solutions and partners pages and theme switching (their own specs),
+the pricing, solutions and partners pages and the themes (their own specs),
 roadmap (the support portal), changelog (release notes) and comparison pages.
 
 ## Behaviour
@@ -31,7 +31,8 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
 8. The template ships one placeholder feature.
 9. Every public page of the website has the same header and footer, laid out like the ones of
    appwrite.io. The header has a features menu with the features by group, solutions, partners,
-   pricing, docs, changelog, GitHub, the colour and theme switches and the app. The footer has
+   pricing, docs, changelog, GitHub, the light and dark switch and the app. Visitors cannot
+   choose colours or fonts; the developer of the app sets them in one place. The footer has
    link columns, the roadmap among them, and a bottom bar with the legal links. A link to a page
    that does not exist, and changelog and roadmap without a support portal, are not shown.
 10. On narrow screens the header becomes a menu button and the footer columns fold.
@@ -42,8 +43,9 @@ roadmap (the support portal), changelog (release notes) and comparison pages.
 ## Design
 
 [mighty-template · Dev](https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7394):
-components, a desktop flow and a phone flow with their transitions. Light and dark follow the
-variables of the collection "Site".
+components, a desktop flow and a phone flow, and on the page "Prototype" both as clickable
+prototypes. Colours, fonts and light and dark follow variables, so one change reaches every
+component.
 
 ## Algorithm
 

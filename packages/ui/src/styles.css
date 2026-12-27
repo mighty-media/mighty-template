@@ -40,8 +40,9 @@
   --color-input: var(--line);
   --color-ring: var(--brand);
 
-  --radius-sm: calc(var(--radius) - 0.25rem);
-  --radius-md: calc(var(--radius) - 0.125rem);
+  /* A theme may choose square corners: never below zero. */
+  --radius-sm: max(0px, calc(var(--radius) - 0.25rem));
+  --radius-md: max(0px, calc(var(--radius) - 0.125rem));
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 0.25rem);
 
@@ -64,7 +65,6 @@
   --text: #19191c;
   --muted-foreground: #5f5f68;
   --line: #e4e4e8;
-  --hover: color-mix(in srgb, var(--text) 8%, var(--surface));
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
   --radius: 0.5rem;
@@ -81,4 +81,10 @@
   --line: #35353b;
   --destructive: #f2b8b5;
   --destructive-foreground: #19191c;
+}
+
+/* Mixed wherever the colours change, also for a dark part inside a light page. */
+:root,
+.dark {
+  --hover: color-mix(in srgb, var(--text) 8%, var(--surface));
 }

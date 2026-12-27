@@ -40,7 +40,7 @@ HEALTHCHECK CMD ["bun", "-e", "fetch('http://127.0.0.1:3000/app-config.js').then
 CMD ["bun", "server/index.mjs"]
 
 # The website and docs: static files.
-FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8 AS website
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS website
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=website-build /repo/apps/website/dist/client /usr/share/nginx/html
 COPY --chmod=755 deploy/website-config.sh /docker-entrypoint.d/40-app-config.sh

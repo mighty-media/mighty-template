@@ -10,7 +10,7 @@ design: https://cloud.openpencil.dev/documents/17cd272a-d0a2-47c2-914d-18dd77cd7
 ## Problem
 
 An app made from the template has one hard-wired look: changing its colour or font, or dressing it
-up for Christmas or Easter, means editing styles in several places. Light or dark is only reachable
+up for a feast such as Christmas or Easter, means editing styles in several places. Light or dark is only reachable
 in the app settings, and website and docs handle it differently from the app.
 
 Out of scope: letting users pick a colour; a theme editor; switching themes by date; syncing light
@@ -23,12 +23,29 @@ Numbered acceptance criteria.
 
 1. The developer picks the theme of an app in one place. Website, docs and app follow it
    completely: colours, tints, shadows, glows, corner radius, fonts and seasonal decoration. This includes components added later from shadcn/ui and the Fumadocs pages of the docs.
-2. A theme needs one brand colour. Every shade is derived from it, in light, dim and dark.
+2. A theme needs one brand colour. Every shade is derived from it, in light, dim and dark. Text and
+   controls use shades that meet criterion 9; decoration may use the pure colour.
 3. Fonts are part of the theme: one for text and one for large headings, both IBM Plex Sans Hebrew
    unless a theme says otherwise. Fonts are bundled, never loaded from elsewhere.
-4. The template brings a default theme (the app's own colour), Christmas and Easter. Christmas shows the birth of Jesus (stable, star, manger) with falling snow and Luke 2:11. Easter shows the cross, the empty tomb and the risen Jesus with Luke 24:6. The verses are translated like every other text.
+4. The template brings the default theme (the app's own colour) and seven feast themes as
+   add-ons, one for each colour of the rainbow (table below). Each shows a small scene of its feast
+   and its Bible verse, translated like every other text. Christmas shows the birth of Jesus
+   (stable, star, manger) with falling snow, Easter the cross, the empty tomb and the risen Jesus.
+   No feast theme is active unless the developer picks it.
+
+   | Colour     | Theme id    | Feast                         | Verse      |
+   | ---------- | ----------- | ----------------------------- | ---------- |
+   | red        | `pentecost` | Pentecost (Shavuot)           | Acts 2:4   |
+   | orange     | `sukkot`    | Sukkot, feast of booths       | John 7:37  |
+   | yellow     | `easter`    | Easter                        | Luke 24:6  |
+   | green      | `palm`      | Palm Sunday                   | John 12:13 |
+   | light blue | `hanukkah`  | Hanukkah, feast of dedication | John 10:22 |
+   | dark blue  | `christmas` | Christmas                     | Luke 2:11  |
+   | violet     | `passover`  | Passover and the Last Supper  | Luke 22:19 |
+
 5. Adding a theme is one entry in one file, plus one file if it has a new decoration.
-6. Decoration never blocks a click, is hidden from screen readers and stands still when the user
+6. Decoration stays small and calm: it never covers text or controls, never blocks a click,
+   is hidden from screen readers and stands still when the user
    asks for reduced motion.
 7. Users choose light, dim (half dark) or dark in the profile menu at the top right and in the
    settings; signed out, the same menu is there. There is no colour choice for users.
@@ -43,7 +60,7 @@ Numbered acceptance criteria.
 ## Design
 
 Behaviour 1, 4 and 7 is drawn on the page **Themes** of `mighty-template · Dev` (link above): the
-same screen under the three themes in dark and light, the three modes (light, dim, dark), and the Christian scenes with their motion. The
+same screen under the themes in dark and light, the three modes (light, dim, dark), and the Christian scenes with their motion. The
 design follows the split of the code: the variable set `Theme` (one mode per theme: brand, tints,
 fonts, decoration) feeds the set `Site` (Light, Dim, Dark), and all shared components use only those.
 

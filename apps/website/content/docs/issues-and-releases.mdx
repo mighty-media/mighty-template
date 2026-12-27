@@ -26,9 +26,21 @@ and the roadmap are also reconciled every three hours.
 
 ## Milestones are releases
 
+Nobody has to remember the milestone: the workflow **Board** gives one to every issue that has none.
+
+| Issue                                 | Milestone                     |
+| ------------------------------------- | ----------------------------- |
+| a bug, or work that has started       | the next release              |
+| an idea in the backlog                | the last planned release      |
+| merged into `dev`                     | the next release              |
+| open in a version that is already out | the next release              |
+| dropped, or an alarm of the live test | none is set                   |
+
+You can move an open issue to any other milestone, and it stays there. If no release is planned,
+the workflow creates the milestone of the next minor version.
+
 A milestone is named by its version, for example `0.2.0`. Its issues are what the release will
-contain; an idea without a planned release has none. Its description is the story of the release
-for users. What follows a line `---` is left out of the
+contain. Its description is the story of the release for users. What follows a line `---` is left out of the
 release notes. It is not private: anyone who sees the repository can read the whole description.
 
 ![A milestone is planned, its issues reach dev, a release pull request opens, an owner merges it, the release is published and sent to the app stores, and dev is brought level with main](/diagrams/release.svg)

@@ -1,10 +1,12 @@
 /**
- * CI entry of `board.yml`. Needs `REPO` and `GH_TOKEN`.
+ * CI entry of `board.yml`. Needs `REPO` and `GH_TOKEN`. `MERGED_PR` names the pull request of a
+ * run that has no event of its own (see `lib/after-merge.ts`).
  *
  *   bun scripts/board.ts stage   moves status labels after an issue, pull request or release
  *   bun scripts/board.ts sync    mirrors the labels on the project board and the public roadmap
  *   bun scripts/board.ts changelog   adds each GitHub release to the Quackback changelog
  */
+import { type MergedPull, mergedPull } from "./lib/after-merge.ts";
 import { syncChangelog } from "./lib/changelog.ts";
 import { parseSpec } from "./lib/gate.ts";
 import { commandRunner, github } from "./lib/github.ts";
@@ -14,7 +16,8 @@ import { quackback, roadmapSettings, syncRoadmap } from "./lib/roadmap.ts";
 import { applies, type Move, onIssue, onPull, onRelease, referencedIssues } from "./lib/stage.ts";
 import { labelOf } from "./lib/stages.ts";
 
-const { REPO, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA, PROJECT_TOKEN } = process.env;
+const { REPO, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA, MERGED_PR, PROJECT_TOKEN } =
+  process.env;
 if (!REPO) throw new Error("REPO is required");
 const api = github(REPO);
 
@@ -22,13 +25,7 @@ interface Event {
   action: string;
   issue: { number: number; state_reason: string | null; labels: { name: string }[] };
   label?: { name: string };
-  pull_request: {
-    number: number;
-    draft: boolean;
-    merged: boolean;
-    body: string | null;
-    merge_commit_sha: string | null;
-  };
+  pull_request: Omit<MergedPull, "base">;
 }
 
 /** Which specs of a merged pull request are approved. */
@@ -54,6 +51,10 @@ async function moves(): Promise<Move[]> {
     }));
     return onRelease(issues, GITHUB_SHA ?? "");
   }
+  if (MERGED_PR) {
+    const merged = await mergedPull(api, MERGED_PR);
+    return merged ? pullMoves("closed", merged) : [];
+  }
   const event: Event = await Bun.file(GITHUB_EVENT_PATH ?? "").json();
   if (GITHUB_EVENT_NAME === "issues") {
     return onIssue({
@@ -64,7 +65,10 @@ async function moves(): Promise<Move[]> {
       reason: event.issue.state_reason,
     });
   }
-  const pull = event.pull_request;
+  return pullMoves(event.action, event.pull_request);
+}
+
+async function pullMoves(action: string, pull: Event["pull_request"]): Promise<Move[]> {
   const files = (await api.all<{ filename: string }>(`pulls/${pull.number}/files`)).map(
     (file) => file.filename,
   );
@@ -72,7 +76,7 @@ async function moves(): Promise<Move[]> {
     ? await approvedSpecs(files, pull.merge_commit_sha ?? "dev")
     : new Set<number>();
   return onPull({
-    action: event.action,
+    action,
     draft: pull.draft,
     merged: pull.merged,
     body: pull.body ?? "",

@@ -15,6 +15,11 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      pr:
+        # A merge by Actions starts no "pull_request" run, so the auto merge names the pull request.
+        description: Merged pull request whose issues to move
+        type: string
 
 permissions:
   contents: read
@@ -25,6 +30,7 @@ jobs:
   stage:
     if: >-
       github.event_name == 'issues' || github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr != '') ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
@@ -49,6 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          MERGED_PR: ${{ inputs.pr }}
       # The secrets live in an environment of the default branch, so the sync runs there.
       - name: Start the sync
         if: github.event_name != 'issues'
@@ -68,7 +75,7 @@ jobs:
     needs: stage
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.event_name != 'push' &&
-      vars.BOARD_SYNC != 'off'
+      !inputs.pr && vars.BOARD_SYNC != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -102,7 +109,7 @@ jobs:
   changelog:
     if: >-
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      vars.BOARD_SYNC != 'off'
+      !inputs.pr && vars.BOARD_SYNC != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

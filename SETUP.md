@@ -43,6 +43,12 @@ git commit -m "chore: name the app"
 git push
 ```
 
+> **Connect your own domain.** Every address in the template is a placeholder such as
+> `example.com`. Nothing is reachable under it: you have to connect your own domain, Appwrite and,
+> if you use them, the support portal and analytics.
+> [Connect your domain and services](apps/website/content/docs/domains.mdx) lists each address and
+> where to enter it.
+
 ## 4. Set up GitHub
 
 ```bash

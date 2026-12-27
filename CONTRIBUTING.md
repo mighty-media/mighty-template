@@ -4,9 +4,9 @@ Thank you! You can help in several ways, not only with code.
 
 - **Translate:** this is especially valuable, and you need no programming. Translating in the
   browser is planned; until then, tell us your language in the
-  [support portal](https://support.mighty-media.org). The AI reviewers check every translation for
+  [support portal](https://support.example.com). The AI reviewers check every translation for
   meaning and fit, and a person corrects what they flag.
-- **Report a problem or wish:** in the [support portal](https://support.mighty-media.org). That
+- **Report a problem or wish:** in the [support portal](https://support.example.com). That
   is the way in for everyone; GitHub issues are for the team and its agents. Please remove
   personal data from texts and screenshots. Security problems go privately, see
   [SECURITY.md](SECURITY.md).

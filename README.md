@@ -20,7 +20,7 @@
   <a href="SETUP.md"><b>🧰 Set up your app</b></a> ·
   <a href="#-documentation"><b>📚 Documentation</b></a> ·
   <a href="apps/website/content/docs/contributing.mdx"><b>🌍 Translate and help</b></a> ·
-  <a href="https://support.mighty-media.org"><b>💡 Ideas and bugs</b></a> ·
+  <a href="https://support.example.com"><b>💡 Ideas and bugs</b></a> ·
   <a href="../../projects"><b>🚧 What is being built</b></a>
 </p>
 
@@ -40,23 +40,24 @@ It starts from a **template**, so the groundwork is already done:
 
 **You do not need to write code to help, and translators are among the most valuable helpers:**
 every language opens the app to more people. Translating in the browser is planned. Until then, tell
-us in the [support portal](https://support.mighty-media.org) which language you can help with.
+us in the [support portal](https://support.example.com) which language you can help with.
 
 Ideas, bug reports, testing, writing and code are just as welcome: see
 [how to help](apps/website/content/docs/contributing.mdx) 💛
 
 ## 📚 Documentation
 
-| I want to …                      | Read                                                        |
-| -------------------------------- | ----------------------------------------------------------- |
-| 🚀 try it on my computer         | [Introduction](apps/website/content/docs/index.mdx)         |
-| 🧰 start my own app from this    | [Set up your app](SETUP.md)                                 |
-| 🐳 host it on my own server      | [Self-hosting](apps/website/content/docs/self-hosting.mdx)  |
-| 📦 put it online and into stores | [Deployment](apps/website/content/docs/deployment.mdx)      |
-| 🌍 help or translate             | [Help out](apps/website/content/docs/contributing.mdx)      |
-| 🧱 understand how it is built    | [Architecture](apps/website/content/docs/architecture.mdx)  |
-| 🗳️ see how ideas become releases | [Board and roadmap](apps/website/content/docs/planning.mdx) |
-| 🔒 report a security problem     | [Security](SECURITY.md)                                     |
+| I want to …                      | Read                                                          |
+| -------------------------------- | ------------------------------------------------------------- |
+| 🚀 try it on my computer         | [Introduction](apps/website/content/docs/index.mdx)           |
+| 🧰 start my own app from this    | [Set up your app](SETUP.md)                                   |
+| 🔌 connect my domain             | [Domains and services](apps/website/content/docs/domains.mdx) |
+| 🐳 host it on my own server      | [Self-hosting](apps/website/content/docs/self-hosting.mdx)    |
+| 📦 put it online and into stores | [Deployment](apps/website/content/docs/deployment.mdx)        |
+| 🌍 help or translate             | [Help out](apps/website/content/docs/contributing.mdx)        |
+| 🧱 understand how it is built    | [Architecture](apps/website/content/docs/architecture.mdx)    |
+| 🗳️ see how ideas become releases | [Board and roadmap](apps/website/content/docs/planning.mdx)   |
+| 🔒 report a security problem     | [Security](SECURITY.md)                                       |
 
 [All documentation](apps/website/content/docs), and how we work: [VALUES.md](VALUES.md) and
 [AGENTS.md](AGENTS.md).
@@ -84,7 +85,7 @@ flowchart LR
   class main done
 ```
 
-Everyone brings ideas and bugs to the [support portal](https://support.mighty-media.org), votes there
+Everyone brings ideas and bugs to the [support portal](https://support.example.com), votes there
 and follows the roadmap. The team turns what is planned into issues. For those who like to look
 behind the scenes, the [project board](../../projects) moves by itself. AI agents may merge into
 `dev` when every check passes; nothing reaches `main` without a person.

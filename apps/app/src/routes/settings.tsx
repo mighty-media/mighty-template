@@ -32,13 +32,21 @@ const THEME_NAMES: Record<Theme, () => string> = {
   dark: m.theme_dark,
 };
 
-const ACCOUNT_ERRORS: Record<AccountErrorCode, () => string> = {
-  credentials: m.error_credentials,
-  exists: m.error_account_exists,
-  rate_limit: m.error_rate_limit,
-  offline: m.error_offline,
-  unknown: m.error_unknown,
-};
+/** Why the account action failed, in the visitor's language. */
+function accountErrorText(code: AccountErrorCode): string {
+  switch (code) {
+    case "credentials":
+      return m.error_credentials();
+    case "exists":
+      return m.error_account_exists();
+    case "rate_limit":
+      return m.error_rate_limit();
+    case "offline":
+      return m.error_offline();
+    case "unknown":
+      return m.error_unknown();
+  }
+}
 
 function Appearance() {
   const [theme, setTheme] = useState<Theme>(readTheme);
@@ -190,7 +198,7 @@ function AccountSettings() {
       )}
       {error && (
         <p role="alert" className="text-sm text-brand">
-          {ACCOUNT_ERRORS[error]()}
+          {accountErrorText(error)}
         </p>
       )}
     </Card>

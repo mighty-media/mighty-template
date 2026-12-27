@@ -138,8 +138,9 @@ test("search engines find every language at its own address", async ({ request }
   expect(head(docs, "alternate")).toEqual([]);
 
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  expect(sitemap).toContain(`<loc>${app.websiteUrl}/de/</loc>`);
-  expect(sitemap).not.toContain(`<loc>${app.websiteUrl}/de/docs/backend</loc>`);
+  const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, url]) => url);
+  expect(listed).toContain(`${app.websiteUrl}/de/`);
+  expect(listed).not.toContain(`${app.websiteUrl}/de/docs/backend`);
 });
 
 test("search works in every language", async ({ page }) => {

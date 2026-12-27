@@ -7,7 +7,7 @@
  * The copy can also carry two test languages, generated from English.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 /**
  * `en-XA` is much longer than English, `he-XB` is written from right to left in Hebrew letters,
@@ -148,6 +148,9 @@ export function pseudoMessages(english: Messages, language: TestLanguage): Messa
   );
 }
 
+/** A path as project settings write it, with slashes on every system. */
+const settingsPath = (from: string, to: string) => relative(from, to).split(sep).join("/");
+
 /** The settings of the copy that is built, placed in `directory`. */
 export function buildSettings(
   settings: Settings,
@@ -163,9 +166,9 @@ export function buildSettings(
       );
     }
     const file = join(where.root, "node_modules", PLUGIN, "dist/index.js");
-    return relative(where.directory, file).replaceAll("\\", "/");
+    return settingsPath(where.directory, file);
   });
-  const messages = relative(where.directory, join(where.root, "messages")).replaceAll("\\", "/");
+  const messages = settingsPath(where.directory, join(where.root, "messages"));
   return {
     ...settings,
     modules,

@@ -2,6 +2,7 @@
  * The logic of the AI review: what the reviewers are asked, how their answers are read, when Claude
  * is called in and when a change is blocked. No network here, so that all of it is tested.
  */
+import { isDeepStrictEqual } from "node:util";
 import { ACTIONS_BOT, MANIFEST, PROTECTED } from "./automerge.ts";
 
 export type Severity = "blocker" | "major" | "minor" | "note";
@@ -289,13 +290,15 @@ type MessageFile = Readonly<Record<string, unknown>>;
 
 /** The keys whose texts differ between two versions of a message file, the new ones included. */
 export const changedKeys = (before: MessageFile, after: MessageFile): string[] =>
-  Object.keys(after).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+  Object.keys(after).filter((key) => !isDeepStrictEqual(before[key], after[key]));
 
 /** The English text of each key: reviewers cannot judge a translation without it. */
-export const englishSources = (keys: readonly string[], english: MessageFile): string[] =>
-  [...new Set(keys)]
-    .filter((key) => Object.hasOwn(english, key))
-    .map((key) => `${key}: ${JSON.stringify(english[key])}`);
+export function englishSources(keys: readonly string[], english: MessageFile): string[] {
+  const wanted = new Set(keys);
+  return Object.entries(english)
+    .filter(([key]) => wanted.has(key))
+    .map(([key, text]) => `${key}: ${JSON.stringify(text)}`);
+}
 
 /** As many sources as fit into `limit` characters; the diff needs the rest of the room. */
 export function fitSources(sources: readonly string[], limit: number): string[] {

@@ -142,6 +142,12 @@ test("what does not fit and what is not translated is found", async ({ page }) =
     ]),
   );
   expect(await untranslated(page, ["Gone", "Squeezed"])).toEqual(["Incomprehensibilities", "Name"]);
+
+  // As between pieces of code in a table: the pieces are short, the lines of the box are not.
+  await page.setContent(`<div style="white-space:pre"><b>words before</b> a
+b
+c <b>words after</b></div>`);
+  expect(await misfits(page)).toEqual([]);
 });
 
 test("the start and the end of a line swap right to left", async ({ page, context, baseURL }) => {

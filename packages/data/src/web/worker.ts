@@ -2,6 +2,9 @@
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import type { Request, Response } from "./protocol.ts";
 
+/** The files SQLite may hold at once: the database, its journal and temporary files. */
+const STORAGE_SLOTS = 6;
+
 async function open(): Promise<{ db: Database; persistent: boolean }> {
   const sqlite = await sqlite3InitModule();
   let failure: unknown;
@@ -14,6 +17,9 @@ async function open(): Promise<{ db: Database; persistent: boolean }> {
       // it, but its type declarations leave it out.
       const options = { name: "app", forceReinitIfPreviouslyFailed: true };
       const pool = await sqlite.installOpfsSAHPoolVfs(options);
+      // The library creates its slots only when there are none. A first start that was
+      // interrupted leaves too few, and every later one would fail with "SAH pool is full".
+      await pool.reserveMinimumCapacity(STORAGE_SLOTS);
       return { db: new pool.OpfsSAHPoolDb("/app.sqlite"), persistent: true };
     } catch (error) {
       failure = error;

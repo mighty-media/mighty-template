@@ -155,9 +155,10 @@ Code is read far more often than it is written. These principles apply to every 
   Write `Refs #12` for a part of it, which keeps the issue open.
 - Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - AI agents may merge into `dev` when every check passes and the foundation stays as it is. A
-  human merges `.github/`, `scripts/`, `deploy/`, the rules files, check settings, new libraries,
+  human approves `.github/`, `scripts/`, `deploy/`, the rules files, check settings, new libraries,
   new packages, new top-level files, changes to existing migrations, new specs, spec approvals and
-  changes to approved specs, and reviews everything before `main`.
+  changes to approved specs (by merging, or with the label `merge: approved`), and reviews
+  everything before `main`. AI agents never set that label and never merge what waits for a person.
 - Never force push shared branches.
 
 ## Saving tokens

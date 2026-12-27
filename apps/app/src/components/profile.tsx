@@ -51,7 +51,7 @@ export function ProfileSettings() {
         />
         <Button type="submit">Save</Button>
       </form>
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="text-sm text-muted-foreground">
         {isSaved && "Saved"}
       </p>
     </Card>

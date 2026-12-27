@@ -53,7 +53,7 @@ fonts, decoration) feeds the set `Site` (Dark, Light), and all shared components
 2. `app.config.json` names the active theme (`theme`). This is the one variable to change.
 3. At build time the shades for light and dark, the tint and the shadow are computed from the brand
    colour with the contrast rule that `bun run new-app` already uses, and written as CSS
-   variables. Components only use the semantic names (`brand`, `surface`, `font-display` and so on). One mapping in `packages/ui` gives the names that shadcn/ui and Fumadocs expect (`--primary`, `--background`, `--border`, `--ring`, `--radius`, `--color-fd-*` and the rest) the same values, so no component needs adapting. shadcn/ui's `--muted` is a background and its text colour is `--muted-foreground`, so today's `muted` text colour is mapped to the latter.
+   variables. Components only use the semantic names (`brand`, `surface`, `font-display` and so on). Fumadocs' names (`--color-fd-*`) get the same values; the names shadcn components expect are mapped to them in the component spec (issue #102).
 4. A decoration is a small component that is loaded only when the active theme names it, and drawn
    with CSS animations.
 5. Light or dark stays the `dark` class on `<html>`. A small script in `<head>` reads the stored
@@ -95,5 +95,5 @@ elements and stop with reduced motion. No requests, function executions or datab
 | 11       | browser tests by accessible name and keyboard, existing accessibility check in light and dark                    |
 | 12       | the browser tests run without a backend                                                                          |
 
-A unit test checks that every name of the mapping resolves to a theme value. A further unit test fails when a component under `apps/*/src` or `packages/ui/src` writes a fixed
+A further unit test fails when a component under `apps/*/src` or `packages/ui/src` writes a fixed
 colour or font instead of a semantic one.

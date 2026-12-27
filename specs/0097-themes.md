@@ -23,30 +23,34 @@ Numbered acceptance criteria.
 
 1. The developer picks the theme of an app in one place. Website, docs and app follow it
    completely: colours, tints, shadows, glows, corner radius, fonts and seasonal decoration. This includes components added later from shadcn/ui and the Fumadocs pages of the docs.
-2. A theme needs one brand colour. Every shade is derived from it, in light, dim and dark. Text and
+2. A theme may bring one brand colour, else it keeps the app's. Every shade is derived from it, in light, dim and dark. Text and
    controls use shades that meet criterion 9; decoration may use the pure colour.
 3. Fonts are part of the theme: one for text and one for large headings, both IBM Plex Sans Hebrew
    unless a theme says otherwise. Fonts are bundled, never loaded from elsewhere.
-4. The template brings the default theme (the app's own colour) and seven feast themes as
-   add-ons, one for each colour of the rainbow (table below). Each shows a small scene of its feast
-   and its Bible verse, translated like every other text. Christmas shows the birth of Jesus
-   (stable, star, manger) with falling snow, Easter the cross, the empty tomb and the risen Jesus.
-   No feast theme is active unless the developer picks it.
+4. The template brings the default theme (the app's own colour) and ten feast themes as add-ons
+   (table below). Each tells its Bible story in a small scene with a verse and the season it
+   happened in. Seven take a colour of the rainbow, three keep the app's colour. No scene uses
+   snow, which Christmas does not mean everywhere. English shows the verse from the Berean
+   Standard Bible, other languages show the reference only. No feast theme is active unless the
+   developer picks it, and nothing changes by date.
 
-   | Colour     | Theme id    | Feast                         | Verse      |
-   | ---------- | ----------- | ----------------------------- | ---------- |
-   | red        | `pentecost` | Pentecost (Shavuot)           | Acts 2:4   |
-   | orange     | `sukkot`    | Sukkot, feast of booths       | John 7:37  |
-   | yellow     | `easter`    | Easter                        | Luke 24:6  |
-   | green      | `palm`      | Palm Sunday                   | John 12:13 |
-   | light blue | `hanukkah`  | Hanukkah, feast of dedication | John 10:22 |
-   | dark blue  | `christmas` | Christmas                     | Luke 2:11  |
-   | violet     | `passover`  | Passover and the Last Supper  | Luke 22:19 |
+   | Colour     | Theme id    | Feast                         | Story                     | Verse                 |
+   | ---------- | ----------- | ----------------------------- | ------------------------- | --------------------- |
+   | red        | `pentecost` | Pentecost (Shavuot)           | each hears their language | Acts 2:4              |
+   | orange     | `sukkot`    | Sukkot, feast of booths       | booths and living water   | John 7:37             |
+   | yellow     | `easter`    | Easter                        | cross, empty tomb, risen  | Luke 24:6             |
+   | green      | `palm`      | Palm Sunday                   | Jesus on the donkey       | John 12:13            |
+   | light blue | `hanukkah`  | Hanukkah, feast of dedication | Jesus in the temple       | John 10:22            |
+   | dark blue  | `christmas` | Christmas                     | nativity and star         | Luke 2:11             |
+   | violet     | `passover`  | Passover                      | through the sea           | Exodus 14:14          |
+   | app's own  | `purim`     | Purim                         | Esther before the king    | Esther 4:14           |
+   | app's own  | `trumpets`  | Trumpets with Ascension       | trumpets, Jesus taken up  | Psalm 47:5, Acts 1:11 |
+   | app's own  | `atonement` | Day of Atonement, no motion   | the one sacrifice         | Hebrews 9:12          |
 
 5. Adding a theme is one entry in one file, plus one file if it has a new decoration.
 6. Decoration stays small and calm: it never covers text or controls, never blocks a click,
    is hidden from screen readers and stands still when the user
-   asks for reduced motion.
+   asks for reduced motion. Users can hide decorations.
 7. Users choose light, dim (half dark) or dark in the profile menu at the top right and in the
    settings; signed out, the same menu is there. There is no colour choice for users.
 8. Without a choice the mode is light, whatever the system says. A choice survives a reload and
@@ -66,7 +70,7 @@ fonts, decoration) feeds the set `Site` (Light, Dim, Dark), and all shared compo
 
 ## Algorithm
 
-1. `packages/ui/src/themes.ts` lists the themes: id, brand colour, fonts, corner radius and decoration. The default takes the brand colour of `app.config.json`.
+1. `packages/ui/src/themes.ts` lists the themes: id, optional brand colour, fonts, corner radius and decoration. The default takes the brand colour of `app.config.json`.
 2. `app.config.json` names the active theme (`theme`). This is the one variable to change.
 3. At build time the shades for light, dim and dark, the tint and the shadow are computed from the brand
    colour with the contrast rule that `bun run new-app` already uses, and written as CSS
@@ -91,8 +95,8 @@ then imports it), the mode functions, the switch and the decorations. `apps/app`
 
 ## Security
 
-The stored mode is untrusted: only `light`, `dim` and `dark` are accepted, so nothing
-from storage reaches CSS or HTML. The theme comes from constants in the repository. No personal
+The stored choices are untrusted: only `light`, `dim` and `dark` are accepted as mode and
+only a fixed value hides decorations, so nothing from storage reaches CSS or HTML. The theme comes from constants in the repository. No personal
 data, nothing is sent or logged.
 
 ## Performance
@@ -108,7 +112,7 @@ elements and stop with reduced motion. No requests, function executions or datab
 | 1, 4     | browser tests of app and website built with each theme: computed colours and fonts, decoration present or absent |
 | 2, 9     | unit test over every theme: derived shades meet the contrast rule on every background                            |
 | 3, 5, 10 | unit tests over the theme list: unique ids, bundled fonts, unknown name is an error                              |
-| 6        | browser test with reduced motion, and a click through the decoration                                             |
+| 6        | browser test with reduced motion, hidden decorations and a click through them                                    |
 | 7, 8     | unit tests of reading and applying and of the head script; browser tests with reload and a second tab            |
 | 11       | browser tests by accessible name and keyboard, existing accessibility check in light, dim and dark               |
 | 12       | the browser tests run without a backend                                                                          |

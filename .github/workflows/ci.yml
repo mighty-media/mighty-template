@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Runs of main and dev are grouped by commit: GitHub drops a waiting run when another one joins
+  # its group, and main needs the deployment of dev's newest commit (job from-dev).
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   # A newer commit replaces an older run of a pull request; runs on main and dev always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -335,3 +337,16 @@ jobs:
       - name: Every check passed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+  # main requires this deployment, and only the branch dev may deploy to the environment
+  # "from-dev": GitHub refuses it to a job of any other branch. A required check alone is not
+  # enough, because it counts the newest result of a commit, from any pull request or run.
+  from-dev:
+    name: from dev
+    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    environment: from-dev
+    steps:
+      - run: echo "This commit is on dev."

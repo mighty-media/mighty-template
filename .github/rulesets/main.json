@@ -28,6 +28,12 @@
       }
     },
     {
+      "type": "required_deployments",
+      "parameters": {
+        "required_deployment_environments": ["from-dev"]
+      }
+    },
+    {
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,

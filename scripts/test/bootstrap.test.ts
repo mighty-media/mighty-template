@@ -72,7 +72,11 @@ function fake({
       return { secrets: synced ? [{ name: "SYNC_KEY" }] : [] };
     }
     if (path.endsWith("deployment-branch-policies")) {
-      return { branch_policies: existing ? [{ name: "dev" }, { name: "main" }] : [] };
+      const policies = [
+        { id: 1, name: "dev" },
+        { id: 2, name: "main" },
+      ];
+      return { branch_policies: existing ? policies : [] };
     }
     if (path.endsWith("/rulesets")) return existing ? [{ id: 4, name: "dev" }] : [];
     return {};
@@ -117,6 +121,18 @@ describe("bootstrap", () => {
     const restriction = writes.find((write) => write.call === "graphql")?.body;
     expect(JSON.stringify(restriction)).toContain("COLLABORATORS_ONLY");
     expect(restriction?.variables).toEqual({ id: "R_1" });
+  });
+
+  test("leaves each environment to its one branch", async () => {
+    const { api, writes } = fake({ existing: true });
+    await bootstrap(api, rulesets, fakeKeys().keys);
+    // This repository allows dev and main everywhere.
+    expect(writes.map((write) => write.call).filter((call) => call.startsWith("DELETE"))).toEqual(
+      ENVIRONMENTS.map(({ name, branch }) => {
+        const other = branch === "dev" ? 2 : 1;
+        return `DELETE environments/${name}/deployment-branch-policies/${other}`;
+      }),
+    );
   });
 
   test("makes the key that brings releases back into dev, once", async () => {

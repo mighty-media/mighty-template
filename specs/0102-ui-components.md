@@ -85,10 +85,10 @@ executions.
 
 ## Verification
 
-| Criteria | Test                                                                                          |
-| -------- | --------------------------------------------------------------------------------------------- |
-| 1        | existing browser tests of app and website, and the accessibility check in light and dark      |
-| 2, 5, 6  | unit test over imports and `components.json`                                                  |
-| 3        | unit test that every shadcn variable is defined from a theme value; browser test on colours   |
-| 4        | accessibility check and keyboard browser test for each component as it is added               |
-| 7        | the browser tests run without a backend; app builds for web and native                        |
+| Criteria | Test                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------- |
+| 1        | existing browser tests of app and website, and the accessibility check in light and dark    |
+| 2, 5, 6  | unit test over imports and `components.json`                                                |
+| 3        | unit test that every shadcn variable is defined from a theme value; browser test on colours |
+| 4        | accessibility check and keyboard browser test for each component as it is added             |
+| 7        | the browser tests run without a backend; app builds for web and native                      |

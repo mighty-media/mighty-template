@@ -1,6 +1,7 @@
 /**
  * What the release build needs beyond Tauri: one naming scheme for the downloads, and the
- * descriptions of the Flatpak and the Snap, which are made from the Debian package (specs/0012).
+ * descriptions of the Flatpak and the Snap, which are made from the Debian package, and of the
+ * store listings (specs/0012).
  */
 
 export interface App {
@@ -132,4 +133,120 @@ export function snap(app: App) {
   };
   const icon = `\${SNAP}/usr/share/icons/hicolor/128x128/apps/${app.slug}.png`;
   return { snapcraft, desktop: desktopEntry(app, icon) };
+}
+
+/** What a store says about the app, taken from the repository and `app.config.json`. */
+export interface Listing {
+  /** Who publishes: `bundle.publisher` of Tauri, or the owner of the repository. */
+  readonly publisher: string;
+  /** One line about the app. */
+  readonly summary: string;
+  /** SPDX name. */
+  readonly license: string;
+  readonly website: string;
+  /** Address of the repository. */
+  readonly source: string;
+}
+
+/** `<hash>  <name>` per line, as `sha256sum` writes it. */
+export const checksums = (text: string): Map<string, string> =>
+  new Map(
+    [...text.matchAll(/^([0-9a-f]{64}) [ *](.+)$/gm)].map(([, hash, name]) => [
+      name as string,
+      hash as string,
+    ]),
+  );
+
+/** The Windows processors that have an installer, as `specs/0012` lists them. */
+const WINDOWS_ARCHES = ["x64", "x86", "arm64"] as const;
+const WINGET_SCHEMA = "1.10.0";
+
+/** A part of a winget identifier: no spaces, dots or path characters, at most 32 of them. */
+const idPart = (text: string) => text.replace(/[\s.\\/:*?"<>|]/g, "").slice(0, 32);
+
+/**
+ * The text of the three files of a winget package, for the released installers. JSON is valid YAML.
+ * Each file starts with the address of its schema: `winget validate` fails on a warning without it.
+ */
+export function winget(app: App, listing: Listing, sums: ReadonlyMap<string, string>) {
+  const id = `${idPart(listing.publisher)}.${idPart(app.slug)}`;
+  const installers = WINDOWS_ARCHES.map((arch) => {
+    const file = assetName(app, "windows", arch, "setup.exe");
+    const sha = sums.get(file);
+    if (!sha) throw new Error(`The release has no checksum for ${file}`);
+    return {
+      Architecture: arch,
+      InstallerUrl: `${listing.source}/releases/download/v${app.version}/${file}`,
+      InstallerSha256: sha.toUpperCase(),
+    };
+  });
+  const manifest = (type: "version" | "installer" | "defaultLocale", fields: object) => {
+    const content = {
+      PackageIdentifier: id,
+      PackageVersion: app.version,
+      ...fields,
+      ManifestType: type,
+      ManifestVersion: WINGET_SCHEMA,
+    };
+    const schema = `https://aka.ms/winget-manifest.${type}.${WINGET_SCHEMA}.schema.json`;
+    return `# yaml-language-server: $schema=${schema}\n${JSON.stringify(content, null, 2)}\n`;
+  };
+  return {
+    id,
+    files: {
+      [`${id}.yaml`]: manifest("version", { DefaultLocale: "en-US" }),
+      // Tauri's installer is per user and registers itself under the product name.
+      [`${id}.installer.yaml`]: manifest("installer", {
+        InstallerType: "nullsoft",
+        Scope: "user",
+        ProductCode: app.name,
+        Installers: installers,
+      }),
+      [`${id}.locale.en-US.yaml`]: manifest("defaultLocale", {
+        PackageLocale: "en-US",
+        Publisher: listing.publisher,
+        PackageName: app.name,
+        License: listing.license,
+        ShortDescription: listing.summary.slice(0, 256),
+        PackageUrl: listing.website,
+      }),
+    },
+  };
+}
+
+/** F-Droid shows at most this many characters of a summary. */
+const SUMMARY_LENGTH = 80;
+
+/**
+ * The settings of `fdroidserver` and the text of the listing. The index is signed with the Android
+ * key; its password comes from the environment, never from a file.
+ */
+export function fdroid(app: App, listing: Listing, pages: string) {
+  const url = `${pages.replace(/\/+$/, "")}/fdroid/repo`;
+  const password = { env: "KEYSTORE_PASSWORD" };
+  return {
+    url,
+    files: {
+      "config.yml": {
+        repo_url: url,
+        repo_name: app.name,
+        repo_description: listing.summary,
+        repo_icon: "icon.png",
+        // Only the newest version: the release it comes from has one.
+        archive_older: 0,
+        repo_keyalias: "upload",
+        keystore: "upload.jks",
+        keystorepass: password,
+        keypass: password,
+      },
+      [`metadata/${app.id}.yml`]: {
+        Name: app.name,
+        Summary: listing.summary.slice(0, SUMMARY_LENGTH),
+        Description: listing.summary,
+        License: listing.license,
+        WebSite: listing.website,
+        SourceCode: listing.source,
+      },
+    },
+  };
 }

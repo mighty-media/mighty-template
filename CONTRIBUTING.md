@@ -70,6 +70,8 @@ choose **Unstack** in the stack menu at the top of the pull request.
 - **What a release does:** a tag and notes on GitHub (the story, what is new and what is fixed),
   an entry in the portal's changelog made from them, and the `app`, `website` and `setup` images
   with the version and `latest` on the GitHub container registry.
+- **Stores:** the published release then goes to every store that is switched on
+  ([stores](apps/website/content/docs/native.mdx#-stores)).
 - **After the release:** the workflow closes the milestone. Set the next version only when its
   milestone is complete: a new version that reaches `main` is released at once.
 
@@ -99,9 +101,11 @@ version before you merge `dev` into `main` for a release.
 
 A review bot such as Sourcery only comments. The AI review blocks what it can verify in the diff
 and leaves the rest to a person. Two free models, Groq and one on OpenRouter, read every pull request
-and talk it over when one wants to block. Claude reads one only when it goes into `main`, changes a
+and talk it over when one wants to block; Cloudflare steps in for one that is silent. A
+change passes only with two verdicts. Claude reads one only when it goes into `main`, changes a
 [protected file](#protected-files), the server, data access, permissions, privacy, a package
-manifest or a lockfile, or when the free models disagree or one does not answer; then Claude decides.
+manifest or a lockfile, or when the free models disagree or fewer than two answered; then Claude
+decides.
 A maintainer can overrule the review with the label `override: ai-review`, which counts for the
 version they saw: after a new push it has to be added again.
 
@@ -120,5 +124,8 @@ Only a person merges changes to [the foundation](AGENTS.md#the-foundation-is-fix
 - `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`, `biome.json` and `deny.toml`,
 - new libraries, new packages and files outside the known folders,
 - changes to existing migrations, because the database history only grows.
+
+A person also merges every new [spec](specs/README.md), every approval and every change to an
+approved spec, because merging a spec approves it.
 
 Changed tests and new migrations are listed in the release pull request for a closer look.

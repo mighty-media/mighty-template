@@ -1,0 +1,4 @@
+# Samsung's plugin, for the Galaxy Store job only: fastlane loads every plugin its Gemfile names.
+eval_gemfile "../Gemfile"
+
+gem "fastlane-plugin-galaxystore", "1.0.0"

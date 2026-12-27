@@ -16,7 +16,8 @@ issue ─▶ problem and behaviour ─▶ design ─▶ algorithm and abstractio
    issue label `status: design`). The owner approves with the issue label `design: approved`.
 4. **Algorithm and abstraction.** Fill the remaining sections, including security and performance
    (**Architecture**). Set `status: approved` and have the pull request reviewed. Reviewers
-   challenge the approach here, while it is cheap. Merged, the issue is **Ready**.
+   challenge the approach here, while it is cheap. A person merges it, because that approves the
+   spec; auto merge leaves new and approved specs alone. Merged, the issue is **Ready**.
 5. **Implementation.** A `feat:` pull request that says `Spec: specs/NNNN-short-name.md`. The
    `gate` check refuses it unless that spec is already on the base branch with
    `status: approved`, and, for visible changes, the issue carries `design: approved`.

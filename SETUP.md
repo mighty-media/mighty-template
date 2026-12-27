@@ -12,7 +12,8 @@ money, it says so.
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](apps/website/content/docs/self-hosting.mdx)).
 - For the AI review: free [Groq](https://console.groq.com/keys) and
-  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally Claude.
+  [OpenRouter](https://openrouter.ai/settings/keys) keys; optionally, as a reserve, a
+  [Cloudflare Workers AI](https://dash.cloudflare.com/profile/api-tokens) key, and Claude.
 
 ## 1. Make your copy
 
@@ -98,24 +99,35 @@ the website. Choose the branch `dev` for the test project and `main` for the oth
 
 ## 7. Tell GitHub where everything is
 
-In your repository: **Settings → Environments**.
+**Reviewer keys** go to your organisation: **Settings → Secrets and variables → Actions → New
+organization secret**. Under **Repository access** choose **Selected repositories** and pick this
+one. Set `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally
+`CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN` (run
+`claude setup-token`) or `ANTHROPIC_API_KEY`.
+
+A workflow on any branch of a selected repository can read these keys, so everyone who may push
+there can. To keep them to `main`, or if the repository belongs to a person or is private on the
+free plan, add them to the environment `ai` instead. A key there takes precedence over the
+organisation's.
+
+Everything else goes to your repository: **Settings → Environments**.
 
 | Environment   | Add                                                                                                                                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `development` | variables `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `DEV_APP_URL`, `DEV_WEBSITE_URL` of the test project; secret `APPWRITE_API_KEY`                                                                     |
-| `ai`          | secrets `GROQ_API_KEY` and `OPENROUTER_API_KEY`; optionally `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`                                                                   |
 | `roadmap`     | secret `PROJECT_TOKEN` for the board; for the support portal variables `QUACKBACK_URL`, `QUACKBACK_BOARD` and secret `QUACKBACK_API_KEY`: see [Board and roadmap](apps/website/content/docs/planning.mdx) |
 
-Groq and a free model on OpenRouter review every pull request, and Claude reads only the ones they
-may not settle alone ([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
+Groq and a free model on OpenRouter review every pull request, Cloudflare steps in when
+one of them is silent, and Claude reads only the ones they may not settle alone
+([how](apps/website/content/docs/pull-requests.mdx#the-ai-review)). OpenRouter's
 free models need no credits (about 50 requests a day). If a review says `OpenRouter answered 404`,
 allow free models that may train on your inputs under
 [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy); for a public repository
 that is fine.
 
-After adding a reviewer key or the support portal, run `bun run bootstrap` again: the branch rules
-then require the AI review, and GitHub issues close to the public, so that users write to the
-portal.
+A change passes the AI review only with two verdicts, so set up at least two reviewers. After
+adding their keys or the support portal, run `bun run bootstrap` again: the branch rules then require
+the AI review, and GitHub issues close to the public, so that users write to the portal.
 
 ## 8. Check that it works
 
@@ -146,4 +158,5 @@ More in [specs/README.md](specs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Not included yet
 
-App store uploads, translations and analytics are planned; see the issues of the template.
+Translations and analytics are planned; see the issues of the template. Sending releases to app
+stores is [described here](apps/website/content/docs/native.mdx).

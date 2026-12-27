@@ -7,6 +7,11 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 14 }
     target-branch: dev
+  - package-ecosystem: bundler
+    directories: [/.github/stores, /.github/stores/galaxy]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 14 }
+    target-branch: dev
   - package-ecosystem: cargo
     directories: [/apps/app/src-tauri, /functions/api]
     schedule: { interval: weekly }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  blockedMeanwhile,
   consensus,
   decide,
   discussionPrompt,
@@ -126,11 +127,14 @@ describe("free reviewers first, Claude when needed", () => {
     expect(escalation({ ...harmless, free: both })).toEqual([]);
   });
 
-  test("calls Claude for a disagreement, a missing answer or a missing reviewer", () => {
+  test("calls Claude for a disagreement or too few verdicts", () => {
     expect(escalation({ ...harmless, free: split })).toEqual(["the free reviewers disagree"]);
-    const half = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
-    expect(escalation({ ...harmless, free: half })).toEqual(["OpenRouter did not answer"]);
-    expect(escalation({ ...harmless, free: [] })).toEqual(["there are not two free reviewers"]);
+    const missing: Review = { reviewer: "Groq", verdict: null };
+    const few = ["there are not two free verdicts"];
+    expect(escalation({ ...harmless, free: [missing, agreed[1] as Review] })).toEqual(few);
+    expect(escalation({ ...harmless, free: [] })).toEqual(few);
+    // A silent one is no reason once two others answered.
+    expect(escalation({ ...harmless, free: [missing, ...agreed] })).toEqual([]);
     expect(escalation({ ...harmless, always: true })).toEqual(["`REVIEW_CLAUDE` is `always`"]);
   });
 
@@ -195,6 +199,35 @@ describe("free reviewers first, Claude when needed", () => {
     expect(comment.indexOf("### Claude")).toBeLessThan(comment.indexOf("### Groq"));
   });
 
+  test("passes only with two verdicts", () => {
+    const one = [agreed[0] as Review, { reviewer: "OpenRouter", verdict: null }];
+    expect(decide(one, undefined, false)).toBe("none");
+    expect(decide(one, silent, false)).toBe("none");
+    expect(decide(one, claude("PASS"), false)).toBe("pass");
+    expect(decide([], claude("PASS"), true)).toBe("none");
+    // Where only one reviewer is set up at all, too.
+    expect(decide([agreed[0] as Review], undefined, false)).toBe("none");
+    // One verdict is enough to block.
+    expect(decide([], claude("BLOCK"), true)).toBe("block");
+    expect(decide([free("Groq", "BLOCK")], undefined, false)).toBe("block");
+  });
+
+  test("lets no late pass hide a block", () => {
+    const status = (id: number, state: string, context = "ai-consensus") => ({
+      id,
+      state,
+      context,
+    });
+    const blocked = [status(2, "failure"), status(1, "success")];
+    expect(blockedMeanwhile([], blocked)).toBe(true);
+    expect(blockedMeanwhile([status(1, "success")], blocked)).toBe(true);
+    // A block that was there at the start is what this run may replace.
+    expect(blockedMeanwhile(blocked, blocked)).toBe(false);
+    // Also one that a later success already covers, such as this run's own; only the reviewers'.
+    expect(blockedMeanwhile([], [status(3, "success"), status(2, "failure")])).toBe(true);
+    expect(blockedMeanwhile([], [status(4, "failure", "gate"), status(3, "error")])).toBe(false);
+  });
+
   test("shows Claude the opinions, when there are any", () => {
     const pull = { title: "t", body: "b", base: "dev", diff: "the diff", omitted: [] };
     const prompt = judgePrompt(pull, split);
@@ -205,7 +238,8 @@ describe("free reviewers first, Claude when needed", () => {
   });
 
   test("uses only free models, the configured ones first", () => {
-    expect(freeModels()).toHaveLength(2);
+    // One busy or closed provider must not silence the reviewer.
+    expect(new Set(freeModels().map((model) => model.split("/")[0])).size).toBe(3);
     expect(freeModels("").every((model) => model.endsWith(":free"))).toBe(true);
     expect(freeModels(" a/b:free , c/d , e/f:free")).toEqual(["a/b:free", "e/f:free"]);
     expect(freeModels("c/d")).toEqual([]);
@@ -232,10 +266,29 @@ describe("a service that refuses", () => {
     );
   });
 
+  test("reads the words of Cloudflare errors", () => {
+    const cloudflare = JSON.stringify({ success: false, errors: [{ message: "No neurons left" }] });
+    expect(failure("Cloudflare", 429, cloudflare)).toBe("Cloudflare answered 429: No neurons left");
+  });
+
+  test("names the provider behind OpenRouter and what it said", () => {
+    const body = JSON.stringify({
+      error: {
+        message: "Provider returned error",
+        metadata: { provider_name: "Nvidia", raw: "Not found for account user_abc123def" },
+      },
+    });
+    expect(failure("OpenRouter", 404, body)).toBe(
+      "OpenRouter answered 404: Provider returned error: Nvidia: Not found for account …",
+    );
+  });
+
   test("keeps the reason short, and does without one", () => {
     expect(failure("Groq", 429, answer("x\n".repeat(500))).length).toBeLessThan(350);
     expect(failure("Groq", 502, "<html>Bad gateway</html>")).toBe("Groq answered 502");
     expect(failure("Groq", 500, "null")).toBe("Groq answered 500");
+    const nested = JSON.stringify({ error: { message: { code: 1 } } });
+    expect(failure("Groq", 400, nested)).toBe("Groq answered 400");
   });
 });
 

@@ -16,6 +16,7 @@ describe("scope", () => {
         "scripts/test/board.test.ts",
         ".github/workflows/sync.yml",
         ".github/rulesets/main-owners.json",
+        ".github/stores/Gemfile.lock",
         "scripts/sync.ts",
         "scripts/lib/sync.ts",
       ]),

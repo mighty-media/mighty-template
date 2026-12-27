@@ -69,12 +69,118 @@ base64 -w0 upload.jks    # on a Mac: base64 -i upload.jks
 ```
 
 In the repository under **Settings → Environments → production**, add the secrets
-`ANDROID_KEYSTORE` (the base64 text) and `ANDROID_KEYSTORE_PASSWORD`.
+`ANDROID_KEYSTORE` (the base64 text) and `ANDROID_KEYSTORE_PASSWORD`. Without them a release has
+no Android files, and its notes do not offer any.
 
 ## 🏪 Stores
 
-`apps/app/fastlane` uploads builds that Tauri produced. See the `Fastfile` for the variables it
-needs. Keys and certificates never go into the repository.
+Once a release is public, the workflow **Stores** sends it to every store that is switched on. A
+store is on when its secret is in the environment `production`; all others only say in the run
+what is missing. A failed store leaves the release public: use **Re-run failed jobs**. For a store
+you switched on later, start **Actions → Stores → Run workflow** with the newest version. Older
+versions are refused, so that a store never goes back. Sending twice changes nothing.
+
+Set these two once, before the first secret:
+
+- **Settings → Environments → production → Deployment branches and tags**: allow `main` only, so
+  that no other branch can use the secrets.
+- **Settings → General → Releases → Enable release immutability**: nobody can then swap a file of a
+  published release before it goes to a store.
+
+`apps/app/fastlane` can also upload a build from your own computer; see the `Fastfile`. Keys and
+certificates never go into the repository.
+
+| Store                  | Costs       | Add to switch it on                                  | Once by hand                        |
+| ---------------------- | ----------- | ---------------------------------------------------- | ----------------------------------- |
+| Own F-Droid repository | free        | the Android key, GitHub Pages                        | nothing                             |
+| Obtainium              | free        | nothing                                              | nothing                             |
+| Snap Store             | free        | `SNAPCRAFT_STORE_CREDENTIALS`                        | account, register the name          |
+| winget (Windows)       | free        | `WINGET_TOKEN`                                       | sign Microsoft's agreement          |
+| Samsung Galaxy Store   | free        | `GALAXY_STORE_ACCESS_TOKEN` and two more, see below  | seller account, first version       |
+| Google Play            | 25 USD once | `PLAY_SERVICE_ACCOUNT`                               | account, create the app, first file |
+
+Only the F-Droid repository is tried in pull requests, with a throwaway key; the winget manifest is
+checked there too. **The uploads to Snap Store, winget, Galaxy Store and Google Play are untested
+until they have worked once with a real account.** A store reviews each app and each new name.
+
+### F-Droid and Obtainium
+
+For Android phones without Google (GrapheneOS, LineageOS, CalyxOS, /e/OS) and everyone who prefers
+free app stores.
+
+1. Set the Android key as described above.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. After the next release, `https://<owner>.github.io/<repo>/fdroid/repo/` shows a link and a QR
+   code that add the repository to F-Droid, Droid-ify or Neo Store. Put that link on your website.
+
+With [Obtainium](https://github.com/ImranR98/Obtainium) no setup is needed: add the address of the
+GitHub repository there, and it follows the releases.
+
+The repository takes over GitHub Pages: do not use Pages for anything else. It holds the newest
+version only. Pages serves about 100 GB a month; a domain of your own keeps the address stable if
+the repository has to move.
+
+### Snap Store
+
+1. Create an account at [snapcraft.io](https://snapcraft.io) and register the name:
+   `snapcraft register <slug>` (the `slug` in `app.config.json`).
+2. `snapcraft export-login --snaps=<slug> --acls package_access,package_push,package_update,package_release login.txt`
+3. Add the content of `login.txt` as the secret `SNAPCRAFT_STORE_CREDENTIALS`, then delete the file.
+
+### winget
+
+1. Use a GitHub account made only for publishing. Under **Settings → Developer settings → Personal
+   access tokens → Tokens (classic)** make a token with the scope `public_repo` and an expiry date.
+2. Add it as the secret `WINGET_TOKEN`.
+3. The first release opens a pull request at
+   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). A bot asks you to accept
+   Microsoft's contributor agreement with a comment; do that once. Microsoft checks and merges it.
+
+The package is named `<publisher>.<slug>`. The publisher is `bundle.publisher` in
+`tauri.conf.json`, else the repository's owner.
+
+### Samsung Galaxy Store
+
+1. Make a seller account at [seller.samsungapps.com](https://seller.samsungapps.com) and publish the
+   first version there by hand.
+2. **Assistance → API Service**: create a service account with the scope `publishing` and an access
+   token.
+3. Add the secrets `GALAXY_STORE_SERVICE_ACCOUNT_ID` and `GALAXY_STORE_ACCESS_TOKEN`, and the
+   variable `GALAXY_STORE_CONTENT_ID` (the app's 12-digit number) under **Variables**.
+
+### Google Play
+
+1. Make a developer account (25 USD once), create the app and upload the first `aab` by hand. New
+   personal accounts need 12 testers for 14 days before they may publish to everyone.
+2. In the Google Cloud console create a service account with a JSON key and enable the **Google Play
+   Android Developer API**. Invite its email address in the Play console under **Users and
+   permissions** with the right to release.
+3. Add the JSON as the secret `PLAY_SERVICE_ACCOUNT`.
+
+Uploads go to the `internal` test track. Set the variable `PLAY_TRACK` to `production` when you want
+them to reach everyone; while the app has never been published, set `PLAY_RELEASE_STATUS` to
+`draft`.
+
+### Not served
+
+As of December 2026:
+
+- **F-Droid's own catalogue** builds from source. Submit the app once with a merge request to
+  [fdroiddata](https://gitlab.com/fdroid/fdroiddata); afterwards it can follow the tags.
+- **IzzyOnDroid** does not accept apps with AI-written code.
+- **Flathub** wants the use of AI disclosed and a person to submit.
+- **Apple** (iPhone, iPad, Mac App Store) costs 99 USD a year. Later it needs signed builds in
+  `apps.yml` and one more job in `stores.yml`; `apps/app/fastlane` has the TestFlight lane.
+- **Microsoft Store** needs an MSIX package or a paid certificate, **Huawei AppGallery** has no
+  official upload tool, **Amazon** only serves Fire devices, **AUR** takes no new accounts, and
+  **Accrescent** takes no new developers.
+
+### Android developers must be verified from 2027
+
+Certified Android phones (those with Google) will ask for extra steps before they install an app
+of a developer Google has not verified, first for apps from the large stores, later for F-Droid and
+Obtainium too. Verification costs 25 USD once; a Google Play developer account covers it. Phones
+without Google are not affected.
 
 ## 🔔 Notifications
 

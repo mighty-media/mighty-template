@@ -29,6 +29,9 @@ interface Options {
   latest?: string;
   draft?: boolean;
   closed?: boolean;
+  /** The notes and the files of the draft. */
+  notes?: string;
+  files?: string[];
 }
 
 function fake({
@@ -40,6 +43,8 @@ function fake({
   latest,
   draft = false,
   closed = false,
+  notes = "",
+  files = [],
 }: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
   const answer = (path: string): Answer => {
@@ -47,8 +52,10 @@ function fake({
     const missing = { code: 1, out: "", err: broken ? "HTTP 500" : "HTTP 404" };
     if (path.includes("releases/tags/")) return released ? ok({}) : missing;
     if (path.includes("releases/latest")) return latest ? ok({ tag_name: latest }) : missing;
-    if (path.includes("/releases?"))
-      return ok(draft ? [{ id: 7, tag_name: "v0.2.0", draft: true }] : []);
+    if (path.includes("/releases?")) {
+      const assets = files.map((name) => ({ name }));
+      return ok(draft ? [{ id: 7, tag_name: "v0.2.0", draft: true, body: notes, assets }] : []);
+    }
     if (path.includes("/milestones?")) {
       const state = closed ? "closed" : "open";
       return ok([{ number: 4, title: "0.2.0", state, open_issues: open, description: story }]);
@@ -164,6 +171,19 @@ describe("release", () => {
     await publishRelease(unfinished.api, "0.2.0");
     expect(unfinished.writes).toHaveLength(1);
     await expect(publishRelease(fake().api, "0.2.0")).rejects.toThrow("no draft");
+  });
+
+  test("offers an Android app only when the published release holds one", async () => {
+    const notes = releaseNotes(facts([issue("Dark mode")]));
+    const published = async (files: string[]) => {
+      const { api, writes } = fake({ draft: true, notes, files });
+      await publishRelease(api, "0.2.0");
+      return writes[0]?.body.body ?? notes;
+    };
+    expect(await published(["app-0.2.0-android-universal.apk"])).toBe(notes);
+    const without = await published(["app-0.2.0-windows-x64-setup.exe", "SHA256SUMS"]);
+    expect(without).toContain("Apps for Linux, Windows and macOS are under **Assets** below.");
+    expect(without).not.toContain("Android");
   });
 
   test("writes the notes itself without a milestone", async () => {

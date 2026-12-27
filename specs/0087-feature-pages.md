@@ -47,6 +47,17 @@ components, a desktop flow and a phone flow, and on the page "Prototype" both as
 prototypes. Colours, fonts and light and dark follow variables, so one change reaches every
 component.
 
+The design uses the names the code will use:
+
+| Design                    | Code                                                  |
+| ------------------------- | ----------------------------------------------------- |
+| `Button` and its variants | `Button` of `@repo/ui` (primary, secondary, ghost)    |
+| `Icon/<name>`             | `Icon<Name>` of `@tabler/icons-react`                 |
+| `Feature card`            | `Card` of `@repo/ui` with an icon, a title and a link |
+| `Page`, `Surface`         | `surface`, `raised`                                   |
+| `Ink`, `Mute`, `Line`     | `text`, `muted`, `line`                               |
+| `Brand`, `OnBrand`        | `brand`, `on-brand`; `Tint` and `Shadow` are new      |
+
 ## Algorithm
 
 At build time the website reads `apps/website/content/features/*.mdx` as a second Fumadocs

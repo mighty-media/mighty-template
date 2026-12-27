@@ -1,0 +1,10 @@
+flowchart TB
+  accTitle: Design first
+  accDescr: A wish is written down as behaviour and drawn in OpenPencil. The owner approves the design, the spec is completed and approved, then it is built, compared with the design and reviewed.
+  wish(Idea or wish):::person --> behaviour(Behaviour written down):::agent
+  behaviour --> draw(Drawn in OpenPencil):::agent
+  draw --> approve(Owner approves<br/>the design):::person
+  approve --> spec(Spec completed<br/>and approved):::person
+  spec --> build(Built with the<br/>shared components):::agent
+  build --> compare(Tested, reviewed and<br/>compared with the design):::review
+  approve -. changes wanted .-> draw

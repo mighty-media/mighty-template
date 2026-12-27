@@ -1,0 +1,83 @@
+---
+title: Design first
+description: How a screen goes from an idea to code, and how the design file is built.
+---
+
+Everything people see is designed before it is built. That way the owner decides on pictures, not on
+finished code.
+
+![A wish is written down as behaviour, drawn in OpenPencil, approved by the owner, completed to a spec, built with the shared components and compared with the design](/diagrams/design.svg)
+
+1. Write down what it should do, with its empty, loading, error and offline cases
+   ([specs](https://github.com/mighty-media/mighty-template/tree/dev/specs)).
+2. Draw it in [OpenPencil](https://openpencil.dev), in the document `<App> · Dev`. The issue gets the
+   label `status: design`.
+3. The owner looks and approves with the label `design: approved`.
+4. Complete the spec; a person approves it.
+5. Build what was approved, and compare the result with the design.
+
+## 🗂️ The design file
+
+| Page | Holds |
+| --- | --- |
+| 00 Start here | what is where, how to change something, the state of each screen |
+| 01 Foundations | variables, type, spacing, radius, shadows, motion, icons |
+| 02 Components | every component with all its states |
+| 03 Patterns | header, footer, sign-in card, forms, empty, loading, error |
+| 10 Website | every website page |
+| 11 Docs | the docs layout and one page of each kind |
+| 20 Sign in | every way to sign in and every account flow |
+| 21 App | every app screen |
+| 22 Overlays and states | dialogs, sheets, menus, toasts, banners |
+| 30 Languages | screens in every test language, right to left included |
+| 31 Themes and feasts | the default theme and the feast themes in light, dim and dark |
+| 32 Sizes | phone, tablet and desktop widths |
+| 90 Prototype | clickable flows, built from instances only |
+
+## 🧱 Built in layers
+
+Each layer uses only the ones before it.
+
+1. **Variables.** No layer holds a fixed colour, font or visible text.
+
+   | Collection | Modes | Holds |
+   | --- | --- | --- |
+   | `Theme` | default and the feasts | brand colour, tint, fonts, radius, decoration |
+   | `Site` | Light, Dim, Dark | surfaces, lines, text, shadows |
+   | `Language` | English, German, Hebrew, Arabic, Japanese | every visible string, the text font |
+   | `Screen` | Phone, Tablet, Desktop | page padding, gaps, heading sizes |
+
+2. **Components.** Named like the code: shadcn/ui names for the basic parts, Tabler names for icons.
+   States are variants. Anything used twice is a component, and components nest.
+3. **Patterns.** Components combined into the parts many screens share.
+4. **Screens.** Instances only. Other modes and languages are copies with other variable modes.
+5. **Prototype.** Instances only.
+
+## ✅ Before asking for approval
+
+- Right to left: the flow direction is set on the screen, direction arrows flip, logos do not.
+- Longer German text and Japanese text wrap; nothing is cut off, also at 320 px.
+- Light is the default; dim and dark are checked.
+- Every control does something in the prototype, or is listed as not clickable with the reason.
+- Motion explains a change, is short and stops with reduced motion.
+- Sample data only: `example.com` addresses, no real people, keys or domains.
+
+## 🤖 Working in OpenPencil
+
+For people and AI agents.
+
+- The design tools only work while the document is open in a browser tab.
+- Save a named version before a larger change, and let only one person or agent change a file at a
+  time.
+- The preview runs behaviours (menus, tabs, dialogs) only on **instances**, not on main components.
+- There are no links between frames: tabs, menus and dialogs switch content.
+- Text inside an instance is set as a property of the instance; nested layers need **exposed**.
+- After switching a variable mode, look at the sizes: the layout may not be calculated again.
+
+## 🛠️ From design to code
+
+The export of OpenPencil (design to code) is a first draft only. Replace it with the components of
+`@repo/ui`, use the semantic tokens and check accessibility, performance and security. A fixed
+colour or font in the result is a mistake.
+
+_This page was written with AI help._

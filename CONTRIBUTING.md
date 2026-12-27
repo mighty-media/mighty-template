@@ -27,7 +27,7 @@ A _spec_ is the written plan of a feature; _CI_ are the automatic checks.
 
 1. Pick an issue. Missing one? Suggest it in the portal; the team opens issues.
 2. For a feature, [think first](specs/README.md): behaviour, then design, then architecture, then
-   code.
+   code. Anything visible follows [design first](apps/website/content/docs/design.mdx).
 3. Branch from `dev` and keep the change small.
 4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
 5. Update what [belongs together](TOGETHER.md) with your change.
@@ -68,6 +68,8 @@ Never turn pull requests into a stack when GitHub offers it: the release pull re
 `dev`, so a stacked change would be judged by the rules of `main` and merged there. If it happened,
 choose **Unstack** in the stack menu at the top of the pull request.
 
+- **Read the [app map](apps/website/content/docs/app-map.mdx)** before you merge a release, and
+  correct what is no longer true.
 - **Every release has a milestone**, named by its version `x.y.z`. Its issues are its scope. An
   idea without a planned release has no milestone.
 - **The story of a release** is the milestone's description: a few friendly paragraphs for users,

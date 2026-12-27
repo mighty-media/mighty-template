@@ -62,7 +62,7 @@ function Background() {
   return null;
 }
 
-const link = "flex items-center gap-2 rounded-lg px-3 py-2 text-muted hover:text-text";
+const link = "flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground hover:text-text";
 
 function Layout() {
   return (
@@ -81,7 +81,7 @@ function Layout() {
       <main>
         <Outlet />
       </main>
-      <footer className="flex gap-4 border-t border-line pt-3 text-sm text-muted">
+      <footer className="flex gap-4 border-t border-line pt-3 text-sm text-muted-foreground">
         <Link to="/legal/privacy">Privacy</Link>
         <Link to="/legal/imprint">Imprint</Link>
       </footer>

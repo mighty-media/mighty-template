@@ -6,7 +6,9 @@ export const Route = createFileRoute("/legal/privacy")({
   component: () => (
     <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-semibold">Privacy</h1>
-      <p className="text-muted">Template. Complete it and have it checked before you publish.</p>
+      <p className="text-muted-foreground">
+        Template. Complete it and have it checked before you publish.
+      </p>
       <p>Controller: {"{{name, address, contact}}"}</p>
       <p>Stored on your device: your profile, its history and your settings.</p>
       <p>Stored on our server after sign-in: email address and your profile. Purpose: sync.</p>

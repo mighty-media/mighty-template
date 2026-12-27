@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "new-york",
+  "style": "base-nova",
   "rsc": false,
   "tsx": true,
   "tailwind": {
@@ -10,5 +10,10 @@
     "cssVariables": true
   },
   "iconLibrary": "tabler",
-  "aliases": { "components": "src/components", "ui": "src/components", "utils": "src/utils" }
+  "aliases": {
+    "components": "@repo/ui/components",
+    "ui": "@repo/ui/components",
+    "lib": "@repo/ui/lib",
+    "utils": "@repo/ui/lib/utils"
+  }
 }

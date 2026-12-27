@@ -1,0 +1,80 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Glob } from "bun";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Button, Card, cn, Input } from "../src/index.tsx";
+
+const root = join(import.meta.dir, "../../..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+const files = (pattern: string) =>
+  [...new Glob(pattern).scanSync(root)].filter((path) => !path.includes("node_modules"));
+
+/** Radix is a second library of the same kind; the icons of other sets look different. */
+const FORBIDDEN =
+  /["'](?:radix-ui|@radix-ui\/|lucide|react-icons|@heroicons\/|@phosphor-icons\/|@fortawesome\/)/;
+
+describe("one library for components and one for icons", () => {
+  test("no source or manifest names Radix or another icon set", () => {
+    const paths = ["apps", "packages"].flatMap((folder) => [
+      ...files(`${folder}/*/src/**/*.{ts,tsx,css}`),
+      ...files(`${folder}/*/package.json`),
+    ]);
+    expect(paths.length).toBeGreaterThan(10);
+    expect(paths.filter((path) => FORBIDDEN.test(read(path)))).toEqual([]);
+  });
+
+  test("shadcn adds Base UI components with Tabler icons", () => {
+    const config = JSON.parse(read("packages/ui/components.json"));
+    expect(config.style).toStartWith("base-");
+    expect(config.iconLibrary).toBe("tabler");
+  });
+});
+
+describe("theme names", () => {
+  const names = [
+    "background",
+    "foreground",
+    "card",
+    "card-foreground",
+    "popover",
+    "popover-foreground",
+    "primary",
+    "primary-foreground",
+    "secondary",
+    "secondary-foreground",
+    "muted",
+    "muted-foreground",
+    "accent",
+    "accent-foreground",
+    "destructive",
+    "destructive-foreground",
+    "border",
+    "input",
+    "ring",
+  ];
+
+  test("every colour shadcn uses comes from a theme value", () => {
+    const css = read("packages/ui/src/styles.css");
+    const missing = names.filter((name) => !css.includes(`--color-${name}: var(--`));
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("shared components", () => {
+  test("a button does not submit a form unless asked to", () => {
+    expect(renderToStaticMarkup(<Button>Go</Button>)).toContain('type="button"');
+    expect(renderToStaticMarkup(<Button type="submit">Go</Button>)).toContain('type="submit"');
+  });
+
+  test("a caller's class wins over the default", () => {
+    expect(cn("px-4 text-sm", "px-2")).toBe("text-sm px-2");
+    const card = renderToStaticMarkup(<Card className="p-2" />);
+    expect(card).toContain("p-2");
+    expect(card).not.toContain("p-5");
+  });
+
+  test("an input keeps its attributes", () => {
+    expect(renderToStaticMarkup(<Input type="email" required />)).toContain('type="email"');
+  });
+});

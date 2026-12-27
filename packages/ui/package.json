@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./components/*": "./src/components/*.tsx",
+    "./lib/*": "./src/lib/*.ts",
     "./theme": "./src/theme.ts",
     "./fonts": "./src/fonts.ts",
     "./styles.css": "./src/styles.css"
@@ -12,12 +14,18 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@base-ui/react": "1.10.0",
     "@fontsource/ibm-plex-sans": "6.0.0",
     "@fontsource/ibm-plex-sans-hebrew": "6.0.0",
-    "react": "19.3.1"
+    "@tabler/icons-react": "3.62.0",
+    "class-variance-authority": "0.7.1",
+    "react": "19.3.1",
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "@types/react": "19.3.4"
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react-dom": "19.3.1"
   }
 }

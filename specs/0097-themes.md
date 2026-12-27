@@ -26,8 +26,7 @@ Numbered acceptance criteria.
 2. A theme needs one brand colour. Every shade is derived from it, in light and in dark.
 3. Fonts are part of the theme: one for text and one for large headings, both IBM Plex Sans Hebrew
    unless a theme says otherwise. Fonts are bundled, never loaded from elsewhere.
-4. The template brings a default theme (the app's own colour), Christmas with falling snow and
-   Easter with hopping eggs.
+4. The template brings a default theme (the app's own colour), Christmas and Easter. Christmas shows the birth of Jesus (stable, star, manger) with falling snow and Luke 2:11. Easter shows the cross, the empty tomb and the risen Jesus with Luke 24:6. The verses are translated like every other text.
 5. Adding a theme is one entry in one file, plus one file if it has a new decoration.
 6. Decoration never blocks a click, is hidden from screen readers and stands still when the user
    asks for reduced motion.
@@ -44,7 +43,7 @@ Numbered acceptance criteria.
 ## Design
 
 Behaviour 1, 4 and 7 is drawn on the page **Themes** of `mighty-template · Dev` (link above): the
-same screen under the three themes in dark and light, and the decorations with their motion. The
+same screen under the three themes in dark and light, and the Christian scenes with their motion. The
 design follows the split of the code: the variable set `Theme` (one mode per theme: brand, tints,
 fonts, decoration) feeds the set `Site` (Dark, Light), and all shared components use only those.
 
@@ -84,7 +83,7 @@ data, nothing is sent or logged.
 ## Performance
 
 A theme costs nothing while running: its variables are computed at build time and add well under
-1 KB. Decorations load only when used, animate `transform` only, use a fixed small number of
+1 KB. Decorations load only when used, animate `transform` and `opacity` only, use a fixed small number of
 elements and stop with reduced motion. No requests, function executions or database use.
 
 ## Verification

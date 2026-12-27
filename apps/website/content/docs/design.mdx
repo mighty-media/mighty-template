@@ -16,6 +16,11 @@ finished code.
 4. Complete the spec; a person approves it.
 5. Build what was approved, and compare the result with the design.
 
+An approval counts for what was looked at. Save that state as a named version in OpenPencil (Version
+history) and write its name into the spec. Whoever changes an approved screen later removes
+`design: approved` and asks again: the check only sees the label, so this rule is the author's to
+keep.
+
 ## 🗂️ The design file
 
 | Page | Holds |
@@ -30,7 +35,7 @@ finished code.
 | 21 App | every app screen |
 | 22 Overlays and states | dialogs, sheets, menus, toasts, banners |
 | 30 Languages | screens in every test language, right to left included |
-| 31 Themes and feasts | the default theme and the feast themes in light, dim and dark |
+| 31 Themes and feasts | the accent colours and the Bible moments in light, dim and dark |
 | 32 Sizes | phone, tablet and desktop widths |
 | 90 Prototype | clickable flows, built from instances only |
 
@@ -38,25 +43,30 @@ finished code.
 
 Each layer uses only the ones before it.
 
-1. **Variables.** No layer holds a fixed colour, font or visible text.
+1. **Variables.** Colours, corners, spacing and the strings of the main screens come from
+   variables, so a frame changes look and language by switching a mode.
 
    | Collection | Modes | Holds |
    | --- | --- | --- |
-   | `Theme` | default and the feasts | brand colour, tint, fonts, radius, decoration |
-   | `Site` | Light, Dim, Dark | surfaces, lines, text, shadows |
-   | `Language` | English, German, Hebrew, Arabic, Japanese | every visible string, the text font |
-   | `Screen` | Phone, Tablet, Desktop | page padding, gaps, heading sizes |
+   | `Accent` | Default and the seven feast colours | brand colour and tint |
+   | `Color mode` | Light, Dim, Dark | surfaces, lines, text, brand on each surface |
+   | `Layout` | one | corner radii and spacing steps |
+   | `Language` | English, German, Hebrew, Arabic, Japanese | visible strings |
+   | `Context` | Default, Brand, OnBrand, Mute, OnDanger, Danger | the colour of an icon where it sits |
 
 2. **Components.** Named like the code: shadcn/ui names for the basic parts, Tabler names for icons.
    States are variants. Anything used twice is a component, and components nest.
 3. **Patterns.** Components combined into the parts many screens share.
-4. **Screens.** Instances only. Other modes and languages are copies with other variable modes.
+4. **Screens.** Built from components. Other modes and languages are copies with other variable modes.
 5. **Prototype.** Instances only.
 
 ## ✅ Before asking for approval
 
-- Right to left: the flow direction is set on the screen, direction arrows flip, logos do not.
-- Longer German text and Japanese text wrap; nothing is cut off, also at 320 px.
+- Right to left: the flow direction is set on the screen and direction arrows flip. Logos, clocks
+  and media controls keep their direction.
+- Longer German text and Japanese text wrap; nothing is cut off, also at 320 px or at 200 % text
+  size.
+- Every field has a visible label.
 - Light is the default; dim and dark are checked.
 - Every control does something in the prototype, or is listed as not clickable with the reason.
 - Motion explains a change, is short and stops with reduced motion.
@@ -71,7 +81,10 @@ For people and AI agents.
   time.
 - The preview runs behaviours (menus, tabs, dialogs) only on **instances**, not on main components.
 - There are no links between frames: tabs, menus and dialogs switch content.
-- Text inside an instance is set as a property of the instance; nested layers need **exposed**.
+- Text inside an instance is set as a property of the instance; nested layers need **exposed**. To
+  switch its language, bind the nested text layer to a `Language` variable.
+- Hebrew shows as empty boxes with every font tried: check right to left with Arabic, and Hebrew in
+  the built app.
 - After switching a variable mode, look at the sizes: the layout may not be calculated again.
 
 ## 🛠️ From design to code

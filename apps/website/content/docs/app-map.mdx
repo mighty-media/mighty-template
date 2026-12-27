@@ -30,6 +30,8 @@ of it. Then find your task here.
 
 ## 📱 The app today
 
+Paths in this table are relative to `apps/app/src/`.
+
 | Address | What it shows | File |
 | --- | --- | --- |
 | `/` | the start page | `routes/index.tsx` |
@@ -69,6 +71,7 @@ Apps import from packages, packages never import from apps, and features never i
 
 ## 📌 Keeping this map true
 
-The `gate` check asks for this page when a page of the app or website, what a package exports or a
-database table changes. A person reads it before each release. If you find it wrong, fix it in the same
+The `gate` check asks for this page when a page of the app or website, the main entry file of a
+package or a database table changes. A new export in a `package.json` is up to the author and the
+reviewer. A person reads it before each release. If you find it wrong, fix it in the same
 pull request.

@@ -1,4 +1,5 @@
 ---
+
 issue: 119
 status: approved
 design: none
@@ -10,17 +11,17 @@ design: none
 
 People and AI agents find the same facts in several places, and the copies drift apart:
 
-| Fact                              | Written today in                                                                   |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| Setting up a new app              | `SETUP.md`, `new-app.mdx`, README                                                  |
+| Fact                              | Written today in                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Setting up a new app              | `SETUP.md`, `new-app.mdx`, README                                                                                         |
 | Branches, merging and releases    | `CONTRIBUTING.md`, `pull-requests.mdx`, `how-a-change-happens.mdx`, `planning.mdx`, `deployment.mdx`, README, `AGENTS.md` |
-| Which checks run                  | `CONTRIBUTING.md`, `pull-requests.mdx`                                             |
-| AI review                         | `CONTRIBUTING.md`, `pull-requests.mdx`, `automation.mdx`, `SETUP.md`               |
-| Protected files                   | `CONTRIBUTING.md`, `pull-requests.mdx`, `AGENTS.md`                                |
-| Stages of an issue and milestones | `planning.mdx`, `issues-and-releases.mdx`, `specs/README.md`, `CONTRIBUTING.md`    |
-| Translating and helping           | README, `CONTRIBUTING.md`, `contributing.mdx`                                      |
-| Appwrite Sites, keys and deploy   | `SETUP.md`, `backend.mdx`, `deployment.mdx`, `self-hosting.mdx`                    |
-| Rules for code and security       | `AGENTS.md`, `.github/review/rules.md`                                             |
+| Which checks run                  | `CONTRIBUTING.md`, `pull-requests.mdx`                                                                                    |
+| AI review                         | `CONTRIBUTING.md`, `pull-requests.mdx`, `automation.mdx`, `SETUP.md`                                                      |
+| Protected files                   | `CONTRIBUTING.md`, `pull-requests.mdx`, `AGENTS.md`                                                                       |
+| Stages of an issue and milestones | `planning.mdx`, `issues-and-releases.mdx`, `specs/README.md`, `CONTRIBUTING.md`                                           |
+| Translating and helping           | README, `CONTRIBUTING.md`, `contributing.mdx`                                                                             |
+| Appwrite Sites, keys and deploy   | `SETUP.md`, `backend.mdx`, `deployment.mdx`, `self-hosting.mdx`                                                           |
+| Rules for code and security       | `AGENTS.md`, `.github/review/rules.md`                                                                                    |
 
 The docs are one flat list of pages. They are a weak start for the apps made from the template,
 which need documentation for the people who use the app as well as for those who build it.
@@ -33,13 +34,13 @@ Out of scope: the look of the docs (#112), versioned docs (#15), translated docs
 1. `AGENTS.md` says that every fact, rule and instruction has one home, names the homes and asks
    to link instead of copying:
 
-   | What                                   | Home                                  |
-   | -------------------------------------- | ------------------------------------- |
-   | Rules for agents and people, commands  | `AGENTS.md`                           |
-   | How things work and how to do them     | the docs, `apps/website/content/docs` |
-   | What a change decided, and why         | its spec in `specs/`                  |
-   | Values                                 | `VALUES.md`                           |
-   | What is planned                        | GitHub issues and milestones          |
+   | What                                  | Home                                  |
+   | ------------------------------------- | ------------------------------------- |
+   | Rules for agents and people, commands | `AGENTS.md`                           |
+   | How things work and how to do them    | the docs, `apps/website/content/docs` |
+   | What a change decided, and why        | its spec in `specs/`                  |
+   | Values                                | `VALUES.md`                           |
+   | What is planned                       | GitHub issues and milestones          |
 
 2. The only Markdown files outside the docs, `specs/`, `.github/` and tool folders are
    `README.md`, `AGENTS.md`, `CLAUDE.md` and `VALUES.md`. A unit test fails for any other one.
@@ -47,13 +48,13 @@ Out of scope: the look of the docs (#112), versioned docs (#15), translated docs
    removed. Scripts, workflow messages and links point to the pages.
 4. Files GitHub looks for stay where GitHub finds them:
 
-   | File                      | Why it stays                                              | Content                |
-   | ------------------------- | --------------------------------------------------------- | ---------------------- |
+   | File                      | Why it stays                                              | Content                                        |
+   | ------------------------- | --------------------------------------------------------- | ---------------------------------------------- |
    | `README.md`               | The front page of the repository                          | What it is and where to read on, no procedures |
-   | `.github/CONTRIBUTING.md` | GitHub links it on new issues and pull requests           | Links only             |
-   | `.github/SECURITY.md`     | GitHub shows its text under Security; the docs link to it | How to report          |
-   | `LICENSE`                 | GitHub and package tools read it in the root              | The licence            |
-   | `AGENTS.md`, `CLAUDE.md`  | Agents read them in the root; `CLAUDE.md` only imports    | Rules                  |
+   | `.github/CONTRIBUTING.md` | GitHub links it on new issues and pull requests           | Links only                                     |
+   | `.github/SECURITY.md`     | GitHub shows its text under Security; the docs link to it | How to report                                  |
+   | `LICENSE`                 | GitHub and package tools read it in the root              | The licence                                    |
+   | `AGENTS.md`, `CLAUDE.md`  | Agents read them in the root; `CLAUDE.md` only imports    | Rules                                          |
 
 5. `gate` reads the list of what belongs together from its docs page. Without that page it reads
    `TOGETHER.md` until the next release; when the base branch has neither, it refuses.
@@ -65,13 +66,13 @@ Out of scope: the look of the docs (#112), versioned docs (#15), translated docs
    product docs, with `{{placeholders}}` that `git grep "{{"` lists. **Build** is for developers,
    in groups, in the manner of appwrite.io/docs:
 
-   | Group      | Pages                                                                          |
-   | ---------- | ------------------------------------------------------------------------------ |
-   | Start      | Overview with cards, Quick start, Create your app, Your first feature, Domains |
-   | Build      | Architecture, Data and sync, Backend, Native apps                              |
-   | Run        | Deployment, Self-hosting, Releases, Stores                                     |
+   | Group      | Pages                                                                                  |
+   | ---------- | -------------------------------------------------------------------------------------- |
+   | Start      | Overview with cards, Quick start, Create your app, Your first feature, Domains         |
+   | Build      | Architecture, Data and sync, Backend, Native apps                                      |
+   | Run        | Deployment, Self-hosting, Releases, Stores                                             |
    | Contribute | Help out, Translate, How a change happens, Pull requests, Specs, What belongs together |
-   | Project    | Board and roadmap, AI and automation, Privacy, Licence of contributions        |
+   | Project    | Board and roadmap, AI and automation, Privacy, Licence of contributions                |
 
 9. A larger topic is a folder with the same order: **Overview, Quick start, Guides, Reference**.
    Every page has a title, one sentence on what it is for, numbered steps where something is done,

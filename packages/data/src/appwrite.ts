@@ -11,14 +11,19 @@ const ACCOUNT_ERRORS: Record<string, AccountErrorCode> = {
   general_rate_limit_exceeded: "rate_limit",
 };
 
+/**
+ * What `fetch` says when the server cannot be reached: Chromium, Firefox, Safari and the server
+ * runtimes each use their own words. Any other TypeError is a fault, not a bad connection.
+ */
+const UNREACHABLE = /^(failed to fetch|networkerror|load failed|fetch failed)/i;
+
 async function translated<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {
     const known = error instanceof AppwriteException ? ACCOUNT_ERRORS[error.type] : undefined;
-    // `fetch` fails with a TypeError when the server cannot be reached.
-    const code = known ?? (error instanceof TypeError ? "offline" : "unknown");
-    throw new AccountError(code, { cause: error });
+    const offline = error instanceof TypeError && UNREACHABLE.test(error.message);
+    throw new AccountError(known ?? (offline ? "offline" : "unknown"), { cause: error });
   }
 }
 

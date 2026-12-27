@@ -1,6 +1,5 @@
 import { DirectionProvider, LanguagePicker } from "@repo/ui";
 import { fontPreloadsFor } from "@repo/ui/fonts";
-import { readLanguage, saveLanguage } from "@repo/ui/language";
 import { themeScript } from "@repo/ui/theme";
 import { IconHome, IconSettings } from "@tabler/icons-react";
 import {
@@ -14,7 +13,13 @@ import {
 import { type ReactNode, useEffect } from "react";
 import { config } from "../lib/config";
 import { useBackgroundSync } from "../lib/hooks";
-import { changeLanguage, LANGUAGE_SCRIPT, useTextReady, useUnlocalizedPage } from "../lib/language";
+import {
+  changeLanguage,
+  LANGUAGE_SCRIPT,
+  restoreChoice,
+  useTextReady,
+  useUnlocalizedPage,
+} from "../lib/language";
 import { m } from "../paraglide/messages";
 import { getLocale, getTextDirection, locales } from "../paraglide/runtime";
 import styles from "../styles.css?url";
@@ -67,9 +72,7 @@ function Document({ children }: { children: ReactNode }) {
 function Background() {
   useBackgroundSync();
   useEffect(() => {
-    // Safari keeps a cookie that a script wrote for a week only, so it is written again.
-    const chosen = readLanguage();
-    if (chosen) saveLanguage(chosen);
+    restoreChoice();
     // Not in development, where cached files would hide changes. Not in Tauri, which is local.
     if (import.meta.env.PROD && location.protocol.startsWith("http")) {
       void navigator.serviceWorker?.register("/sw.js");

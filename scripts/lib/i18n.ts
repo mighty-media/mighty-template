@@ -52,6 +52,32 @@ const patterns = (message: Message): string[] =>
 const placeholders = (message: Message) =>
   new Set(patterns(message).flatMap((text) => [...text.matchAll(PLACEHOLDER)].map((m) => m[1])));
 
+/** The markup of a text, such as a link, in the order it stands. */
+const markup = (text: string) =>
+  [...text.matchAll(PLACEHOLDER)]
+    .map((found) => found[1] as string)
+    .filter((name) => /^[#/]/.test(name));
+
+/** Which tags a text has and how often, whatever their place in the sentence. */
+const shape = (text: string) => markup(text).sort().join(" ");
+
+/** Whether each tag closes the one opened last: a page draws a link only then. */
+function wellNested(text: string): boolean {
+  const open: string[] = [];
+  for (const tag of markup(text)) {
+    if (tag.endsWith("/")) continue;
+    if (tag.startsWith("#")) open.push(tag.slice(1));
+    else if (open.pop() !== tag.slice(1)) return false;
+  }
+  return open.length === 0;
+}
+
+/** Whether a text of the translation has the tags of one of the English texts, in a valid order. */
+function tagsFit(message: Message, source: Message): boolean {
+  const shapes = new Set(patterns(source).map(shape));
+  return patterns(message).every((text) => wellNested(text) && shapes.has(shape(text)));
+}
+
 /**
  * What a translation must not do: invent keys, change the placeholders, leave a text empty or
  * reorder what is read. A translator cannot break a page or move a link this way. A missing key is
@@ -69,9 +95,12 @@ export function checkMessages(all: Record<string, Messages>, base: string): stri
       }
       const expected = [...placeholders(source)].sort().join(" ");
       const found = [...placeholders(message)].sort().join(" ");
-      return expected === found
+      if (expected !== found) {
+        return [`${locale}: "${key}" needs the placeholders "${expected}", not "${found}"`];
+      }
+      return tagsFit(message, source)
         ? []
-        : [`${locale}: "${key}" needs the placeholders "${expected}", not "${found}"`];
+        : [`${locale}: "${key}" needs the tags of the English text, opened and closed in order`];
     }),
   );
 }

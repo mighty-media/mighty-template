@@ -163,6 +163,14 @@ test("the app speaks the browser's language", async ({ browser, baseURL }) => {
   await context.close();
 });
 
+test("a choice wins although its cookie is gone", async ({ page }) => {
+  // Safari drops a cookie that a script wrote after a week, and keeps local storage.
+  await page.addInitScript(() => localStorage.setItem("lang", "de"));
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+});
+
 test("a chosen language stays, also offline", async ({ page, context }) => {
   await open(page, "/settings");
   await page.getByRole("combobox").selectOption("de");

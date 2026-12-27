@@ -11,7 +11,7 @@ import {
   resolveLanguage,
   UNLOCALIZED_ATTRIBUTE,
 } from "@repo/core";
-import { saveLanguage } from "@repo/ui/language";
+import { readLanguage, saveLanguage } from "@repo/ui/language";
 import { useHydrated, useRouter } from "@tanstack/react-router";
 import {
   baseLocale,
@@ -48,6 +48,31 @@ export const LANGUAGE_SCRIPT = languageScript(
 
 export function changeLanguage(language: string): void {
   saveLanguage(language);
+  location.reload();
+}
+
+/** Set once per tab, so that a server that never sees the cookie cannot cause a loop. */
+const RELOADED = "lang-reloaded";
+
+/**
+ * Writes the saved choice again on every start, because Safari keeps a cookie that a script wrote
+ * for a week only. If the cookie was gone, the server has rendered the browser's language: the
+ * page is loaded once more, now with the choice.
+ */
+export function restoreChoice(): void {
+  const chosen = readLanguage();
+  if (!chosen) return;
+  saveLanguage(chosen);
+  const rendered = document.documentElement.lang;
+  if (!isLocale(chosen) || chosen === rendered) return;
+  // Without the cookie the server would render the same again.
+  if (readCookie(document.cookie, LANGUAGE_KEY) !== chosen) return;
+  try {
+    if (sessionStorage.getItem(RELOADED)) return;
+    sessionStorage.setItem(RELOADED, "yes");
+  } catch {
+    return;
+  }
   location.reload();
 }
 

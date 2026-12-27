@@ -68,14 +68,21 @@ describe("appwrite backend", () => {
     });
   });
 
-  test("says offline when the server cannot be reached", async () => {
+  // The words of Chromium, Firefox, Safari and the server runtimes.
+  test.each([
+    ["Failed to fetch", "offline"],
+    ["NetworkError when attempting to fetch resource.", "offline"],
+    ["Load failed", "offline"],
+    ["fetch failed", "offline"],
+    ["Cannot read properties of undefined", "unknown"],
+  ])("says offline only when the server cannot be reached: %s", async (message, code) => {
     globalThis.fetch = (async () => {
-      throw new TypeError("fetch failed");
+      throw new TypeError(message);
     }) as unknown as typeof fetch;
     const failure = await backend()
       .account.signOut()
       .catch((error) => error);
     expect(failure).toBeInstanceOf(AccountError);
-    expect(failure.code).toBe("offline");
+    expect(failure.code).toBe(code);
   });
 });

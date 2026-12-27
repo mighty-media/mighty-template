@@ -54,6 +54,16 @@ describe("what a translation must not do", () => {
     ]);
   });
 
+  test("includes tags that are doubled or closed before they open", () => {
+    const de = { link: "Siehe {/link}hier{#link}" };
+    const he = { link: "{#link}a{/link} {#link}b{/link}" };
+    const order = "needs the tags of the English text, opened and closed in order";
+    expect(checkMessages({ en: english, de, he }, "en")).toEqual([
+      `de: "link" ${order}`,
+      `he: "link" ${order}`,
+    ]);
+  });
+
   test("includes reordering what is read, but not the marks of right-to-left texts", () => {
     const de = { greeting: "\u202E{name} ollaH", title: "\u200F\u2067Titel\u2069" };
     expect(checkMessages({ en: english, de }, "en")).toEqual([
@@ -71,6 +81,14 @@ describe("what a translation must not do", () => {
     expect(checkMessages({ en: { files: plural }, de: { files: translated } }, "en")).toEqual([]);
     expect(checkMessages({ en: { a: "\\{x\\}" }, de: { a: "\\{y\\}" } }, "en")).toEqual([]);
   });
+});
+
+test("a message file that cannot be read stops the build", () => {
+  const broken = mkdtempSync(join(tmpdir(), "i18n-"));
+  mkdirSync(join(broken, "messages"));
+  writeFileSync(join(broken, "messages/en.json"), "{");
+  expect(() => loadMessages(broken, ["en"])).toThrow(SyntaxError);
+  rmSync(broken, { recursive: true });
 });
 
 describe("test languages", () => {

@@ -282,12 +282,39 @@ export function fitDiff(diff: string, limit: number): { text: string; omitted: s
   return { text, omitted };
 }
 
+/** A message file of another language than English, whose source the reviewers need. */
+export const isTranslation = (file: string) => /^messages\/(?!en\.json$)[^/]+\.json$/.test(file);
+
+type MessageFile = Readonly<Record<string, unknown>>;
+
+/** The keys whose texts differ between two versions of a message file, the new ones included. */
+export const changedKeys = (before: MessageFile, after: MessageFile): string[] =>
+  Object.keys(after).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+
+/** The English text of each key: reviewers cannot judge a translation without it. */
+export const englishSources = (keys: readonly string[], english: MessageFile): string[] =>
+  [...new Set(keys)]
+    .filter((key) => Object.hasOwn(english, key))
+    .map((key) => `${key}: ${JSON.stringify(english[key])}`);
+
+/** As many sources as fit into `limit` characters; the diff needs the rest of the room. */
+export function fitSources(sources: readonly string[], limit: number): string[] {
+  let used = 0;
+  const end = sources.findIndex((source) => {
+    used += source.length + 1;
+    return used > limit;
+  });
+  return end < 0 ? [...sources] : sources.slice(0, end);
+}
+
 export interface PullRequest {
   readonly title: string;
   readonly body: string;
   readonly base: string;
   readonly diff: string;
   readonly omitted: readonly string[];
+  /** See `englishSources`; only for a change to translations. */
+  readonly english?: readonly string[];
 }
 
 const RELEASE_CHECK = `
@@ -320,6 +347,9 @@ export function userPrompt(pull: PullRequest): string {
   const omitted = pull.omitted.length
     ? `\nNot shown (generated, binary or too large): ${pull.omitted.join(", ")}\nDo not claim that anything is missing, undefined or untested: it may be in these files.\n`
     : "";
+  const sources = pull.english?.length
+    ? `\n<english_source>\n${pull.english.join("\n")}\n</english_source>\nCompare each changed translation with its English source: meaning, tone, placeholders and markup, and whether a label became so long that it may not fit (more than three times the English).\n`
+    : "";
   // Not HTML: the tags only separate the parts for the model, which is told to treat them as data.
   // nosemgrep
   return `<pull_request_title>${pull.title}</pull_request_title>
@@ -328,7 +358,7 @@ ${pull.body}
 </pull_request_description>
 <diff>
 ${pull.diff}
-</diff>${omitted}`;
+</diff>${omitted}${sources}`;
 }
 
 const views = (reviews: readonly Review[]) =>

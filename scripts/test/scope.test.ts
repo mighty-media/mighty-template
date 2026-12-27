@@ -43,6 +43,11 @@ describe("scope", () => {
       native: true,
       apps: true,
     });
+    expect(scopeOf(["messages/de.json", "project.inlang/settings.json"])).toEqual({
+      ...NOTHING,
+      containers: true,
+      web: true,
+    });
     expect(scopeOf(["apps/app/live/mobile/start.yaml"])).toEqual({ ...NOTHING, apps: true });
     expect(scopeOf(["packages/data/src/sync.ts"])).toEqual({
       ...NOTHING,

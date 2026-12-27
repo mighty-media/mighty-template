@@ -20,12 +20,16 @@ import {
   blockedMeanwhile,
   CONSENSUS,
   type CommitStatus,
+  changedKeys,
   decide,
   discussionPrompt,
+  englishSources,
   escalation,
   failure,
   fingerprint,
   fitDiff,
+  fitSources,
+  isTranslation,
   judgePrompt,
   keptVerdict,
   type LabelEvent,
@@ -262,6 +266,27 @@ async function postComment(number: number, body: string) {
   else await api.send("POST", `issues/${number}/comments`, { body });
 }
 
+/** A message file of the pull request; empty when it is missing or broken (CI then fails). */
+async function messageFile(file: string, ref: string): Promise<Record<string, unknown>> {
+  try {
+    return JSON.parse((await api.file(file, ref)) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/** The English source of everything the pull request translates. */
+async function translationSources(files: readonly string[], pull: Pull): Promise<string[]> {
+  const translations = files.filter(isTranslation);
+  if (!translations.length) return [];
+  const keys = await Promise.all(
+    translations.map(async (file) =>
+      changedKeys(await messageFile(file, pull.base.ref), await messageFile(file, pull.head.sha)),
+    ),
+  );
+  return englishSources(keys.flat(), await messageFile("messages/en.json", pull.head.sha));
+}
+
 /** Reviews one pull request. Returns `false` when the check should fail. */
 async function reviewPull(number: number): Promise<boolean> {
   const pull = await api.get<Pull>(`pulls/${number}`);
@@ -284,14 +309,18 @@ async function reviewPull(number: number): Promise<boolean> {
   // Looked up first, so that a failed lookup stops before any quota is spent.
   const overruled = await overruledBy(number, pull);
 
+  const sources = await translationSources(files, pull);
   const request = (diffChars: number): PullRequest => {
-    const fitted = fitDiff(diff, diffChars);
+    // At most half of the room for the sources, so that the change itself stays readable.
+    const english = fitSources(sources, diffChars / 2);
+    const fitted = fitDiff(diff, diffChars - english.join("\n").length);
     return {
       title: pull.title,
       body: (pull.body ?? "").slice(0, BODY_CHARS),
       base,
       diff: fitted.text,
       omitted: fitted.omitted,
+      english,
     };
   };
 

@@ -1,15 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   blockedMeanwhile,
+  changedKeys,
   consensus,
   decide,
   discussionPrompt,
+  englishSources,
   escalation,
   failure,
   fingerprint,
   fitDiff,
+  fitSources,
   freeModels,
   isSensitive,
+  isTranslation,
   judgePrompt,
   keptVerdict,
   needsClaude,
@@ -381,5 +385,31 @@ Binary files /dev/null and b/i.png differ
     expect(keptVerdict([status({ creator: { login: "someone" } })], print)).toBe(false);
     expect(keptVerdict([status({ creator: null })], print)).toBe(false);
     expect(keptVerdict([status({ description: null })], print)).toBe(false);
+  });
+});
+
+describe("translations", () => {
+  const pull = { title: "t", body: "", base: "dev", diff: "", omitted: [] };
+
+  test("only the message files of other languages are translations", () => {
+    const files = ["messages/de.json", "messages/he.json", "messages/en.json", "docs/de.json"];
+    expect(files.filter(isTranslation)).toEqual(["messages/de.json", "messages/he.json"]);
+  });
+
+  test("reviewers get the English source of every changed or new key", () => {
+    const keys = changedKeys({ a: "Eins", b: "Zwei" }, { a: "Eins", b: "Drei", c: "Vier" });
+    expect(keys).toEqual(["b", "c"]);
+    // A key that two languages changed comes once; one without English is left out.
+    const sources = englishSources([...keys, "b", "toString"], { b: "Two", c: "Four {n}" });
+    expect(sources).toEqual(['b: "Two"', 'c: "Four {n}"']);
+    expect(userPrompt({ ...pull, english: sources })).toContain(
+      '<english_source>\nb: "Two"\nc: "Four {n}"\n</english_source>',
+    );
+    expect(userPrompt(pull)).not.toContain("english_source");
+  });
+
+  test("the sources take only their share of the room", () => {
+    expect(fitSources(["aaaa", "bbbb", "cccc"], 10)).toEqual(["aaaa", "bbbb"]);
+    expect(fitSources(["aaaa"], 10)).toEqual(["aaaa"]);
   });
 });

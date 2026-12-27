@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createAppwriteBackend } from "../src/appwrite.ts";
+import { AccountError } from "../src/backend.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -50,5 +51,31 @@ describe("appwrite backend", () => {
       "DELETE /v1/account/sessions/current",
       "POST /v1/functions/api/executions",
     ]);
+  });
+
+  test.each([
+    [401, "user_invalid_credentials", "credentials"],
+    [409, "user_already_exists", "exists"],
+    [409, "user_email_already_exists", "exists"],
+    [429, "general_rate_limit_exceeded", "rate_limit"],
+    [500, "general_server_error", "unknown"],
+  ])("tells why it failed: %i %s", async (status, type, code) => {
+    globalThis.fetch = (async () =>
+      Response.json({ message: "no", code: status, type }, { status })) as unknown as typeof fetch;
+    await expect(backend().account.signIn("a@example.org", "password1")).rejects.toMatchObject({
+      name: "AccountError",
+      code,
+    });
+  });
+
+  test("says offline when the server cannot be reached", async () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    const failure = await backend()
+      .account.signOut()
+      .catch((error) => error);
+    expect(failure).toBeInstanceOf(AccountError);
+    expect(failure.code).toBe("offline");
   });
 });

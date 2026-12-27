@@ -7,3 +7,12 @@
   --color-fd-primary: var(--color-brand);
   --color-fd-primary-foreground: var(--color-on-brand);
 }
+
+/*
+ * With large text, the first row of the phone's docs menu wraps, so that its close button stays
+ * on the screen. Fumadocs keeps it in one line.
+ */
+#nd-sidebar-mobile :has(> [aria-controls="nd-sidebar-mobile"]) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

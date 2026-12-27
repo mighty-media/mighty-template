@@ -35,7 +35,8 @@ bun run new-app --name "My App" --identifier com.company.myapp --domain myapp.co
 ```
 
 - Replace `apps/app/public/icon.svg`, then run `cd apps/app && bunx tauri icon public/icon.svg`.
-- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, website, imprint, privacy).
+- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, imprint, privacy), and
+  `git grep -F "[[" messages` those in the texts of the app and the website.
 
 ```bash
 git add -A
@@ -171,5 +172,6 @@ More in [specs/README.md](specs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Not included yet
 
-Translations and analytics are planned; see the issues of the template. Sending releases to app
-stores is [described here](apps/website/content/docs/native.mdx).
+Analytics is planned; see the issues of the template. Translating is
+[described here](apps/website/content/docs/languages.mdx), sending releases to app stores
+[here](apps/website/content/docs/native.mdx).

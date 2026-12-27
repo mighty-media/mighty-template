@@ -38,7 +38,7 @@ it in an issue and wait. If it is unclear whether something belongs to the found
 | Develop                 | `bun run dev`, `bun run dev:website`, `bun run desktop` |
 | Lint, types, unit tests | `bun run check`                                         |
 | Format                  | `bun run format`                                        |
-| Browser tests           | `bun run build && bun run test:e2e`                     |
+| Browser tests           | `bun run build:test && bun run test:e2e`                |
 | Function tests          | `TEST_DATABASE_URL=… cargo test` in `functions/api`     |
 | Native tests            | `cargo test` in `apps/app/src-tauri`                    |
 

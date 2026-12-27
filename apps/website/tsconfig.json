@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["vite/client", "bun"]
+    "types": ["vite/client", "bun"],
+    "allowJs": true
   },
   "include": ["src", "e2e", "live", "vite.config.ts", "playwright*.config.ts"]
 }

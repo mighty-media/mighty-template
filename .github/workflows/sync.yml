@@ -25,7 +25,7 @@ jobs:
       HAS_KEY: ${{ secrets.SYNC_KEY != '' }}
     steps:
       - if: env.HAS_KEY != 'true'
-        run: echo "::warning::No SYNC_KEY in the environment sync, so dev stays behind main (SETUP.md)."
+        run: echo "::warning::No SYNC_KEY in the environment sync, so dev stays behind main (docs page Start a new app)."
       # Runs the code of main, never of dev: the key must not reach unreleased code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_KEY == 'true'

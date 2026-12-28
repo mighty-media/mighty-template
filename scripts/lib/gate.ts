@@ -1,8 +1,8 @@
 /**
- * Decides whether a pull request respects "think before code" (`specs/README.md`), its docs and
- * what belongs together (`TOGETHER.md`).
+ * Decides whether a pull request respects "think before code" (the docs page Specs), its docs and
+ * what belongs together (`LIST_PAGE`).
  */
-import { missing, parseTogether } from "./together.ts";
+import { LIST_PAGE, missing, parseTogether } from "./together.ts";
 
 export interface GateInput {
   readonly title: string;
@@ -86,8 +86,10 @@ export async function gate(input: GateInput): Promise<string[]> {
 async function togetherProblems(input: GateInput): Promise<string[]> {
   if (input.author === UPDATE_BOT) return [];
   // The list of the base branch: a pull request cannot drop the row that would stop it.
-  const list = await input.readBase("TOGETHER.md");
-  return list === null ? [] : missing(parseTogether(list), input.files, input.body);
+  // Until the next release, a base branch may still have it at its old place.
+  const list = (await input.readBase(LIST_PAGE)) ?? (await input.readBase("TOGETHER.md"));
+  if (list !== null) return missing(parseTogether(list), input.files, input.body);
+  return input.files.includes(LIST_PAGE) ? [] : [`${LIST_PAGE} is missing on the base branch.`];
 }
 
 async function featureProblems(input: GateInput): Promise<string[]> {

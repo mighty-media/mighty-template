@@ -2,10 +2,10 @@
 
 Issue: #
 
-<!-- Features also need the two lines below. See specs/README.md. -->
+<!-- Features also need the two lines below. See the docs page Specs. -->
 <!-- Spec: specs/0012-name.md -->
 <!-- Docs: none — reason (only if nothing changes for users) -->
-<!-- Unchanged: name — reason (only for a row of TOGETHER.md you leave as it is) -->
+<!-- Unchanged: name — reason (only for a row of "what belongs together" you leave as it is) -->
 
 ## How it was tested
 

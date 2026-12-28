@@ -133,7 +133,7 @@ jobs:
       WEBSITE_URL: ${{ vars.DEV_WEBSITE_URL }}
     steps:
       - if: env.HAS_APPWRITE_KEY != 'true' && env.APP_URL == '' && env.WEBSITE_URL == ''
-        run: echo "::notice::No dev deployment is configured yet (see SETUP.md)."
+        run: echo "::notice::No dev deployment is configured yet (see the docs page Start a new app)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

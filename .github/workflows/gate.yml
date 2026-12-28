@@ -1,5 +1,5 @@
 name: Gate
-# "Think before code": a feature needs an approved spec and updated docs. See specs/README.md.
+# "Think before code": a feature needs an approved spec and updated docs. See apps/website/content/docs/specs.mdx.
 on:
   pull_request:
     branches: [dev]

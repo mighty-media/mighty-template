@@ -43,7 +43,7 @@ refuses a pull request into `main` that does not come from `dev`.
 
 ### What belongs together
 
-The **`gate`** also reads [`TOGETHER.md`](https://github.com/mighty-media/mighty-template/blob/dev/TOGETHER.md),
+The **`gate`** also reads [what belongs together](/docs/what-belongs-together),
 the list of things that describe each other, such as the pipeline and these pages. When one changes
 without the other, it refuses until the pull request updates both, or says why not with a line
 `Unchanged: name — reason`. Dependabot is exempt.
@@ -58,7 +58,7 @@ The **`gate`** looks at pull requests whose title starts with `feat:`. It asks f
 - a change to the docs, or `Docs: none — reason` in the description.
 
 Fixes, docs, tests and chores pass without a spec. How specs are written is in
-[`specs/README.md`](https://github.com/mighty-media/mighty-template/blob/dev/specs/README.md).
+[Specs](/docs/specs).
 
 ## The AI review
 
@@ -136,7 +136,8 @@ It then merges by itself when it comes from an agent or from Dependabot:
 ### Needs a person
 
 - anything in `.github/`, `scripts/`, `deploy/`, and `bunfig.toml`, `biome.json`, `deny.toml`,
-- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, the pages [what belongs together](/docs/what-belongs-together) and
+  [licence of contributions](/docs/licence),
 - a new library, a new, moved or removed package, a file outside the known folders,
 - a change to an existing database migration (new ones are fine),
 - a new spec, an approval (`status: approved`) and any change to an approved spec, also removing
@@ -170,6 +171,10 @@ Only an owner merges into `main`, only from `dev`, with a merge commit. `approva
 and `live-tests` must be green, and nobody can skip them. Nothing is committed on `main` directly,
 not even by an owner. The release pull request lists changed rules, checks, tests and migrations for
 a closer look; merging it is the owner's review.
+
+Never turn pull requests into a stack when GitHub offers it: the release pull request comes from
+`dev`, so a stacked change would be judged by the rules of `main` and merged there. If it happened,
+choose **Unstack** in the stack menu at the top of the pull request.
 
 That only `dev` gets there is GitHub's own rule: `main` requires a deployment to the environment
 `from-dev`, and only the branch `dev` may deploy there. CI does so for every commit of `dev`. A pull

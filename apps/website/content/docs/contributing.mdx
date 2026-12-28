@@ -10,16 +10,16 @@ for someone. 💛
 
 Translators are among the most valuable helpers: every language opens the app to more people.
 You translate in the browser, without programming: [how to translate](/docs/languages). Or tell us
-in the support portal which language you can help with.
+in the [support portal](https://support.example.com) which language you can help with.
 
 Every translation is checked by the AI reviewers for meaning and tone, and a person corrects what
 they flag. Bible quotations come from a licensed translation of your language.
 
 ## 💡 Share ideas and bugs
 
-Bring them to the support portal, vote for what matters to you and follow the roadmap. The team turns
+Bring them to the [support portal](https://support.example.com), vote for what matters to you and follow the roadmap. The team turns
 what is planned into work: [Board and roadmap](/docs/planning). Please remove personal data from texts
-and screenshots.
+and screenshots. Security problems go privately, see [Security](https://github.com/mighty-media/mighty-template/blob/dev/.github/SECURITY.md).
 
 ## 🧪 Test
 
@@ -27,8 +27,26 @@ Try the app on your devices and tell us what breaks or confuses you. Fresh eyes 
 
 ## 💻 Write code
 
-Read `CONTRIBUTING.md` in the repository. Features are thought through before they are built, and
-checks and reviews run on every change.
+A _spec_ is the written plan of a feature; _CI_ are the automatic checks. What is being built is on
+the [project board](https://github.com/mighty-media/mighty-template/projects) and in the issues.
 
-Some things belong together, such as a feature and its guide. `TOGETHER.md` lists them, and a pull
-request that changes one without the other is refused until it updates both or says why not.
+1. Pick an issue. Missing one? Suggest it in the support portal; the team opens issues.
+2. For a feature, [think first](/docs/specs): behaviour, then design, then architecture, then code.
+   Anything visible follows [design first](/docs/design).
+3. Branch from `dev` with a short-lived branch such as `feat/…`, `fix/…` or `chore/…`, one topic
+   each.
+4. Use [Conventional Commits](https://www.conventionalcommits.org): `feat: add verse search`.
+5. Update what [belongs together](/docs/what-belongs-together) with your change.
+6. Run the checks:
+
+   ```bash
+   bun run format
+   bun run check
+   bun run build:test && bun run test:e2e
+   ```
+
+7. Open a pull request into `dev` (GitHub proposes `main`, change the base), fill in the template
+   and name the issue (`Issue: #12`, or `Refs #12` for only a part of it).
+
+[Pull requests and merging](/docs/pull-requests) says which checks run, how the AI review works
+and who merges. By contributing you accept the [licence terms](/docs/licence).

@@ -57,7 +57,11 @@ describe("new-app", () => {
     const files = rewrites(validate(identity), "#000000");
     const after = async (path: string) =>
       files[path]?.(await Bun.file(`${root}${path}`).text()) ?? "";
-    for (const path of ["README.md", "CONTRIBUTING.md", ".github/ISSUE_TEMPLATE/config.yml"]) {
+    for (const path of [
+      "README.md",
+      "apps/website/content/docs/contributing.mdx",
+      ".github/ISSUE_TEMPLATE/config.yml",
+    ]) {
       const text = await after(path);
       expect(text).toContain("https://support.myapp.com");
       expect(text).not.toContain("support.example.com");

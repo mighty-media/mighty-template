@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@repo/core": "workspace:*",
     "@repo/three": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-router": "1.172.1",

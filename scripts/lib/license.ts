@@ -2,6 +2,8 @@
 export const ALLOWED = new Set([
   "0BSD",
   "Apache-2.0",
+  // Apache 2.0 that asks even less. The message compiler brings it in (Bytecode Alliance).
+  "Apache-2.0 WITH LLVM-exception",
   "BlueOak-1.0.0",
   "BSD-2-Clause",
   "BSD-3-Clause",

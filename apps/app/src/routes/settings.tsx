@@ -1,18 +1,21 @@
+import { isolate } from "@repo/core";
+import { AccountError, type AccountErrorCode } from "@repo/data";
 import { type NotificationPermissionState, notifications } from "@repo/platform";
 import { Button, Card, Input } from "@repo/ui";
 import { applyTheme, readTheme, type Theme } from "@repo/ui/theme";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { ProfileSettings } from "../components/profile";
 import { seo } from "../lib/config";
 import { useLocal } from "../lib/hooks";
 import { getRuntime } from "../lib/runtime";
+import { m } from "../paraglide/messages";
 
 export const Route = createFileRoute("/settings")({
-  head: () => seo("Settings", "Profile, appearance, notifications and account.", "/settings"),
+  head: () => seo(m.settings_title(), m.settings_description(), "/settings"),
   component: () => (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-2xl font-semibold">{m.settings_title()}</h1>
       <ClientOnly>
         <ProfileSettings />
         <Appearance />
@@ -23,13 +26,35 @@ export const Route = createFileRoute("/settings")({
   ),
 });
 
+const THEME_NAMES: Record<Theme, () => string> = {
+  system: m.theme_system,
+  light: m.theme_light,
+  dark: m.theme_dark,
+};
+
+/** Why the account action failed, in the visitor's language. */
+function accountErrorText(code: AccountErrorCode): string {
+  switch (code) {
+    case "credentials":
+      return m.error_credentials();
+    case "exists":
+      return m.error_account_exists();
+    case "rate_limit":
+      return m.error_rate_limit();
+    case "offline":
+      return m.error_offline();
+    case "unknown":
+      return m.error_unknown();
+  }
+}
+
 function Appearance() {
   const [theme, setTheme] = useState<Theme>(readTheme);
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Appearance</h2>
-      <div className="flex gap-2">
-        {(["system", "light", "dark"] as const).map((option) => (
+      <h2 className="mb-3 font-semibold">{m.appearance_title()}</h2>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(THEME_NAMES) as Theme[]).map((option) => (
           <Button
             key={option}
             variant={theme === option ? "primary" : "secondary"}
@@ -39,7 +64,7 @@ function Appearance() {
               setTheme(option);
             }}
           >
-            {option}
+            {THEME_NAMES[option]()}
           </Button>
         ))}
       </div>
@@ -55,20 +80,24 @@ function NotificationSettings() {
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Notifications</h2>
+      <h2 className="mb-3 font-semibold">{m.notifications_title()}</h2>
       {permission === "granted" ? (
-        <Button onClick={() => notifications().show("It works", "This is a local notification.")}>
-          Send a test
+        <Button
+          onClick={() =>
+            notifications().show(m.notification_test_title(), m.notification_test_body())
+          }
+        >
+          {m.notifications_send_test()}
         </Button>
       ) : permission === "unsupported" ? (
-        <p className="text-muted">This device does not support notifications.</p>
+        <p className="text-muted-foreground">{m.notifications_unsupported()}</p>
       ) : (
         <Button onClick={async () => setPermission(await notifications().request())}>
-          Allow notifications
+          {m.notifications_allow()}
         </Button>
       )}
       {permission === "denied" && (
-        <p className="mt-2 text-sm text-muted">Allow them in your system or browser settings.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{m.notifications_denied()}</p>
       )}
     </Card>
   );
@@ -80,15 +109,19 @@ function AccountSettings() {
     backend: r.backend,
     persistent: await r.persistent(),
   }));
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AccountErrorCode>();
   const [confirming, setConfirming] = useState(false);
+  const emailId = useId();
+  const passwordId = useId();
 
   const attempt = (action: () => Promise<unknown>) => async () => {
-    setError("");
+    setError(undefined);
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // The technical cause stays in the console for developers.
+      console.warn(e);
+      setError(e instanceof AccountError ? e.code : "unknown");
     }
   };
 
@@ -109,25 +142,21 @@ function AccountSettings() {
   if (!info) return null;
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="font-semibold">Account and storage</h2>
-      <p className="text-sm text-muted">
-        {info.persistent
-          ? "Your data is stored on this device."
-          : "This browser keeps data only until you close it."}
+      <h2 className="font-semibold">{m.account_title()}</h2>
+      <p className="text-sm text-muted-foreground">
+        {info.persistent ? m.storage_persistent() : m.storage_temporary()}
       </p>
       {!info.backend ? (
-        <p className="text-sm text-muted">
-          No backend is configured, so nothing leaves the device.
-        </p>
+        <p className="text-sm text-muted-foreground">{m.account_no_backend()}</p>
       ) : info.user ? (
         <>
-          <p>Signed in as {info.user.email}</p>
+          <p>{m.account_signed_in({ email: isolate(info.user.email) })}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
               onClick={attempt(async () => (await getRuntime()).signOut())}
             >
-              Sign out
+              {m.account_sign_out()}
             </Button>
             <Button
               variant="ghost"
@@ -137,32 +166,39 @@ function AccountSettings() {
                   : () => setConfirming(true)
               }
             >
-              {confirming ? "Really delete everything" : "Delete account"}
+              {confirming ? m.account_delete_confirm() : m.account_delete()}
             </Button>
           </div>
         </>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-2">
-          <Input name="email" type="email" required placeholder="Email" autoComplete="email" />
-          <Input
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            placeholder="Password"
-            autoComplete="current-password"
-          />
-          <div className="flex gap-2">
-            <Button type="submit">Sign in</Button>
+          {/* Labels above the fields: a long one wraps, a placeholder would be cut off. */}
+          <label htmlFor={emailId} className="flex flex-col gap-1 text-sm">
+            {m.field_email()}
+            <Input id={emailId} name="email" type="email" required autoComplete="email" />
+          </label>
+          <label htmlFor={passwordId} className="flex flex-col gap-1 text-sm">
+            {m.field_password()}
+            <Input
+              id={passwordId}
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="current-password"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit">{m.sign_in()}</Button>
             <Button type="submit" variant="secondary" value="register">
-              Create account
+              {m.create_account()}
             </Button>
           </div>
         </form>
       )}
       {error && (
         <p role="alert" className="text-sm text-brand">
-          {error}
+          {accountErrorText(error)}
         </p>
       )}
     </Card>

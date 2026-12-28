@@ -17,8 +17,40 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-text: var(--text);
-  --color-muted: var(--muted);
   --color-line: var(--line);
+
+  /* The names shadcn components use, all taken from the theme values. */
+  --color-background: var(--surface);
+  --color-foreground: var(--text);
+  --color-card: var(--raised);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--brand);
+  --color-primary-foreground: var(--on-brand);
+  --color-secondary: var(--hover);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--brand);
+
+  /* A theme may choose square corners: never below zero. */
+  --radius-sm: max(0px, calc(var(--radius) - 0.25rem));
+  --radius-md: max(0px, calc(var(--radius) - 0.125rem));
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+
+  /* Nothing casts a shadow except floating parts (menus, dialogs). */
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.4);
 }
 
 :root {
@@ -31,8 +63,11 @@
   --surface: #fafafb;
   --raised: #ffffff;
   --text: #19191c;
-  --muted: #5f5f68;
+  --muted-foreground: #5f5f68;
   --line: #e4e4e8;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --radius: 0.5rem;
 }
 
 .dark {
@@ -42,6 +77,36 @@
   --surface: #19191c;
   --raised: #222226;
   --text: #ededf0;
-  --muted: #a3a3ad;
+  --muted-foreground: #a3a3ad;
   --line: #35353b;
+  --destructive: #f2b8b5;
+  --destructive-foreground: #19191c;
+}
+
+/* Mixed wherever the colours change, also for a dark part inside a light page. */
+:root,
+.dark {
+  --hover: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+
+/*
+ * A translation can be much longer than English: a word too long for its line breaks, at a
+ * syllable where the browser knows the language, instead of leaving its box. `break-word`, not
+ * `anywhere`: rows must not squeeze a word in pieces to make room for their neighbours.
+ */
+@layer base {
+  body {
+    overflow-wrap: break-word;
+    hyphens: auto;
+    /* Only long words, so that short ones are not split just to fill a line. */
+    hyphenate-limit-chars: 10 4 4;
+  }
+
+  /* A hyphen in a table or in code would read as part of the word. */
+  table,
+  code,
+  kbd,
+  pre {
+    hyphens: manual;
+  }
 }

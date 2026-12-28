@@ -7,7 +7,7 @@ description: What happens on a pull request, what has to pass and who may merge.
 
 Colours as everywhere: raspberry a person, blue an AI agent, teal the AI review, grey automatic.
 
-![A pull request passes CI, gate and AI review, then merges into dev if all conditions are met and otherwise waits](/diagrams/pull-request.svg)
+![A pull request passes CI, gate and AI review; what needs a person waits for the approval label; then it is brought up to date, tested again and squashed into dev](/diagrams/pull-request.svg)
 
 - Open it from a short-lived branch and name its issue: `Issue: #12`, `Closes #12` or, for only a
   part, `Refs #12`.
@@ -110,28 +110,28 @@ something that can be verified in the change; anything else is a hint for a pers
   that for.
 - A maintainer or admin can overrule it with the label `override: ai-review`. It counts only when
   added after the last push: after a new push, remove the label and add it again.
+- An update that only brings in `dev` keeps a pass, when the reviewers would read the same again.
 - With the repository variable `REVIEW_CLAUDE=always`, Claude reads and decides every pull request,
   and nothing merges without the answer. Without Claude, a block of a free reviewer stands.
 - Sourcery and AccessLint also comment. Their comments are advice and block nothing.
 
 ## Who merges
 
-### Into dev, by itself
+### Into dev
 
-A pull request merges automatically only when **all** of this is true:
+A pull request may merge when **all** of this is true:
 
-- its branch starts with `claude`, `agent`, `translations` or `docs-snapshot`, and it is not from
-  a fork,
-- it is not a draft and has no label `hold` or `needs: human`,
 - `approval`, `gate` and `ai-consensus` are green, and no person asked for changes,
-- it leaves the [foundation](/docs/architecture) alone (see below),
-- it adds no spec, approves none and changes no approved one,
+- it is not a draft and has no label `hold`,
 - the live tests on `dev` are green. While they fail or one did not run (cancelled, or no machine
-  took it), only `fix:` and `revert:` merge.
+  took it), only `fix:` and `revert:` merge, GitHub's **Revert** button included.
 
-It looks after every finished check and once an hour, and merges one pull request per run.
-The checks of the next one do not run again against the newer `dev`; the live tests catch what
-only breaks in combination.
+It then merges by itself when it comes from an agent or from Dependabot:
+
+- its branch starts with `claude`, `agent`, `translations` or `docs-snapshot`, or is a Dependabot
+  update without a new major version (below 1.0, a new minor one counts as major),
+- it is not from a fork and has no label `needs: human`,
+- it leaves the [foundation](/docs/architecture) alone, see below.
 
 ### Needs a person
 
@@ -141,7 +141,28 @@ only breaks in combination.
 - a change to an existing database migration (new ones are fine),
 - a new spec, an approval (`status: approved`) and any change to an approved spec, also removing
   or renaming it: merging a spec approves it,
-- a branch of a person or of Dependabot.
+- a branch of a person, a fork, and a major update of Dependabot.
+
+An admin or maintainer reads it and adds the label **`merge: approved`**. It then merges as soon as
+everything else is true. The approval is for what they saw: a push after it takes it away, and the
+label is added again. Agents never add it.
+
+### The merge queue
+
+With the repository variable `MERGE_QUEUE=mergify`, [Mergify](https://mergify.com) merges into
+`dev`, as set in
+[`.github/mergify.yml`](https://github.com/mighty-media/mighty-template/blob/dev/.github/mergify.yml):
+
+1. **Auto merge** judges every open pull request and writes the status `merge-rules`: `success`,
+   or `pending` with what is missing.
+2. Mergify queues a commit that passed. When it is behind `dev`, it merges `dev` into the branch
+   and waits for the checks again, so what lands on `dev` was tested just like that.
+3. It squashes, titled `title (#number)`. Fixes and reverts go first.
+
+The AI review keeps its pass for such an update, unless it changes what the reviewers would read.
+**Pause** on the Mergify dashboard stops the queue at once. Without the queue, Auto merge squashes
+the first pull request that may merge, one per run; the checks of the next one do not run again
+against the newer `dev`, and the live tests catch what only breaks in combination.
 
 ### Into main
 
@@ -149,6 +170,10 @@ Only an owner merges into `main`, only from `dev`, with a merge commit. `approva
 and `live-tests` must be green, and nobody can skip them. Nothing is committed on `main` directly,
 not even by an owner. The release pull request lists changed rules, checks, tests and migrations for
 a closer look; merging it is the owner's review.
+
+That only `dev` gets there is GitHub's own rule: `main` requires a deployment to the environment
+`from-dev`, and only the branch `dev` may deploy there. CI does so for every commit of `dev`. A pull
+request from another branch can't be merged, whatever its checks say.
 
 Right after the release, the workflow **Sync dev** brings the merge back into `dev`, so the branches
 stay level and nobody opens a pull request from `main` into `dev`.

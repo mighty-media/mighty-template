@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const name = (page: Page) => page.getByRole("textbox", { name: "Your name" });
@@ -57,4 +58,45 @@ test("several tabs share one database, also after the first tab closes", async (
   await saveName(second, "after takeover");
   await second.reload();
   await expect(name(second)).toHaveValue("after takeover");
+});
+
+test("recovers from a first start that was interrupted", async ({ page }) => {
+  // A plain file of the same origin, so that no app code holds the storage yet.
+  await page.goto("/robots.txt");
+  // What is left when the tab closes while the database prepares its storage: one of its slots.
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const pool = await root.getDirectoryHandle(".app", { create: true });
+    const slots = await pool.getDirectoryHandle(".opaque", { create: true });
+    await slots.getFileHandle("interrupted", { create: true });
+  });
+
+  await page.goto("/settings");
+  await saveName(page, "Ada");
+  await page.reload();
+  await expect(name(page)).toHaveValue("Ada");
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the shared components are accessible in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/settings");
+    await expect(name(page)).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(violations).toEqual([]);
+  });
+}
+
+test("the shared components follow the theme and work with the keyboard", async ({ page }) => {
+  await page.goto("/settings");
+  const save = page.getByRole("button", { name: "Save" });
+  await page.addStyleTag({ content: ":root { --brand: rgb(1, 2, 3); --radius: 2px; }" });
+  await expect(save).toHaveCSS("background-color", "rgb(1, 2, 3)");
+  await expect(save).toHaveCSS("border-radius", "2px");
+
+  await name(page).fill("Keyboard");
+  await name(page).press("Tab");
+  await expect(save).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Saved");
 });

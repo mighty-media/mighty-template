@@ -7,8 +7,8 @@ const REPOSITORY = /mighty-media\/mighty-template/g;
 const IMAGES = /ghcr\.io\/mighty-media\/mighty-template/g;
 /** The compose project name, which also names the database on Appwrite's network. */
 const PROJECT = /:-mighty-template\}/g;
-/** The template's support portal; a new app gets `support.<its domain>`. */
-const SUPPORT = /https:\/\/support\.mighty-media\.org/g;
+/** The placeholder of the support portal; a new app gets `support.<its domain>`. */
+const SUPPORT = /https:\/\/support\.example\.com/g;
 
 // The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
 const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];

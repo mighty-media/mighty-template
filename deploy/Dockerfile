@@ -21,7 +21,8 @@ WORKDIR /repo/apps/website
 RUN COMMIT_SHA="$COMMIT_SHA" bun run build
 # Compressed once here, so that nginx spends no CPU on it for every request.
 RUN find dist/client -type f -size +1k \
-    \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' -o -name '*.xml' \) \
+    \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' -o -name '*.xml' \
+      -o -path '*/api/search/*' \) \
     -exec gzip -9 -k {} +
 
 # One bundled script, so that the setup image needs no node_modules.

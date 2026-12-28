@@ -67,7 +67,9 @@ async function open(application: string) {
 type App = Awaited<ReturnType<typeof open>>;
 
 const heading = (title: string) => `//h1[normalize-space()='${title}']`;
-const nameField = "//input[@aria-label='Your name']";
+// By its purpose: the label around it is a translated text, not an attribute to look for.
+const nameField = "//input[@autocomplete='name']";
+const nameInput = `document.querySelector("input[autocomplete='name']")`;
 
 /** The start page first: it proves that the app renders and navigates. */
 async function openSettings(app: App) {
@@ -77,8 +79,7 @@ async function openSettings(app: App) {
   await app.find(nameField);
 }
 
-const savedName = (app: App) =>
-  app.run<string>(`return document.querySelector("input[aria-label='Your name']").value`);
+const savedName = (app: App) => app.run<string>(`return ${nameInput}.value`);
 
 async function main(application: string) {
   const name = `Restart ${Date.now()}`;
@@ -86,8 +87,7 @@ async function main(application: string) {
   try {
     await openSettings(app);
     // Typing replaces the selection: the field may hold a name from an earlier run.
-    await app.run(`const field = document.querySelector("input[aria-label='Your name']");
-      field.focus(); field.select();`);
+    await app.run(`const field = ${nameInput}; field.focus(); field.select();`);
     await app.type(nameField, name);
     await app.click("//button[normalize-space()='Save']");
     await app.find("//p[@role='status' and normalize-space()='Saved']");

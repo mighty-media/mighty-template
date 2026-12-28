@@ -1,9 +1,12 @@
 {
   "pages": [
     "index",
+    "app-map",
     "contributing",
     "new-app",
+    "domains",
     "planning",
+    "design",
     "how-a-change-happens",
     "pull-requests",
     "issues-and-releases",
@@ -12,6 +15,7 @@
     "data-and-sync",
     "backend",
     "native",
+    "languages",
     "deployment",
     "self-hosting",
     "privacy"

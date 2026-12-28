@@ -1,0 +1,60 @@
+---
+title: Languages
+description: How the app and the website speak other languages, right to left included.
+---
+
+The app and the website are ready for every language, those written from right to left included.
+The template ships **English** and **German**.
+
+## 👀 What visitors get
+
+- Their browser's language if we have it (`de-AT` reads German), else English.
+- A language list in the top corner. The choice is remembered on the device and wins from then on.
+- On the website, every language has its own address (`/docs`, `/de/docs`), so search engines and
+  AI assistants find each one. A link opens in its language: only the home page without a language
+  in its address follows the browser. A language chosen in the list applies everywhere.
+- In a right-to-left language such as Hebrew, everything is mirrored. Text written by people keeps
+  its own direction.
+
+A text that is not translated yet appears in English. A documentation page that is not translated
+shows the English page inside the translated menus.
+
+## 🌍 Translate
+
+Every text is in `messages/`, one file per language; English is the source. You need no
+programming: [Fink](https://fink.inlang.com) edits the files in the browser.
+
+1. Create a branch from `dev` whose name starts with `translations`, or work in your own copy (a
+   fork) if you cannot write to the repository.
+2. Open the repository in Fink, choose that branch and translate.
+3. Open a pull request into `dev`.
+
+The AI reviewers compare every changed text with the English one and point out what reads wrong.
+A translation from the repository's own branch merges by itself once they agree; a fork waits for
+a person.
+
+Words in braces are filled in by the app: keep `{email}` as it is, and keep `{#link}` and
+`{/link}` around the words that become a link. A translation that changes them fails the build, as
+does one with characters that reorder the text around them (Unicode embeddings and overrides).
+
+## ➕ Add a language
+
+1. Add its code to `locales` in `project.inlang/settings.json`, for example `he` for Hebrew.
+2. Translate `messages/he.json` (Fink creates it).
+
+Nothing else changes: the language appears in the list, on the website with its own addresses and
+in the app. Direction, fonts and date formats follow from the code.
+
+## 🧱 Write code that any language fits
+
+- Never write text into a component: add a key to `messages/en.json` and `messages/de.json` and
+  use `m.the_key()`.
+- Place things with start and end (`ms-`, `pe-`, `inset-s-`, `text-start`), never left and right.
+- Let rows wrap and boxes grow. A translation can be much longer than English; do not cut it off.
+- Text written by people gets `dir="auto"` on its box, or `isolate()` inside a sentence.
+
+`bun run dev` offers three test languages besides the real ones. `en-XA` is much longer than
+English, `he-XB` runs from right to left, and `ja-XA` is written in Japanese letters without
+spaces, so a line can break anywhere. The browser tests open every page in them, also on a small
+phone with large text, and fail when something is cut off, leaves the screen or is squeezed into a
+narrow column. Build for them with `bun run build:test`.

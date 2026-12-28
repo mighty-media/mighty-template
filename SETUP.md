@@ -35,13 +35,20 @@ bun run new-app --name "My App" --identifier com.company.myapp --domain myapp.co
 ```
 
 - Replace `apps/app/public/icon.svg`, then run `cd apps/app && bunx tauri icon public/icon.svg`.
-- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, website, imprint, privacy).
+- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, imprint, privacy), and
+  `git grep -F "[[" messages` those in the texts of the app and the website.
 
 ```bash
 git add -A
 git commit -m "chore: name the app"
 git push
 ```
+
+> **Connect your own domain.** Every address in the template is a placeholder such as
+> `example.com`. Nothing is reachable under it: you have to connect your own domain, Appwrite and,
+> if you use them, the support portal and analytics.
+> [Connect your domain and services](apps/website/content/docs/domains.mdx) lists each address and
+> where to enter it.
 
 ## 4. Set up GitHub
 
@@ -55,11 +62,15 @@ that keeps `dev` level with `main`, and the security features, and lists what it
 features (branch rules, CodeQL) are free only for public repositories.
 
 With the branch rules, only owners can merge into `main` (tick the bypass box when merging), and
-only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`.
+only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`. Into `dev`,
+pull requests of agents merge by themselves; anything that needs a person merges once an admin adds
+the label `merge: approved`.
 
 No terminal? Import the branch rules in the browser: **Settings → Rules → Rulesets → New ruleset →
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
-`.github/rulesets/`. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
+`.github/rulesets/`. `main` requires a deployment to the environment `from-dev`, so create it:
+**Settings → Environments → New environment** `from-dev`, allowing only the branch `dev` under
+**Deployment branches and tags**. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
 twice, no passphrase), then:
 
 1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An
@@ -139,6 +150,11 @@ the AI review, and GitHub issues close to the public, so that users write to the
 
 ## More reviews and reports (optional, free for public repositories)
 
+- **Mergify**, a merge queue: a pull request behind `dev` is brought up to date and tested again
+  before it merges. Install [Mergify](https://github.com/apps/mergify) for this repository only,
+  give it no bypass on a branch rule, and add the repository variable `MERGE_QUEUE` with the value
+  `mergify` (**Settings → Secrets and variables → Actions → Variables**). It reads its config from
+  `main`, so it takes over after your next release.
 - **Appwrite Reviews**, Appwrite's AI review: in the Appwrite Console, switch it on for this
   repository (Repositories tab) with the strength **Basic**. The 100 free credits a month are then
   about ten reviews. It reads `AGENTS.md`.
@@ -158,5 +174,6 @@ More in [specs/README.md](specs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Not included yet
 
-Translations and analytics are planned; see the issues of the template. Sending releases to app
-stores is [described here](apps/website/content/docs/native.mdx).
+Analytics is planned; see the issues of the template. Translating is
+[described here](apps/website/content/docs/languages.mdx), sending releases to app stores
+[here](apps/website/content/docs/native.mdx).

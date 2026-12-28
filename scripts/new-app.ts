@@ -24,4 +24,4 @@ for (const [path, rewrite] of Object.entries(rewrites(identity, current.brandCol
   await Bun.write(file, rewrite(await file.text()));
   console.log(`updated ${path}`);
 }
-console.log('Now fill the placeholders: git grep "{{"');
+console.log('Now fill the placeholders: git grep "{{" and git grep -F "[[" messages');

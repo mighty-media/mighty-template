@@ -1,15 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import {
   blockedMeanwhile,
+  changedKeys,
   consensus,
   decide,
   discussionPrompt,
+  englishSources,
   escalation,
   failure,
+  fingerprint,
   fitDiff,
+  fitSources,
   freeModels,
   isSensitive,
+  isTranslation,
   judgePrompt,
+  keptVerdict,
   needsClaude,
   needsDiscussion,
   overruler,
@@ -17,6 +23,7 @@ import {
   type Review,
   renderComment,
   splitDiff,
+  stamped,
   systemPrompt,
   touchedPaths,
   userPrompt,
@@ -318,5 +325,91 @@ describe("override", () => {
     // Pushed back to an earlier commit: the newest push of it decides.
     const again = [...pushed("2026-12-26T11:00:00Z"), ...pushed("2026-12-26T07:00:00Z")];
     expect(overruler(events, again, "abc")).toBeNull();
+  });
+});
+
+describe("keeping a verdict", () => {
+  const diff = `diff --git a/a.ts b/a.ts
+index 1111111..2222222 100644
+--- a/a.ts
++++ b/a.ts
+@@ -1,2 +1,2 @@ function a() {
+-  return 1;
++  return 2;
+`;
+  const asked = { system: "rules", title: "fix: a", body: "why", diff, always: false };
+  const print = fingerprint(asked);
+
+  test("ignores what only a change of the base branch moves", () => {
+    const moved = diff
+      .replace("1111111..2222222", "3333333..4444444")
+      .replace("@@ -1,2 +1,2 @@", "@@ -7,2 +7,2 @@");
+    expect(fingerprint({ ...asked, diff: moved })).toBe(print);
+  });
+
+  test("asks again when anything the reviewers see differs", () => {
+    const others = [
+      { diff: diff.replace("return 2", "return 3") },
+      { diff: diff.replace("function a()", "function b()") },
+      { system: "other rules" },
+      { title: "feat: a" },
+      { body: "" },
+      { always: true },
+    ];
+    for (const other of others) expect(fingerprint({ ...asked, ...other })).not.toBe(print);
+  });
+
+  test("tells two versions of a binary file apart", () => {
+    const icon = (blob: string) => `diff --git a/i.png b/i.png
+index 0000000..${blob} 100644
+Binary files /dev/null and b/i.png differ
+`;
+    const of = (blob: string) => fingerprint({ ...asked, diff: diff + icon(blob) });
+    expect(of("1111111")).not.toBe(of("2222222"));
+  });
+
+  test("keeps only the newest pass that the pipeline itself wrote for it", () => {
+    const status = (change: object = {}) => ({
+      context: "ai-consensus",
+      state: "success",
+      description: stamped("AI reviewers: pass", print),
+      creator: { login: "github-actions[bot]" },
+      ...change,
+    });
+    expect(keptVerdict([status({ context: "gate", state: "failure" }), status()], print)).toBe(
+      true,
+    );
+    expect(keptVerdict([], print)).toBe(false);
+    expect(keptVerdict([status()], "0000000000000000")).toBe(false);
+    expect(keptVerdict([status({ state: "failure" }), status()], print)).toBe(false);
+    expect(keptVerdict([status({ creator: { login: "someone" } })], print)).toBe(false);
+    expect(keptVerdict([status({ creator: null })], print)).toBe(false);
+    expect(keptVerdict([status({ description: null })], print)).toBe(false);
+  });
+});
+
+describe("translations", () => {
+  const pull = { title: "t", body: "", base: "dev", diff: "", omitted: [] };
+
+  test("only the message files of other languages are translations", () => {
+    const files = ["messages/de.json", "messages/he.json", "messages/en.json", "docs/de.json"];
+    expect(files.filter(isTranslation)).toEqual(["messages/de.json", "messages/he.json"]);
+  });
+
+  test("reviewers get the English source of every changed or new key", () => {
+    const keys = changedKeys({ a: "Eins", b: "Zwei" }, { a: "Eins", b: "Drei", c: "Vier" });
+    expect(keys).toEqual(["b", "c"]);
+    // A key that two languages changed comes once; one without English is left out.
+    const sources = englishSources([...keys, "b", "toString"], { b: "Two", c: "Four {n}" });
+    expect(sources).toEqual(['b: "Two"', 'c: "Four {n}"']);
+    expect(userPrompt({ ...pull, english: sources })).toContain(
+      '<english_source>\nb: "Two"\nc: "Four {n}"\n</english_source>',
+    );
+    expect(userPrompt(pull)).not.toContain("english_source");
+  });
+
+  test("the sources take only their share of the room", () => {
+    expect(fitSources(["aaaa", "bbbb", "cccc"], 10)).toEqual(["aaaa", "bbbb"]);
+    expect(fitSources(["aaaa"], 10)).toEqual(["aaaa"]);
   });
 });

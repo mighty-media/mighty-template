@@ -9,6 +9,11 @@ Explanations for people live in `apps/website/content/docs`.
 TanStack Start app and website, Tauri 2 native shell, SQLite on every device, own sync into
 Appwrite's managed PostgreSQL through one Rust function. Bun workspaces.
 
+## Where things are
+
+The [app map](apps/website/content/docs/app-map.mdx) says where each part lives and which docs page
+explains it. Read it before you search. Keep it true when pages, packages or tables change.
+
 ## The foundation is fixed
 
 Every app made from this template stands on it, so it changes rarely and never by the way. The
@@ -52,6 +57,8 @@ it in an issue and wait. If it is unclear whether something belongs to the found
    `chore` need none.
 3. **Design before building.** Anything visible is drawn in OpenPencil, after its behaviour is
    written down, and approved by the owner before it is built. Build what was approved.
+   [Design first](apps/website/content/docs/design.mdx) says how the design file is built; its code
+   export is a draft, never the result.
 4. The roadmap lives only on GitHub (issues, milestones); the sync shows it in the support
    portal, so keep no second one. A milestone is one release and is named by its version (see
    [CONTRIBUTING.md](CONTRIBUTING.md)).

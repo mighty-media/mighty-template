@@ -88,3 +88,25 @@
 .dark {
   --hover: color-mix(in srgb, var(--text) 8%, var(--surface));
 }
+
+/*
+ * A translation can be much longer than English: a word too long for its line breaks, at a
+ * syllable where the browser knows the language, instead of leaving its box. `break-word`, not
+ * `anywhere`: rows must not squeeze a word in pieces to make room for their neighbours.
+ */
+@layer base {
+  body {
+    overflow-wrap: break-word;
+    hyphens: auto;
+    /* Only long words, so that short ones are not split just to fill a line. */
+    hyphenate-limit-chars: 10 4 4;
+  }
+
+  /* A hyphen in a table or in code would read as part of the word. */
+  table,
+  code,
+  kbd,
+  pre {
+    hyphens: manual;
+  }
+}

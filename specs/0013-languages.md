@@ -21,9 +21,9 @@ language control.
 
 ## Behaviour
 
-1. No text that a user sees is written into a component; all come from `messages/`. This includes
-   errors, empty and loading states, notifications, page titles and descriptions, and labels for
-   screen readers.
+1. No text of the interface is written into a component; all of it comes from `messages/`. This
+   includes errors, empty and loading states, notifications, page titles and descriptions, and
+   labels for screen readers. Documentation pages keep their text in their own files.
 2. Without a saved choice, the app and the website use the first language of the browser or device
    that we have (`de-AT` matches `de`, `iw` matches `he`). If none matches, English.
 3. The language can be changed at any time from the top corner. The choice is kept on the device,
@@ -33,29 +33,30 @@ language control.
    dialogs, search and direction arrows. Logos, icons without a direction and code stay as they are.
 6. Text written by people keeps its own direction, so a Hebrew note reads correctly in an English
    interface and the other way round.
-7. Dates, numbers and plurals follow the chosen language.
-8. Public website pages have one address per language: English without prefix (`/docs`), others
-   with one (`/de/docs`, `/he/docs`). A visitor without a saved choice who opens an address without
-   prefix is taken to their language before the page is painted. An address with a prefix is never
-   redirected.
-9. A documentation page that is not translated shows the English text, left to right, inside the
-   translated navigation. It is not announced to search engines as a translation.
-10. The app keeps one address per page for all languages, also offline and in the native shells.
-    Before the first paint it has the right `lang` and `dir`.
-11. A key missing in a language shows the English text, never the key.
-12. A translator changes texts in Fink without programming. The change reaches `dev` through a pull
+7. Public website pages have one address per language: English without prefix (`/docs`), others
+   with one (`/de/docs`, `/he/docs`). The address decides the language: one with a prefix is never
+   redirected. A visitor without a saved choice is taken to the browser's language from the home
+   page without prefix only, and one with a choice from every address without prefix, before the
+   page is painted.
+8. A documentation page that is not translated shows the English text, marked as English and left
+   to right, inside the translated navigation. It is not announced to search engines as a
+   translation.
+9. The app keeps one address per page for all languages, also offline and in the native shells.
+   Before the first paint it has the right `lang` and `dir`.
+10. A key missing in a language shows the English text, never the key.
+11. A translator changes texts in Fink without programming. The change reaches `dev` through a pull
     request; AI reviewers get the English text of every changed key and comment on meaning and fit.
-13. Adding a language means adding its code to the project settings and its message file. No
+12. Adding a language means adding its code to the project settings and its message file. No
     component, route or style changes.
-14. The template ships English and German. Long text, right to left and writing without spaces
+13. The template ships English and German. Long text, right to left and writing without spaces
     are proven with three test languages generated from English, until real ones, such as Hebrew
     or Japanese, are translated.
-15. A translation may be much longer than English: a short label three times, running text about
+14. A translation may be much longer than English: a short label three times, running text about
     40 %. Layouts wrap and grow. From 320 px width up, and with text at 200 %, nothing is cut off,
     overlaps, scrolls sideways or is squeezed into a column a few letters wide. Only text written
     by people may be shortened with an ellipsis, and the whole of it can still be opened. Form
     fields have a visible label, because a placeholder would be cut off.
-16. Every screen and shared component is right in every variant: left to right and right to left,
+15. Every screen and shared component is right in every variant: left to right and right to left,
     short and long text, phone, tablet and desktop, every colour mode, and its empty, loading,
     error and offline states.
 
@@ -79,9 +80,13 @@ Approval: label `design: approved` on issue #13.
 `navigator.languages` on the base language, else `en`. Direction comes from the language
 (`getTextDirection`), never from a list in our code.
 
-**Website.** Every language is prerendered. A short inline script on addresses without prefix
-redirects (`location.replace`, keeping query and hash) when the chosen language is not English and
-the page exists in it. Choosing a language saves it and opens the same page at its new address.
+**Website.** Every language is prerendered, so no page needs a server to choose its language. A
+short inline script redirects (`location.replace`, keeping query and hash) from an address without
+prefix: to a saved choice from any of them, and, without one, to the browser's language from the
+home page only. Google advises against redirecting on a guess, and a shared link should open in
+its language. Crawlers see the address they ask for: Google's sends no `Accept-Language` and
+renders in English, and the crawlers of AI services run no scripts. Choosing a language saves it
+and opens the same page at its new address.
 Each page has a canonical address of its own, `hreflang` links to all its translations and to
 itself, and `x-default` pointing at the address without prefix. The sitemap lists them. An
 untranslated documentation page points its canonical at the English one and gets no `hreflang`.
@@ -104,22 +109,35 @@ word. Long words break as a last resort, and running text hyphenates by its lang
 code scroll inside their own box; a table in a search result puts its columns under each other
 when they would be a few letters wide. All of this is CSS; nothing measures text in JavaScript.
 
+**Dates, numbers and counts.** `Intl` formats dates and numbers for the chosen language, and a
+text that counts something has the plural forms of the message format. No screen shows one yet;
+the first one brings its test.
+
 **Fink.** Translators edit `messages/<language>.json` on a branch whose name starts with
 `translations`, from `dev`, or in a fork, and open a pull request. The AI review receives the
 English source next to each changed text. A build stops on a key that English does not have, on
-changed placeholders or markup and on an empty text.
+changed placeholders or markup, on an empty text and on characters that reorder text.
 
 Considered and not chosen:
 
-- **One address for all languages on the website.** No redirect, but search engines would only ever
-  see English.
-- **A banner that offers the other language instead of redirecting.** Safest for search engines,
-  but the browser language would not be the default.
+- **One address for all languages on the website**, as the app has it. No redirect, but search
+  engines and AI crawlers would only ever see English, and a server would have to render every
+  request instead of serving files.
+- **A banner that offers the other language instead of redirecting the home page.** Safest for
+  search engines, but the browser language would not be the default.
+- **Redirecting every address by the browser's language.** Google advises against redirecting on a
+  guess, and a link someone shares would open in another language.
 - **A redirect by the server.** Static hosting has none, and crawlers could be locked out of a
   version. Search engines render with English, so the script leaves English addresses to them.
 - **Runtime translation libraries (i18next and others).** They ship every text and a lookup to the
   browser. Paraglide compiles to functions, so a page carries only what it uses, and Fink edits
   its files.
+
+**Cost and way back.** Paraglide and its plugin are free (MIT), work only during the build and need
+no service or account. Upkeep is keeping two pinned packages current, which Dependabot proposes.
+The way back: the texts are plain JSON files with keys, and the language rules in `packages/core`
+do not use Paraglide. Another library would take over the compile step and replace the calls of
+the generated code in the two apps; nothing stored on a device or a server depends on it.
 
 ## Abstraction
 
@@ -146,12 +164,15 @@ Not built: our own translation files format, a translation server, or per-user s
 ## Security
 
 - Translations are untrusted input from outside contributors. They are rendered as plain text,
-  never as HTML, and placeholders must match the English ones or the build fails. A link in a text
+  never as HTML. The build fails when placeholders differ from the English ones, or when a text
+  holds bidirectional embeddings or overrides, which could disguise what it says. A link in a text
   is a placeholder filled by code, so a translation cannot point it elsewhere. A person or auto
   merge only takes changes under `messages/` from translation branches.
 - The saved choice and the browser list are matched against the fixed list of languages before
   they are used in an address or attribute, so no crafted value redirects anywhere.
-- The inline scripts are constant code of ours; the security policy does not change.
+- The inline scripts are constant code of ours; no security policy changes. The policies of the
+  website and the web app allow inline scripts, and Tauri adds the hash of each script of the
+  bundled page to the native policy at build time.
 - The build takes the message format plugin from the locked npm package, so it runs no code from
   the network. Fink loads the same pinned version from a CDN in the translator's browser.
 - No personal data: the choice stays in the browser.
@@ -172,15 +193,14 @@ Not built: our own translation files format, a translation server, or per-user s
 
 | Criterion | Test                                                                                    |
 | --------- | --------------------------------------------------------------------------------------- |
-| 1, 11     | unit: no unknown keys, empty texts or changed placeholders; browser: all text is marked |
+| 1, 10     | unit: keys, placeholders, empty and reordering texts; browser: all text is marked       |
 | 2, 3      | unit (`core`): matching; browser: with another browser language, then after a choice    |
 | 4         | unit: picker names                                                                      |
 | 5, 6      | unit: no one-sided classes; browser: right-to-left test language                        |
-| 7         | none yet: no date, number or plural is shown; the first one comes with its test         |
-| 8, 9      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules      |
-| 10        | browser: offline start keeps language and direction; the native app loads that shell    |
-| 12        | unit (`scripts`): the review input contains the English texts                           |
-| 13        | unit: a language added to the settings is in the build; picker and routes read its list |
-| 14        | unit: German and English are complete; test languages only in development and tests     |
-| 15        | browser: every page in every language, 320 to 1280 px and 200 % text: nothing cut off   |
-| 16        | browser: the same right to left, account and error states; review of the drawings       |
+| 7, 8      | browser: prerendered HTML has `lang`, `dir`, canonical, `hreflang`; redirect rules      |
+| 9         | browser: offline start keeps language and direction; the native app loads that shell    |
+| 11        | unit (`scripts`): the review input contains the English texts                           |
+| 12        | unit: a language added to the settings is in the build; picker and routes read its list |
+| 13        | unit: German and English are complete; test languages only in development and tests     |
+| 14        | browser: every page in every language, 320 to 1280 px and 200 % text: nothing cut off   |
+| 15        | browser: the same right to left, account and error states; review of the drawings       |

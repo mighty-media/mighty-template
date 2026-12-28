@@ -2,10 +2,10 @@
 
 Thank you! You can help in several ways, not only with code.
 
-- **Translate:** this is especially valuable, and you need no programming. Translating in the
-  browser is planned; until then, tell us your language in the
-  [support portal](https://support.example.com). The AI reviewers check every translation for
-  meaning and fit, and a person corrects what they flag.
+- **Translate:** this is especially valuable, and you need no programming: you edit the texts in
+  the browser, see [how to translate](apps/website/content/docs/languages.mdx). Or tell us your
+  language in the [support portal](https://support.example.com). The AI reviewers check every
+  translation for meaning and fit, and a person corrects what they flag.
 - **Report a problem or wish:** in the [support portal](https://support.example.com). That
   is the way in for everyone; GitHub issues are for the team and its agents. Please remove
   personal data from texts and screenshots. Security problems go privately, see
@@ -99,7 +99,7 @@ choose **Unstack** in the stack menu at the top of the pull request.
 ```bash
 bun run format
 bun run check
-bun run build && bun run test:e2e
+bun run build:test && bun run test:e2e
 ```
 
 ## Which checks run

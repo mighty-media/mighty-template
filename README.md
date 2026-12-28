@@ -39,8 +39,9 @@ It starts from a **template**, so the groundwork is already done:
 ## 🤝 Help us, translators especially
 
 **You do not need to write code to help, and translators are among the most valuable helpers:**
-every language opens the app to more people. Translating in the browser is planned. Until then, tell
-us in the [support portal](https://support.example.com) which language you can help with.
+every language opens the app to more people. You translate in the browser:
+[how to translate](apps/website/content/docs/languages.mdx). Or tell us in the
+[support portal](https://support.example.com) which language you can help with.
 
 Ideas, bug reports, testing, writing and code are just as welcome: see
 [how to help](apps/website/content/docs/contributing.mdx) 💛

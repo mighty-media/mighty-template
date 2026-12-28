@@ -75,7 +75,8 @@ jobs:
           name: coverage
           path: coverage/lcov.info
           retention-days: 1
-      - run: bun run build
+      # With the two test languages, which only the browser tests read.
+      - run: bun run build:test
       - run: bunx playwright install --with-deps chromium
         working-directory: apps/app
       - run: bun run test:e2e
@@ -278,15 +279,14 @@ jobs:
           git init --quiet /rules
           git -C /rules fetch --quiet --depth 1 https://github.com/semgrep/semgrep-rules.git "$RULES"
           git -C /rules checkout --quiet FETCH_HEAD
-      # Left out: untranslated text until translations exist (#13), props that shared components
-      # pass through on purpose, stage names taken for images, functions merely called "prompt",
-      # and braces of GraphQL or JSON taken for forgotten placeholders.
+      # Left out: props that shared components pass through on purpose, stage names taken for
+      # images, functions merely called "prompt", and braces of GraphQL or JSON taken for forgotten
+      # placeholders.
       - run: >-
           semgrep scan --error --metrics=off --disable-version-check
           --config /rules/typescript --config /rules/javascript --config /rules/rust
           --config /rules/dockerfile --config /rules/yaml/github-actions
           --config /rules/yaml/docker-compose --config /rules/generic/secrets
-          --exclude-rule rules.typescript.react.portability.i18next.jsx-not-internationalized
           --exclude-rule rules.typescript.react.best-practice.react-props-spreading
           --exclude-rule rules.dockerfile.best-practice.missing-image-version
           --exclude-rule rules.javascript.lang.best-practice.javascript-prompt

@@ -8,7 +8,8 @@
     "./lib/*": "./src/lib/*.ts",
     "./theme": "./src/theme.ts",
     "./fonts": "./src/fonts.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./language": "./src/language.ts"
   },
   "scripts": {
     "typecheck": "tsc"
@@ -17,6 +18,7 @@
     "@base-ui/react": "1.10.0",
     "@fontsource/ibm-plex-sans": "6.0.0",
     "@fontsource/ibm-plex-sans-hebrew": "6.0.0",
+    "@repo/core": "workspace:*",
     "@tabler/icons-react": "3.62.0",
     "class-variance-authority": "0.7.1",
     "react": "19.3.1",

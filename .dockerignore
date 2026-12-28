@@ -18,3 +18,5 @@
 *.p8
 *.p12
 *.mobileprovision
+**/.i18n
+**/src/paraglide

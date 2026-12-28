@@ -9,13 +9,14 @@ const nameOnProfile = "synced across devices";
 
 async function signIn(page: Page, email: string, button: "Sign in" | "Create account") {
   await page.goto("/settings");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder("Password").fill(password);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: button }).click();
 }
 
+// The address stands between invisible marks that keep its direction, so it is matched on its own.
 const signedIn = (page: Page, email: string) =>
-  expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  expect(page.getByText("Signed in as")).toContainText(email);
 
 /** The push that carries the profile, so that the other device only looks after it arrived. */
 const pushed = (page: Page) =>
@@ -45,7 +46,7 @@ test("data reaches a second device, and deleting the account removes it", async 
 
   await second.getByRole("button", { name: "Delete account" }).click();
   await second.getByRole("button", { name: "Really delete everything" }).click();
-  await expect(second.getByPlaceholder("Email")).toBeVisible();
+  await expect(second.getByLabel("Email")).toBeVisible();
 
   const third = await (await browser.newContext()).newPage();
   await signIn(third, email, "Sign in");

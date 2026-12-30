@@ -17,5 +17,5 @@ test("no Markdown outside its home", () => {
 test("the page GitHub links for contributors holds only links", async () => {
   const text = await Bun.file(new URL("../../.github/CONTRIBUTING.md", import.meta.url)).text();
   const lines = text.split("\n").filter((line) => line && !line.startsWith("# "));
-  expect(lines.filter((line) => !/^- \[[^\]]+\]\([^)]+\)/.test(line))).toEqual([]);
+  expect(lines.filter((line) => !/^- \[[^\]]+\]\([^)]+\)$/.test(line))).toEqual([]);
 });

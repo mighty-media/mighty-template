@@ -27,8 +27,9 @@ the real one.
 
 Numbered acceptance criteria of the design.
 
-1. **One source.** One design document holds everything, organised as
-   [Design first](../apps/website/content/docs/design.mdx) says.
+1. **One source.** One library file holds variables, components, patterns and feasts; area files
+   (website, app and their prototypes) use it. A shared OpenPencil document holds about 24 MB,
+   so one file cannot hold all screens.
 2. **Built in layers.** Variables, then components, then patterns, then screens, then the
    prototype. A screen holds instances; anything used twice is a component, and components nest
    (a card holds button, icon and text components).
@@ -80,12 +81,30 @@ Numbered acceptance criteria of the design.
 
 ## Design
 
-The pages are those of [Design first](../apps/website/content/docs/design.mdx). What OpenPencil's
+The pages are those of [Design first](../apps/website/content/docs/design.mdx), spread over
+these files:
+
+| File | Holds                                                          |
+| ---- | -------------------------------------------------------------- |
+| 1    | library: foundations, components, patterns, themes and feasts  |
+| 2    | website pages on desktop and phone, home on three feasts       |
+| 3    | docs, sizes (1280, 820, 320) and five languages of the website |
+| 4    | website click prototype with theme switching                   |
+| 5    | app pages on desktop, sign-in steps and their states           |
+| 6    | app on phone, overlays, languages, themes                      |
+| 7    | app click prototype                                            |
+| 8    | sign-in click prototype                                        |
+
+The files are kept outside the repository until they are in the shared workspace. What OpenPencil's
 preview cannot do is stated on "00 Start here" and covered by a clickable HTML preview, a private
 page shared with the owner: going from any button to any screen (only tabs, menus and dialogs
 switch content), checking typed values, signing in with made-up data, and switching mode or
 language on click. The preview also shows Hebrew, which OpenPencil draws as empty boxes. It is a
 picture of the behaviour, not app code, and is thrown away once the app is built.
+
+Known gaps against the criteria: the languages are fixed frames and the prototypes do not switch
+them; in the sign-in prototype only email link, GitHub, passkey and guest lead on; the theme switch
+of the app prototype covers the start page; text at 200 % is not drawn.
 
 ## Algorithm
 

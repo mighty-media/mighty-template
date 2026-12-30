@@ -10,7 +10,7 @@ money, it says so.
 
 - A [GitHub](https://github.com) account.
 - On your computer: [Git](https://git-scm.com), [Bun](https://bun.sh) and the
-  [GitHub CLI](https://cli.github.com). Only for desktop apps: [Rust](https://rustup.rs).
+  [GitHub CLI](https://cli.github.com). Only to build the desktop and phone apps: [Rust](https://rustup.rs).
 - For accounts and sync: [Appwrite Cloud](https://cloud.appwrite.io), where the managed
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](/docs/self-hosting)).
@@ -93,8 +93,9 @@ Make two projects: one for testing (`my-app-dev`) and one for your users (`my-ap
 3. Create the database, its tables and the server function (**paid**):
 
 ```bash
+read -rs APPWRITE_API_KEY && export APPWRITE_API_KEY   # paste the key: it stays out of the history
 APPWRITE_ENDPOINT=https://<region>.cloud.appwrite.io/v1 \
-APPWRITE_PROJECT_ID=<project id> APPWRITE_API_KEY=<key> \
+APPWRITE_PROJECT_ID=<project id> \
 bun run appwrite:deploy --create-database
 ```
 

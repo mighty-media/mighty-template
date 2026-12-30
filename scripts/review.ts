@@ -62,6 +62,7 @@ import {
   type Service,
   withoutSecrets,
 } from "./lib/reviewers.ts";
+import { LIST_PAGE } from "./lib/together.ts";
 
 const env = process.env;
 const repo = env.REPO;
@@ -194,7 +195,7 @@ const allRules = async () =>
     await read(".github/review/rules.md"),
     await read("VALUES.md"),
     await read("AGENTS.md"),
-    await read("TOGETHER.md"),
+    await read(LIST_PAGE),
   ].join("\n\n");
 
 /** The free reviewers that are set up, in the order in which they are asked. */

@@ -82,7 +82,7 @@ export function rewrites(
   return {
     "README.md": (text) => unfund(resupport(rehome(text))),
     ".github/FUNDING.yml": () => "# Your donation page, e.g. ko_fi: your-name\n",
-    "CONTRIBUTING.md": resupport,
+    "apps/website/content/docs/contributing.mdx": resupport,
     // Two apps on one server must not share a project name or a database address.
     "deploy/compose.yml": (text) => reimage(text).replace(PROJECT, `:-${slugify(to.name)}}`),
     "deploy/.env.example": reimage,

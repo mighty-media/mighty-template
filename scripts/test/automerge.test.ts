@@ -95,6 +95,13 @@ describe("auto merge", () => {
     ]);
   });
 
+  test("keeps the list of what belongs together and the licence terms for people", () => {
+    const pages = ["what-belongs-together", "licence"].map((page) =>
+      file(`apps/website/content/docs/${page}.mdx`),
+    );
+    expect(protectedFiles(pages)).toHaveLength(pages.length);
+  });
+
   test("keeps the foundation for people", () => {
     const guarded = [
       file(".github/workflows/ci.yml"),

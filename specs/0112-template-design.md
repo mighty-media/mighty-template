@@ -36,7 +36,7 @@ Numbered acceptance criteria of the design.
 3. **Variables carry every choice.** `Accent` (default and seven feast colours), `Color mode`
    (Light, Dim, Dark), `Language` (English, German, Hebrew, Arabic, Japanese: very different
    lengths, scripts and directions; English and German ship first, issue #13) and `Layout`
-   (corners and spacing). Phone, tablet and desktop widths are drawn as frames on "32 Sizes".
+   (corners and spacing). Phone, tablet and desktop widths are drawn as frames on "13 Sizes".
 4. **Sign in.** Drawn with all states (empty, typing, loading, wrong input, too many attempts,
    offline): email and password, create account, magic link, email code with security phrase,
    phone code, passkey, OAuth (GitHub, Google, Apple, Microsoft, "more"), continue as guest and
@@ -82,18 +82,19 @@ Numbered acceptance criteria of the design.
 ## Design
 
 The pages are those of [Design first](../apps/website/content/docs/design.mdx), spread over
-these files:
+these files. They are named `<number>-<name>.fig`; the `design:` link above is the earlier single
+document, kept until the new design is approved.
 
-| File | Holds                                                          |
-| ---- | -------------------------------------------------------------- |
-| 1    | library: foundations, components, patterns, themes and feasts  |
-| 2    | website pages on desktop and phone, home on three feasts       |
-| 3    | docs, sizes (1280, 820, 320) and five languages of the website |
-| 4    | website click prototype with theme switching                   |
-| 5    | app pages on desktop, sign-in steps and their states           |
-| 6    | app on phone, overlays, languages, themes                      |
-| 7    | app click prototype                                            |
-| 8    | sign-in click prototype                                        |
+| File                                  | Holds                                                          |
+| ------------------------------------- | -------------------------------------------------------------- |
+| 1-mighty-design-library               | library: foundations, components, patterns, themes and feasts  |
+| 2-website-pages                       | website pages on desktop and phone, home on three feasts       |
+| 3-website-docs-sizes-languages        | docs, sizes (1280, 820, 320) and five languages of the website |
+| 4-website-prototype                   | website click prototype with theme switching                   |
+| 5-app-screens-and-sign-in             | app pages on desktop, sign-in steps and their states           |
+| 6-app-phone-overlays-languages-themes | app on phone, overlays, languages, themes                      |
+| 7-app-prototype                       | app click prototype                                            |
+| 8-app-sign-in-prototype               | sign-in click prototype                                        |
 
 The files are kept outside the repository until they are in the shared workspace. What OpenPencil's
 preview cannot do is stated on "00 Start here" and covered by a clickable HTML preview, a private
@@ -110,11 +111,12 @@ of the app prototype covers the start page; text at 200 % is not drawn.
 
 Order of work, each step checked before the next:
 
-1. Keep a named version of the current file, then create the variable collections.
-2. Rebuild the existing parts on them, move them to `02 Components`, delete nothing until its
-   replacement is in place.
-3. Draw patterns, then screens, then copy screens into mode, language and size frames.
-4. Build the prototype from instances and click through every flow of criterion 4, 5 and 7.
+1. Keep a named version of the current file and delete nothing until its replacement is approved.
+2. In the library file, create the variable collections, then the components and patterns, and
+   publish it as the library `mighty-design`.
+3. Create the area files, each using that library, draw their screens, then copy screens into
+   mode, language and size frames.
+4. Build the prototype files from instances and click through every flow of criterion 4, 5 and 7.
 5. Run the lint and overlap checks and look at an export of every page.
 
 ## Abstraction
@@ -136,13 +138,14 @@ system fonts, so no large font file is shipped.
 
 ## Verification
 
-| Criteria | Proof                                                                   |
-| -------- | ----------------------------------------------------------------------- |
-| 1, 2     | page list and component list of the file                                |
-| 3, 9, 10 | export of one screen in each mode, language and width                   |
-| 4 to 8   | export of each screen page                                              |
-| 11, 12   | theme page and preview with reduced motion                              |
-| 13       | click-through of the prototype and of the HTML preview, listed per flow |
+| Criteria | Proof                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| 1, 2     | page and component list of the library; the area files use its components and draw none of them again |
+| 3, 9, 10 | export of one screen in each mode, language and width                                                 |
+| 4 to 8   | export of each screen page                                                                            |
+| 11, 12   | theme page and preview with reduced motion                                                            |
+| 13       | click-through of the prototype and of the HTML preview, listed per flow                               |
 
 The owner approves with the label `design: approved` on issue #112 (and on #13, #16, #97 and #99,
-whose screens are part of this file).
+whose screens are part of these files). The approval covers all eight files as handed over: the
+owner saves a named version of each in OpenPencil, and the names are added here.

@@ -137,7 +137,7 @@ describe("the script of a static page", () => {
   test("keeps a value from ending the script element", () => {
     const odd = "</script>\u2028";
     const scripts = [languageScript({ [odd]: "ltr" }, odd), redirectScript([odd], odd)];
-    for (const text of scripts) expect(text).not.toMatch(/<\/script|\u2028/);
+    for (const text of scripts) expect(text).not.toMatch(/<\/script|\u2028/i);
     expect(run(scripts[0] as string, {}).root.lang).toBe(odd);
   });
 

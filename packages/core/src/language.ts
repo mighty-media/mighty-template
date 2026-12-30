@@ -91,6 +91,16 @@ export function languageName(code: string): string {
 /** Reads the choice in a page's head; storage can be blocked. */
 const READ_CHOICE = `var chosen;try{chosen=localStorage.getItem("${LANGUAGE_KEY}")}catch(e){}if(!chosen){var found=document.cookie.match(/(?:^|; )${LANGUAGE_KEY}=([^;]*)/);chosen=found&&found[1]}`;
 
+/**
+ * A value as a literal for the scripts below. JSON alone would let `</script>` in a value end the
+ * script element of the page.
+ */
+const literal = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    /[<>\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+
 /** Marks a page that was not made in the visitor's language: its texts wait for the app. */
 export const UNLOCALIZED_ATTRIBUTE = "data-unlocalized";
 
@@ -103,7 +113,7 @@ export function languageScript(
   directions: Readonly<Record<string, Direction>>,
   fallback: string,
 ): string {
-  return `(function(){var root=document.documentElement;if(root.getAttribute("lang"))return;var resolve=${resolveLanguage};var directions=${JSON.stringify(directions)};${READ_CHOICE};var language=resolve(chosen,navigator.languages||[],Object.keys(directions),${JSON.stringify(fallback)});root.lang=language;root.dir=directions[language];root.setAttribute("${UNLOCALIZED_ATTRIBUTE}","")})()`;
+  return `(function(){var root=document.documentElement;if(root.getAttribute("lang"))return;var resolve=${resolveLanguage};var directions=${literal(directions)};${READ_CHOICE};var language=resolve(chosen,navigator.languages||[],Object.keys(directions),${literal(fallback)});root.lang=language;root.dir=directions[language];root.setAttribute("${UNLOCALIZED_ATTRIBUTE}","")})()`;
 }
 
 /**
@@ -113,5 +123,5 @@ export function languageScript(
  * and a shared link should open in its own language.
  */
 export function redirectScript(languages: readonly string[], base: string): string {
-  return `(function(){var resolve=${resolveLanguage};var languages=${JSON.stringify(languages)};var base=${JSON.stringify(base)};var path=location.pathname;var first=path.split("/")[1];if(first!==base&&languages.indexOf(first)>=0)return;${READ_CHOICE};if(path!=="/"&&languages.indexOf(chosen)<0)return;var language=resolve(chosen,navigator.languages||[],languages,base);if(language!==base)location.replace("/"+language+path+location.search+location.hash)})()`;
+  return `(function(){var resolve=${resolveLanguage};var languages=${literal(languages)};var base=${literal(base)};var path=location.pathname;var first=path.split("/")[1];if(first!==base&&languages.indexOf(first)>=0)return;${READ_CHOICE};if(path!=="/"&&languages.indexOf(chosen)<0)return;var language=resolve(chosen,navigator.languages||[],languages,base);if(language!==base)location.replace("/"+language+path+location.search+location.hash)})()`;
 }

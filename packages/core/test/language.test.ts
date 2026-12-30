@@ -134,6 +134,13 @@ describe("the script of a static page", () => {
     expect(attributes["data-unlocalized"]).toBeUndefined();
   });
 
+  test("keeps a value from ending the script element", () => {
+    const odd = "</script>\u2028";
+    const scripts = [languageScript({ [odd]: "ltr" }, odd), redirectScript([odd], odd)];
+    for (const text of scripts) expect(text).not.toMatch(/<\/script|\u2028/i);
+    expect(run(scripts[0] as string, {}).root.lang).toBe(odd);
+  });
+
   test("prefers the choice in storage, then the cookie", () => {
     expect(run(script, { stored: "de", languages: ["he"] }).root.lang).toBe("de");
     expect(run(script, { cookie: "a=1; lang=he" }).root.lang).toBe("he");

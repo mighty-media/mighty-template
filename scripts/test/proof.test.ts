@@ -114,19 +114,13 @@ test("the key of the app is for main alone", () => {
   expect(ENVIRONMENTS).toContainEqual({ name: "proof", branch: "main" });
 });
 
-const restoresCache = (step: Step) =>
-  /actions\/cache|rust-cache/.test(step.uses ?? "") ||
-  (step.uses?.includes("setup-bun") === true && step.with?.["no-cache"] !== true);
+const isTrusted = (job: Job) =>
+  job.environment !== undefined || Object.values(job.permissions ?? {}).includes("write");
 
-/** The jobs of one workflow that hold a key or may write, and yet restore a cache. */
-function unsafeJobs(jobs: Record<string, Job>): string[] {
-  return Object.entries(jobs)
-    .filter(
-      ([, job]) =>
-        job.environment !== undefined || Object.values(job.permissions ?? {}).includes("write"),
-    )
-    .filter(([, job]) => job.steps?.some(restoresCache))
-    .map(([name]) => name);
+function restoresCache(step: Step): boolean {
+  const cached = /actions\/cache|rust-cache/.test(step.uses ?? "");
+  const bun = step.uses?.includes("setup-bun") === true && step.with?.["no-cache"] !== true;
+  return cached || bun;
 }
 
 test("no job that holds a key or may write restores a cache", async () => {
@@ -138,7 +132,9 @@ test("no job that holds a key or may write restores a cache", async () => {
     const { jobs } = Bun.YAML.parse(await Bun.file(join(folder, file)).text()) as {
       jobs: Record<string, Job>;
     };
-    unsafe.push(...unsafeJobs(jobs).map((name) => `${file}: ${name}`));
+    for (const [name, job] of Object.entries(jobs)) {
+      if (isTrusted(job) && (job.steps ?? []).some(restoresCache)) unsafe.push(`${file}: ${name}`);
+    }
   }
   expect(unsafe).toEqual([]);
 });

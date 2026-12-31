@@ -141,17 +141,17 @@ completeness check read the milestone list and need no further requests for each
 
 ## Verification
 
-| Criterion  | Test                                                                                |
-| ---------- | ----------------------------------------------------------------------------------- |
-| 1, 2, 14   | review of the Releases and Issues pages                                             |
-| 3, 4, 6    | unit (`triage`): placed, unsure, unreadable, unavailable, set meanwhile, both caps  |
-| 3 security | unit: a hostile text and a hostile answer change nothing but the allowed three      |
-| 3 retry    | unit: a failed milestone write leaves one comment after the next run                |
+| Criterion  | Test                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ |
+| 1, 2, 14   | review of the Releases and Issues pages                                              |
+| 3, 4, 6    | unit (`triage`): placed, unsure, unreadable, unavailable, set meanwhile, both caps   |
+| 3 security | unit: a hostile text and a hostile answer change nothing but the allowed three       |
+| 3 retry    | unit: a failed milestone write leaves one comment after the next run                 |
 | 5          | unit: the request holds the released version, the goals and both ends of a long text |
-| 7, 8       | unit (`milestones`): after a patch and after a minor release                        |
-| 9, 10      | unit (`release-pr`): incomplete, complete, empty patch, `dev` moved on, list        |
-| 11         | unit: open issue, version differs, complete and matching                            |
-| 12, 13     | review of `AGENTS.md`                                                               |
+| 7, 8       | unit (`milestones`): after a patch and after a minor release                         |
+| 9, 10      | unit (`release-pr`): incomplete, complete, empty patch, `dev` moved on, list         |
+| 11         | unit: open issue, version differs, complete and matching                             |
+| 12, 13     | review of `AGENTS.md`                                                                |
 
 ## Cost and way back
 

@@ -65,6 +65,13 @@ push(pending versions):
     only then mark them synced   # a failure leaves them pending
 ```
 
+## 🔀 How much one function may branch
+
+`bun run lint` refuses a function with a cognitive complexity above 15: split it into functions
+with names that say what each part does. The files that `biome.json` lists under `overrides` were
+written before the limit. Take a file off that list once you have split its functions, and never
+add one.
+
 ## 💬 What to comment
 
 Names and types say what the code does. A comment says why, and what the code cannot show:

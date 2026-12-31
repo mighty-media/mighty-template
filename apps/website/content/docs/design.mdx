@@ -10,7 +10,7 @@ finished code.
 
 1. Write down what it should do, with its empty, loading, error and offline cases
    ([specs](https://github.com/mighty-media/mighty-template/tree/dev/specs)).
-2. Draw it in [OpenPencil](https://openpencil.dev), in the [design files](#-the-design-files) of the
+2. Draw it in [OpenPencil](https://openpencil.dev), in the [design file](#-the-design-file) of the
    app. The issue gets the label `status: design`.
 3. The owner looks and approves with the label `design: approved`.
 4. Complete the spec; a person approves it.
@@ -21,25 +21,19 @@ history) and write its name into the spec. Whoever changes an approved screen la
 `design: approved` and asks again: the check only sees the label, so this rule is the author's to
 keep.
 
-## 🗂️ The design files
+## 🗂️ The design file
 
-A shared OpenPencil document holds about 24 MB, so a whole app does not fit into one. One library
-file holds what is reused; area files use the library and hold the screens. Never draw a library
-component again in an area file. Every file starts with the page `00 Start here`: what is where.
+One file holds the whole design of an app, so every screen uses the same components. It needs a
+server that holds it: a self-hosted OpenPencil Cloud takes documents up to 256 MB, the hosted one
+24 MB. Divider pages group the page list, and numbers leave room for new pages in each group.
 
-| File                      | Pages                                                                                                                                                                   |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library                   | `01 Foundations` (variables, type, spacing, radius, shadows, motion, icons), `02 Components` (with all states), `03 Patterns` (dialogs, states), `04 Themes and feasts` |
-| Website                   | `10 Website desktop`, `11 Website phone`                                                                                                                                |
-| Docs, sizes, languages    | `12 Docs`, `13 Sizes`, `14 Languages` (right to left included)                                                                                                          |
-| Website prototype         | `90 Prototype`                                                                                                                                                          |
-| App screens and sign-in   | `20 Sign in` (every way to sign in and every account flow), `21 App`                                                                                                    |
-| App on phone and variants | `22 App phone`, `23 Overlays and states`, `30 Languages`, `31 Themes`                                                                                                   |
-| App prototype             | `90 Prototype`                                                                                                                                                          |
-| Sign-in prototype         | `91 Sign-in prototype`                                                                                                                                                  |
-
-Which files make up the template's design is listed in
-[its spec](https://github.com/mighty-media/mighty-template/blob/dev/specs/0112-template-design.md).
+| Group            | Pages                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Start            | `00 Start here`: what is where and how to add something                                                                         |
+| Design system    | `01 Foundations`, `02 Components` (with all states), `03 Patterns`, `04 Themes and feasts`                                      |
+| Website and docs | `10` desktop, `11` phone, `12` sizes, `13` languages (right to left included), `15 Docs`                                        |
+| App              | `20 Sign in`, `21 App`, `22` phone, `23` overlays and states, `24` languages, `25` themes, `26` consent, `27` legal and reading |
+| Prototypes       | `90` website, `91` app, `92` sign-in: clickable, built from instances                                                           |
 
 ## 🧱 Built in layers
 

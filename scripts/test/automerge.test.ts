@@ -261,6 +261,13 @@ test("only a person's latest request for changes holds a merge back", () => {
   expect(changesRequested([{ state: "CHANGES_REQUESTED", user: null }])).toBe(true);
 });
 
+describe("package scripts", () => {
+  test("leaves a change of what the checks run to a person", () => {
+    const reasons = refusals(candidate({ changedScripts: ["package.json"] }));
+    expect(reasons).toContain("changes package scripts: package.json");
+  });
+});
+
 describe("an approval", () => {
   const at = (minute: number) => `2026-01-01T10:${String(minute).padStart(2, "0")}:00Z`;
   const labeled = (minute: number, type = "User", name = APPROVAL_LABEL) => ({

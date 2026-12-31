@@ -1,0 +1,6 @@
+{
+  "title": "Use",
+  "description": "For users of the app",
+  "root": true,
+  "pages": ["index", "quick-start", "guides", "reference"]
+}

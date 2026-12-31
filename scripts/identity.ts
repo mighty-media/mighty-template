@@ -16,8 +16,8 @@ const LINKING_PAGES = [
   "app-map",
   "automation",
   "design",
+  "first-feature",
   "licence",
-  "new-app",
   "pull-requests",
   "specs",
 ];

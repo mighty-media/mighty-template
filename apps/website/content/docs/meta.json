@@ -1,27 +1,3 @@
 {
-  "pages": [
-    "index",
-    "app-map",
-    "contributing",
-    "new-app",
-    "domains",
-    "planning",
-    "design",
-    "how-a-change-happens",
-    "pull-requests",
-    "issues-and-releases",
-    "releases",
-    "specs",
-    "what-belongs-together",
-    "licence",
-    "automation",
-    "architecture",
-    "data-and-sync",
-    "backend",
-    "native",
-    "languages",
-    "deployment",
-    "self-hosting",
-    "privacy"
-  ]
+  "pages": ["(build)", "use"]
 }

@@ -77,8 +77,10 @@ except `SECURITY.md`, whose text GitHub shows.
    [Design first](apps/website/content/docs/design.mdx) says how the design file is built; its code
    export is a draft, never the result.
 4. The roadmap lives only on GitHub (issues, milestones); the sync shows it in the support
-   portal, so keep no second one. A milestone is one release and is named by its version (see
-   [Releases](apps/website/content/docs/releases.mdx)).
+   portal, so keep no second one. A milestone is one release, named by its version, with one goal;
+   `Later` is the one milestone that is no release (see
+   [Releases](apps/website/content/docs/releases.mdx)). Whoever opens an issue for a person picks
+   the milestone by its goal and says why. Planning includes keeping goals, order and `Later` tidy.
 
 ## Design principles
 

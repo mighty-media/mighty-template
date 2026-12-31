@@ -45,20 +45,34 @@ and the roadmap are also reconciled every three hours.
 
 ## Milestones
 
-A milestone is one release, named by its version, for example `0.2.0`. Its issues are what the
-release will contain. [Releases](/docs/releases) says when and which number.
+A milestone is one release, named by its version, for example `0.2.0`, and has **one goal** in its
+description. An issue belongs to it only if it serves that goal. The milestone `Later` is no
+release: it holds what is not planned. [Releases](/docs/releases#which-number) says which number.
 
-Nobody has to remember the milestone: the workflow **Board** gives one to every issue that has none.
+### Who places an issue
 
-| Issue                                 | Milestone                     |
-| ------------------------------------- | ----------------------------- |
-| a bug, or work that has started       | the next release              |
-| an idea in the backlog                | the last planned release      |
-| merged into `dev`                     | the next release              |
-| open in a version that is already out | the next release              |
-| dropped, or an alarm of the live test | none is set                   |
+- **A person, or an agent asked by one,** picks the milestone by its goal and says why. A milestone
+  that is set is never changed by a workflow.
+- **A new issue without one** is read by a free [AI reviewer](/docs/pull-requests#the-ai-review)
+  in the workflow **Board**. It chooses by the goals and says why in a comment. When no goal fits,
+  it is unsure or cannot be read, the issue goes to `Later` with the label `needs: human`. It
+  places at most 5 issues a run and 20 a day. Without reviewer keys, or while none answers, the
+  issue waits without a milestone.
+- **A bug** in a released version belongs to the patch milestone (`x.y.z+1`), a bug in something
+  not released yet to the milestone of that feature.
 
-You can move an open issue to any other milestone, and it stays there, also when work on it starts. If no release is planned,
-the workflow creates the milestone of the next minor version.
+Its comment is all the reviewer can write, besides the milestone and that label: the text of an
+issue comes from strangers and is only data.
+
+### What happens by itself
+
+| When | The workflow **Board** |
+| ---- | ---------------------- |
+| `x.y.z` is released | opens the milestone `x.y.z+1` |
+| a new minor version is released | moves open issues of the older patch milestone to the new one and closes the old one |
+| finished work has no version | gives it the next version |
+| an open issue sits in a released version | moves it to the patch milestone |
+
+Minor and major milestones are never opened by a workflow: a goal is a person's decision.
 
 _This page was written with AI help._

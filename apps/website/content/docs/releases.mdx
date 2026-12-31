@@ -24,19 +24,38 @@ new version nothing happens.
 - **Read the [app map](/docs/app-map)** before you merge a release, and
   correct what is no longer true.
 - **Every release has a [milestone](/docs/issues-and-releases#milestones).** Its issues are its
-  scope.
-- **Every issue gets a milestone by itself**, as
-  [Issues and milestones](/docs/issues-and-releases#milestones) describes.
+  scope, its number is the version.
 - **The story of a release** is the milestone's description: a few friendly paragraphs for users,
   in English. It opens the release notes and the changelog, so write it before you merge; the
   release pull request shows the result. What follows a line `---` is left out, but it is not
   private: anyone who sees the repository can read the whole description.
-- **When to release:** every issue of the milestone is closed (merged into `dev`), the live tests
-  on `dev` are green and the version in `apps/app/src-tauri/tauri.conf.json` (and `Cargo.toml`)
-  matches the milestone. An issue that is not ready moves to the next milestone.
-- **Which number:** `0.y.0` for new features, `0.y.z` for fixes only, which may be released at any
-  time. `1.0.0` is the first release for real users of an app made from this template; after that,
-  `x` changes when something breaks for those users or their data.
+- **When to release:** when the next version is complete. The next version is the lowest open
+  version milestone that has an issue, and it is complete when it has no open issue. So a fix is
+  released as soon as the patch milestone is done, also when the next minor version is not.
+  An issue that is not ready moves to a later milestone.
+- **The release pull request** opens only then, after the live tests passed on the tip of `dev`.
+  It lists open issues without a milestone, so that no bug slips past. The required check
+  **`release ready`** passes only while the version is complete and
+  `apps/app/src-tauri/tauri.conf.json` and `Cargo.toml` carry its number; its log says what is
+  missing. Set the number with a pull request into `dev`.
+- **`dev` is always safe to release.** A pull request is complete in itself, and a new feature of a
+  later minor version stays switched off until that version is released.
+
+## Which number
+
+A version is `x.y.z`:
+
+| Part | Rises for | Example |
+| ---- | --------- | ------- |
+| `x`, major | breaking changes, announced loudly: something breaks for users, their data or apps built on the template | `2.0.0` |
+| `y`, minor | improvements, step by step, also large new features that break nothing | `0.3.0` |
+| `z`, patch | fixed bugs and closed security gaps, nothing new | `0.2.1` |
+
+Below `1.0.0` a breaking change raises `y`. `1.0.0` is the first release for real users of an app
+made from this template.
+
+## The release itself
+
 - **Draft first:** a release builds the images and the apps for Linux, Windows, macOS and Android,
   tests each, and becomes public only when all passed
   ([downloads](/docs/native#-downloads)). If a job fails, use **Re-run failed jobs**.
@@ -45,5 +64,5 @@ new version nothing happens.
   with the version and `latest` on the GitHub container registry.
 - **Stores:** the published release then goes to every store that is switched on
   ([stores](/docs/native#-stores)).
-- **After the release:** the workflow closes the milestone. Set the next version only when its
-  milestone is complete: a new version that reaches `main` is released at once.
+- **After the release:** the workflow closes the milestone and opens the one for its fixes
+  (`x.y.z+1`).

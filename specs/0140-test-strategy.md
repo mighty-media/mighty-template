@@ -28,8 +28,10 @@ penetration test, and load tests, which need a real server first.
 1. **One proof per commit.** A commit is tested on `dev`. The release pull request runs no test
    again that passed on the same commit. It checks the proof: the branch is `dev`, and the checks,
    the live tests and the AI review of exactly this commit passed.
-2. **Nothing slips through.** On `dev`, `CI` covers every change since the last commit that passed
-   it, as the live tests already do. A commit on which a check failed is never proven.
+2. **Nothing slips through.** On `dev`, `CI` covers every change since the last earlier commit that
+   passed it. The live tests keep their own starting point of the same kind. A commit on which a
+   `CI` check failed is never a starting point for `CI`, one with a failed live test never for the
+   live tests, and a release needs both green.
 3. **A release is still tested as a file.** `release.yml` builds, installs and starts every file
    and image before the release becomes public, as today.
 4. **Levels.** A behaviour is tested at the lowest level that can show it:
@@ -54,11 +56,14 @@ penetration test, and load tests, which need a real server first.
    user, as another user, with too much and with broken input.
 7. **Scans** run only against the throwaway stack that a job starts, never against production, a
    deployed site or real data.
-8. **Speed.** The checks of a pull request take at most 5 minutes, those after a merge at most 20.
-   What is slower runs at night and does not hold up a merge.
-9. **Night.** When `dev` changed, a nightly run builds and tests all app files, scans the stack
-   completely, lets the property tests run longer and runs the mutation tests. A failed build or
-   scan opens the same urgent issue as a failed live test. Mutation results are a report only.
+8. **Speed.** The checks of an ordinary pull request take at most 5 minutes, those after a merge
+   at most 20. A pull request that changes how apps are built or tested also tries that, as today.
+   Anything else slower runs at night and does not hold up a merge.
+9. **Night.** A nightly run looks at the newest commit of `dev`. Every night it checks the
+   dependencies for new advisories and scans the stack completely. When `dev` changed since the
+   last nightly run, it also builds and tests all app files, lets the property tests run longer and
+   runs the mutation tests. A failed build or scan opens the same urgent issue as a failed live
+   test. Mutation results are a report only.
 
 ## Design
 
@@ -69,8 +74,9 @@ of how to apply them. `AGENTS.md` states them in a few lines and links to it.
 
 Three pull requests:
 
-1. **Proof once.** `CI` on `dev` compares with the newest successful deployment to `from-dev`, and
-   that deployment waits for the job `approval`, so it means "every check of this commit passed".
+1. **Proof once.** `CI` on `dev` compares with the newest ancestor of its commit that was ever
+   deployed successfully to `from-dev`, never with a later commit whose run finished first. That
+   deployment waits for the job `approval`, so it means "every `CI` check of this commit passed".
    On a pull request from `dev` into `main`, `CI` runs only `approval`, and `Live tests` and
    `App builds` do not run. The required checks of `main` stay: `approval`, `live-tests`,
    `ai-consensus` and the deployment `from-dev`. These four changes belong in one pull request:
@@ -78,7 +84,9 @@ Three pull requests:
 2. **Algorithms and abuse.** Property tests with `fast-check` in `packages/core` and
    `packages/data` and with `proptest` in the function, abuse tests of the routes, the docs page
    and the lines in `AGENTS.md`.
-3. **Night.** A scheduled workflow for behaviour 9, and the ZAP baseline scan in the live web job.
+3. **Night.** A scheduled workflow for behaviour 9, which checks out `dev` because schedules run
+   from the default branch, and the ZAP baseline scan in the live web job, left out on pull
+   requests.
    Mutation tests use `cargo-mutants` for the function and Stryker with its command runner for
    `packages/core`.
 
@@ -98,10 +106,21 @@ what runs and learns one more starting point. New tools, all free: `fast-check` 
 (MIT or Apache-2.0), `cargo-mutants` (MIT), Stryker (Apache-2.0) and the ZAP container
 (Apache-2.0), each pinned.
 
+| Tool          | Instead of                                                            | Upkeep and cost                                 |
+| ------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
+| fast-check    | own random loops: no shrinking to the smallest case                   | a development library to update                 |
+| proptest      | quickcheck: less control over the generated inputs                    | a development crate to update                   |
+| cargo-mutants | no mutation test of the function                                      | night minutes, a report to read                 |
+| Stryker       | no mutation test of `core`                                            | the slowest of the five, at night               |
+| ZAP           | Nuclei: looks for known holes, explores an app less; Burp costs money | a container to update, false alarms to sort out |
+
+All run only in CI, so none reaches a released app or costs money in a public repository.
+
 ## Security
 
-The proof cannot be forged by a pull request from another branch: only `dev` may deploy to
-`from-dev`, and `main` requires it. A scan sends hostile requests, therefore only to a stack that
+A pull request from another branch cannot forge the proof: only `dev` may deploy to
+`from-dev`, and `main` requires it. A workflow on `dev` could, and so it could skip any check;
+therefore only a person merges a change under `.github/`, as today. A scan sends hostile requests, therefore only to a stack that
 lives for one job and holds made-up data. The nightly run has no secrets and may only write issues
 and statuses. Automatic scans do not replace a penetration test by a person; the owner decides
 about one before the first app with real users.

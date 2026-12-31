@@ -88,12 +88,14 @@ export async function statusToken(
     return (await response.json()) as T;
   };
   const { id } = await call<{ id: number }>(`repos/${repo}/installation`);
+  // What the token is narrowed to: this repository, and writing statuses only.
+  const narrowed = {
+    repositories: [repo.slice(repo.indexOf("/") + 1)],
+    permissions: { statuses: "write" },
+  };
   const { token } = await call<{ token: string }>(`app/installations/${id}/access_tokens`, {
     method: "POST",
-    body: JSON.stringify({
-      repositories: [repo.split("/")[1]],
-      permissions: { statuses: "write" },
-    }),
+    body: JSON.stringify(narrowed),
   });
   return token;
 }

@@ -22,8 +22,10 @@ native shell, which `AGENTS.md` does not ask for.
 
 ## Behaviour
 
-1. The docs have one page, **How we write code** (`code.mdx`), with the four rules below.
-   `AGENTS.md` states the rule on where work runs in one or two lines and links to the page.
+1. `AGENTS.md` states the rules below in a few short lines, because it is the home of rules. A
+   new docs page, **How we write code** (`code.mdx`), is the home of how to apply them, with the
+   tables and examples, and `AGENTS.md` links to it. `.github/review/rules.md` stays the one
+   digest for the AI reviewers.
 2. **Where work runs.** React and TypeScript show data and react to input. The first row that
    applies decides:
 
@@ -31,15 +33,18 @@ native shell, which `AGENTS.md` does not ask for.
    | --------------------------------------------------------- | ----------------------------------------------------- |
    | Must the result be trusted (rights, money, other users)?  | the Appwrite function, in Rust                        |
    | Can Appwrite or the database do it (filter, sort, count)? | there, with an index and a limit, via `packages/data` |
-   | Heavy, needed offline, in the desktop or phone app?       | a Rust command in Tauri                               |
-   | Heavy, needed offline, in the browser?                    | Rust compiled to WebAssembly, in a Web Worker         |
+   | Heavy, and only useful with a connection?                 | the Appwrite function, in Rust                        |
+   | Heavy, in the desktop or phone app?                       | a Rust command in Tauri                               |
+   | Heavy, in the browser?                                    | Rust compiled to WebAssembly, in a Web Worker         |
    | Otherwise: showing, small transformations, checking input | TypeScript                                            |
 
    Work is **heavy** when a measurement with the largest expected data shows that it blocks the
    screen for more than 50 milliseconds on a weak phone, the limit of a
    [long task](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongTaskTiming).
    WebAssembly is not used without such a measurement, because passing data to it costs time too.
-   A rule that is needed in more than one of these places is written once, in Rust.
+   A heavy rule that is needed in more than one of these places is written once, in Rust. A light
+   rule stays in `packages/core`, so that it runs offline everywhere. Where the server has to
+   check the same, it checks again in Rust, and a shared test case keeps both alike.
 3. **Data structures** follow from the access: what is read, searched and changed how often, and
    how large it can get. The page shows the usual choice in TypeScript, Rust and SQL for order,
    lookup by key, membership, ranges, queues and text search. Built-in structures and sorting are
@@ -56,7 +61,8 @@ native shell, which `AGENTS.md` does not ask for.
    **Algorithm** for growth of cost, invariants, where the work runs, and pseudocode where rule 4
    asks for it.
 7. `gate` refuses a feature whose spec has an empty **Data** section, for specs of issue 136 and
-   later. Older specs stay as they are.
+   later, counted by the number in the file name, and a spec whose `issue` differs from that
+   number. Older specs stay as they are.
 8. Lint refuses a function with a cognitive complexity above 15.
 9. CI refuses a change that brings the line or function coverage of `functions/api` below 90
    percent.
@@ -76,16 +82,17 @@ Three pull requests, each on its own:
 
 1. **Rules.** The docs page, its entry in `meta.json` and the app map, the template, the line in
    `AGENTS.md`, two sentences in `.github/review/rules.md` (limits, data structure and place of
-   work) and the `gate` check. `parseSpec` requires `Data` only when the issue number is 136 or
-   more.
+   work) and the `gate` check. `gate` requires `Data` when the number in the
+   file name is 136 or more, and refuses such a spec when its `issue` says something else.
 2. **Complexity.** Turn on `complexity/noExcessiveCognitiveComplexity` in `biome.json`. `apps` and
    `packages` pass today. `scripts` has ten functions above the limit: they get an override that
    turns the rule off, then are split in the same or a following pull request, and the override is
    removed.
 3. **Rust coverage.** First add tests for `routes.rs` and `db.rs` until the function is above 90
-   percent. Then CI runs `cargo llvm-cov` with `--fail-under-lines 90` and
-   `--fail-under-functions 90` in place of `cargo test`. `main.rs`, the adapter to the Appwrite
-   runtime, is left out: without it, coverage today is 84 percent of the lines.
+   percent. Then CI runs the tests through `cargo llvm-cov` in place of `cargo test`, with
+   `--fail-under-lines 90 --fail-under-functions 90 --ignore-filename-regex 'main\.rs'`.
+   `main.rs`, the adapter to the Appwrite runtime, is left out: without it, coverage today is 84
+   percent of the lines.
 
 Alternatives considered:
 
@@ -117,7 +124,7 @@ version and checksum of one tool now and then.
 ## Verification
 
 1 to 6: review of the page, `AGENTS.md` and the template. 7: `scripts/test/gate.test.ts`, a new
-spec without `Data` is refused and an older one passes. 8: `bun run lint`. 9: the function job in
+spec without `Data` or with another `issue` than its file name is refused, an older one passes. 8: `bun run lint`. 9: the function job in
 CI.
 
 ## Way back

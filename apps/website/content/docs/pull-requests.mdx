@@ -193,12 +193,20 @@ That only `dev` gets there is GitHub's own rule: `main` requires a deployment to
 `from-dev`, and only the branch `dev` may deploy there. CI does so for every commit of `dev`. A pull
 request from another branch can't be merged, whatever its checks say.
 
-Right after the release, the workflow **Sync dev** brings the merge back into `dev`, so the branches
-stay level and nobody opens a pull request from `main` into `dev`.
+Changes travel one way only:
+
+| From | To | How | Who stops anything else |
+| ---- | -- | --- | ----------------------- |
+| a working branch | `dev` | pull request, squashed | GitHub refuses direct pushes |
+| `dev` | `main` | release pull request, merge commit | GitHub: the deployment `from-dev` and no direct pushes |
+| `main` | `dev` | never | the check `gate` refuses the pull request |
+
+A release leaves a merge commit that only `main` has, so GitHub shows `dev` as behind `main`. That is
+fine: the files are the same. Do not press **Update branch** and do not merge `main` back.
 
 The branch rules are in
 [`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
-On `dev`, repository admins can bypass them on a pull request, and the key of Sync dev may push.
+On `dev`, repository admins can bypass them on a pull request.
 On `main`, only the rule about who may merge has an exception, for admins.
 
 _This page was written with AI help._

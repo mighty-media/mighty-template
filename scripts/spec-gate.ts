@@ -11,6 +11,7 @@ const pull = await api.get<{
   body: string | null;
   user: { login: string };
   base: { sha: string };
+  head: { ref: string; repo: { full_name: string } | null };
 }>(`pulls/${PR_NUMBER}`);
 const files = await api.all<{ filename: string; previous_filename?: string }>(
   `pulls/${PR_NUMBER}/files`,
@@ -19,6 +20,7 @@ const problems = await gate({
   title: pull.title,
   body: pull.body ?? "",
   author: pull.user.login,
+  branch: pull.head.repo?.full_name === REPO ? pull.head.ref : null,
   // A moved file counts under both names.
   files: files.flatMap((file) => [file.filename, file.previous_filename ?? file.filename]),
   readBase: (path) => api.file(path, pull.base.sha),

@@ -60,12 +60,12 @@ gh auth login
 bun run bootstrap
 ```
 
-This creates the branches `dev` and `main`, the labels, the environments, the branch rules, the key
-that keeps `dev` level with `main`, and the security features, and lists what it could not do. Some
-features (branch rules, CodeQL) are free only for public repositories.
+This creates the branches `dev` and `main`, the labels, the environments, the branch rules and the
+security features, and lists what it could not do. Some features (branch rules, CodeQL) are free
+only for public repositories.
 
 With the branch rules, only owners can merge into `main` (tick the bypass box when merging), and
-only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`. Into `dev`,
+only from `dev`: [nothing goes back](/docs/pull-requests#into-main). Into `dev`,
 pull requests of agents merge by themselves; anything that needs a person merges once an admin adds
 the label `merge: approved`.
 
@@ -73,14 +73,7 @@ No terminal? Import the branch rules in the browser: **Settings → Rules → Ru
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
 `.github/rulesets/`. `main` requires a deployment to the environment `from-dev`, so create it:
 **Settings → Environments → New environment** `from-dev`, allowing only the branch `dev` under
-**Deployment branches and tags**. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
-twice, no passphrase), then:
-
-1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An
-   organization may have deploy keys off: its **Settings → Member privileges → Deploy keys**.
-2. **Settings → Environments → New environment** `sync`: allow only the branch `main`, and add the
-   secret `SYNC_KEY` with the content of `sync-key`.
-3. Delete both files.
+**Deployment branches and tags**.
 
 ## 5. Create the Appwrite projects
 

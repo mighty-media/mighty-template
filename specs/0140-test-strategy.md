@@ -157,8 +157,6 @@ read-only token. What stays open:
   changed tests and check settings, which `merge-rules` now enforces.
 - Whoever acts with the owner's account can change the rules or set the approval label. Agents
   that work under that account can too, until they get an identity of their own.
-- The deploy key that brings a release back into `dev` pushes without a pull request. That push is
-  tested afterwards, not before.
 - A new or changed check judges other pull requests only after it is released to `main`.
 - Until step 0 is in place, everything under Problem is still possible.
 

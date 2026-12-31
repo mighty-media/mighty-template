@@ -35,11 +35,14 @@ texts are legally sufficient.
    each purpose with its legal basis, the recipients, how long data is kept, the rights of the
    person and the right to complain to a supervisory authority. It says to have it reviewed.
 4. The settings of the app offer "Export my data". It saves one readable JSON file with the
-   account (email, name), all documents of this user with their history and the settings kept on
-   the device. Signed out, it holds what was written without an account.
-5. Signed in and online, the export synchronises first. Offline, or if that fails, it still
-   exports and says that the file holds what is on this device. Cancelling the save dialog does
-   nothing, and a failed save shows an error.
+   account's email address, all documents of this user with their history, and the chosen
+   language, theme and reading settings. Nothing else from the device's settings goes in, such
+   as the cached sign-in. Signed out, it holds what was written without an account, which is
+   what anyone using the app on this device already sees.
+5. Signed in and online, the export synchronises first and waits at most 15 seconds. Offline, or
+   if that fails or takes longer, it still exports and says that the file holds what is on this
+   device. If the signed-in account changes meanwhile, the export stops with a message.
+   Cancelling the save dialog does nothing, and a failed save shows an error.
 6. The export holds no data of another user of the same device.
 7. Reading settings offer text size (100, 115, 130 and 150 %), more contrast and less motion, and
    a way back to the defaults. The app has them in its settings, the website behind a footer link.
@@ -87,10 +90,13 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 
 ## Algorithm
 
-1. `app.config.json` gets `operator` and `providers`. `bun run new-app` writes placeholders.
+1. `app.config.json` gets `operator` and `providers`, shipped with placeholders.
+   `bun run new-app` is extended to reset them to placeholders.
 2. The legal pages are built from a list of sections with texts from `messages/`.
-3. Export: synchronise if possible, read all versions of the current owner in one query, add
-   account and settings, write `{ "format": 1, ... }`, hand it to the platform to save.
+3. Export: remember the owner, synchronise if possible (the runtime's `sync` now says whether it
+   completed, was skipped or failed), read that owner's versions in pages of 1,000, add account
+   and the three settings, check that the owner is still the same, write `{ "format": 1, ... }`
+   in parts and hand them to the platform to save.
 4. Reading settings: a pure function turns the stored choice into attributes and a root font size
    in percent. A small script in `<head>` applies it before the first paint, styles react to the
    attributes and to the system's own preferences.
@@ -122,8 +128,10 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 - `packages/core`: operator and provider types, the rule for reading settings and its head script.
 - `packages/core` also holds the data inventory and the rule when terms must be accepted again.
 - `packages/data`: builds the export and sends acceptance and consent.
-- `packages/platform`: `files.save(name, text)`; a download in the browser, a save dialog in Tauri.
+- `packages/platform`: `files.save(name, parts)`; a download in the browser, a save dialog in Tauri.
 - `packages/ui`: the legal page layout, the reading settings and the licence list.
+- `apps/website`: a plain row of links to the legal pages and reading settings on every page,
+  replaced by the footer of #87 once it exists.
 - `functions/api`: stores the records and refuses sync without them.
 - `scripts/`: the notices generator, the inventory check and the text generators.
 - New libraries, only used by `packages/platform` and the Tauri shell: `tauri-plugin-dialog` and
@@ -139,7 +147,8 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 - The native shell may only open the save dialog and write the chosen file.
 - Licence texts and stored settings are untrusted input: texts are shown as plain text, unknown
   values mean the defaults.
-- The operator's address is public by law. Nothing else from the configuration is shown.
+- From the configuration, only the operator and provider details that the legal pages need are
+  shown.
 - Records are written only for the signed-in user, never changed, and checked on the server.
 - Generated texts contain only what the inventory states; it holds no secrets.
 - Server logs and sign-in records are not on the device. The notice names them, and the operator
@@ -150,8 +159,9 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 - Reading settings: under 1 kB inline, no request, nothing per server render.
 - Legal pages: static text. The licence list is loaded only when its page is opened.
 - Inventory check and text generation run at build and in the checks, never per request. The check of records is one indexed read per sync.
-- Export: one query and, if possible, one synchronisation, only on request. A heavy user with
-  10,000 versions of 2 kB gives about 20 MB in memory once.
+- Export: paged reads and, if possible, one synchronisation, only on request. The file is built
+  and written in parts, so that a long history is not held several times in memory. A heavy user
+  with 10,000 versions of 2 kB gives about 20 MB.
 - Licences are collected at build time, never while running.
 
 ## Verification

@@ -52,7 +52,7 @@ async fn call(
     send("POST", user, path, body).await
 }
 
-/// Stands in for Appwrite for one request and returns that request's first line.
+/// Stands in for Appwrite for one request and returns that request's head.
 fn fake_appwrite(status: &'static str) -> JoinHandle<String> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
@@ -63,19 +63,15 @@ fn fake_appwrite(status: &'static str) -> JoinHandle<String> {
     thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();
         let mut reader = BufReader::new(stream);
-        let mut request = String::new();
-        reader.read_line(&mut request).unwrap();
-        // The rest of the head is read, so that closing does not reset the connection.
-        let mut line = String::new();
-        while reader.read_line(&mut line).unwrap() > 2 {
-            line.clear();
-        }
+        let mut head = String::new();
+        // Read to the empty line, so that closing does not reset the connection.
+        while reader.read_line(&mut head).unwrap() > 2 {}
         let answer = format!(
             "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n\
              content-length: 2\r\nconnection: close\r\n\r\n{{}}"
         );
         reader.get_mut().write_all(answer.as_bytes()).unwrap();
-        request
+        head
     })
 }
 
@@ -117,13 +113,12 @@ async fn keeps_few_open_connections(url: &str) {
             .await
             .unwrap();
     }
-    // A connection whose end has not arrived yet fails once and is dropped, as in `handle`.
-    loop {
-        let client = db::acquire(url).await.unwrap();
-        if client.simple_query("SELECT 1").await.is_ok() {
-            break;
-        }
+    // Each query lets the runtime notice that the server has ended the pooled connections.
+    while !db::IDLE.lock().unwrap().iter().all(|c| c.is_closed()) {
+        observer.simple_query("SELECT 1").await.unwrap();
     }
+    let client = db::acquire(url).await.unwrap();
+    client.simple_query("SELECT 1").await.unwrap();
 }
 
 #[tokio::test]
@@ -247,10 +242,9 @@ async fn stores_versions_per_owner() {
         call("user-1", "/account/delete", "").await,
         Ok(json!({ "deleted": true }))
     );
-    assert!(appwrite
-        .join()
-        .unwrap()
-        .starts_with("DELETE /v1/users/user-1 "));
+    let head = appwrite.join().unwrap();
+    assert!(head.starts_with("DELETE /v1/users/user-1 "));
+    assert!(head.contains("x-appwrite-key: test-key\r\n"));
     assert!(store::pull(&client, "user-1", 0)
         .await
         .unwrap()

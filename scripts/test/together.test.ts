@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { missing, named, parseTogether } from "../lib/together.ts";
+import { LIST_PAGE, missing, named, parseTogether } from "../lib/together.ts";
 
 const root = new URL("../../", import.meta.url);
-const couples = parseTogether(await Bun.file(new URL("TOGETHER.md", root)).text());
+const couples = parseTogether(await Bun.file(new URL(LIST_PAGE, root)).text());
 const tracked = Bun.spawnSync(["git", "ls-files"], { cwd: root.pathname })
   .stdout.toString()
   .split("\n");
@@ -30,7 +30,7 @@ describe("what belongs together", () => {
     const files = ["deploy/compose.yml"];
     const [problem] = missing(couples, files, "");
     expect(problem).toContain('"hosting": deploy/compose.yml changed');
-    expect(missing(couples, [...files, "SETUP.md"], "")).toEqual([]);
+    expect(missing(couples, [...files, "apps/website/content/docs/new-app.mdx"], "")).toEqual([]);
   });
 
   test("accepts a reason, but not a bare name or another row's", () => {

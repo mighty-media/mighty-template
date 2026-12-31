@@ -1,5 +1,5 @@
 ---
-title: Board, roadmap and releases
+title: Board and roadmap
 description: Where every idea lives, how the board moves by itself and what users see.
 ---
 
@@ -7,26 +7,12 @@ Everything that should happen is a GitHub **issue**. Its `status: …` label say
 and the **project board** and the **public roadmap** follow that label. There is one place to
 look and nothing to copy by hand.
 
-## 🪜 The stages
-
-| Column       | Label                  | An issue moves there when …                                |
-| ------------ | ---------------------- | ---------------------------------------------------------- |
-| Backlog      | `status: backlog`      | it is opened                                               |
-| Spec         | `status: spec`         | a pull request with its spec is up for review              |
-| Design       | `status: design`       | someone starts drawing it in OpenPencil                    |
-| Architecture | `status: architecture` | the design is approved with the label `design: approved`   |
-| Ready        | `status: ready`        | its approved spec is merged                                |
-| In progress  | `status: in progress`  | a draft pull request works on it                           |
-| In review    | `status: review`       | that pull request is ready for review                      |
-| On dev       | `status: on dev`       | it is merged into `dev`; the issue closes and is tested    |
-| Done         | (closed, no status)    | `dev` is released to `main`                                |
-
-A pull request names its issue with `Issue: #12` or `Closes #12`, and merging it closes the
-issue. Write `Refs #12` for only a part of it. A spec names its issue in its file name,
-`specs/0012-….md`. You can also drag a card on the board: the label follows. Whatever changed last
-wins. Only merged work stays **On dev** until it is released.
+The stages of the board and how an issue travels across them are in
+[Issues and milestones](/docs/issues-and-releases#the-stages).
 
 ## 📋 Set up the board
+
+Milestones need no setup: they are [assigned by themselves](/docs/issues-and-releases#milestones).
 
 Once per repository, after [the setup](/docs/new-app) created the labels and environments.
 
@@ -53,18 +39,6 @@ that line into its README. If the token may not link the board to the repository
 GitHub's own board workflows are not needed, because the sync adds and moves the cards. Turn
 **Item closed** and **Pull request merged** off (in the board: **⋯ → Workflows**), or cards jump to
 Done and back.
-
-## 🚀 Releases
-
-A merge into `main` is a release, and the only way anything gets there: nothing is committed on
-`main` directly, not even by owners. Right after it, the workflow **Sync dev** brings the merge back
-into `dev`, so both branches stay level. The workflow **Release** tags `vX.Y.Z`, the version in
-`apps/app/src-tauri/tauri.conf.json`, writes notes from the
-[milestone](https://docs.github.com/issues/using-labels-and-milestones-to-track-work/about-milestones)
-of the same name (its description, then its closed issues) and closes that milestone. The release
-pull request shows the notes beforehand. It then publishes the container images for
-[self-hosting](/docs/self-hosting). Without a new version nothing happens. When to release and which
-number to take is in the repository's `CONTRIBUTING.md`, under "Releases and versions".
 
 ## 💬 The support portal
 

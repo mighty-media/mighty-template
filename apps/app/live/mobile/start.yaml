@@ -10,7 +10,8 @@ appId: ${APP_ID}
 - tapOn: Settings
 - tapOn: Your name
 - inputText: Grace
-- hideKeyboard
+# A tap beside the field closes the keyboard. `hideKeyboard` swipes, which failed on iOS.
+- tapOn: Profile
 - tapOn: Save
 - extendedWaitUntil:
     visible: Saved

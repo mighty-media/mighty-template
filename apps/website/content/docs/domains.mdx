@@ -32,11 +32,12 @@ This writes your domain into these files. Check them, change what runs elsewhere
 | File                                | What it holds                                                |
 | ----------------------------------- | ------------------------------------------------------------ |
 | `app.config.json`                   | `websiteUrl` and `appUrl`: links, search engines and sitemap |
-| `README.md`, `CONTRIBUTING.md`      | the link to your support portal                              |
+| `README.md`, the page Help out       | the link to your support portal                              |
 | `.github/ISSUE_TEMPLATE/config.yml` | the same link on the page for new issues                     |
 
 Fill the remaining `{{placeholders}}` too (`git grep "{{"`): the imprint, the privacy page and the
-security contact need your name, address and email.
+security contact need your name, address and email. The descriptions in `messages/` are written in
+`[[double square brackets]]` (`git grep -F "[[" messages`).
 
 ## 🔌 3. Connect your services
 
@@ -94,5 +95,5 @@ lead nowhere.
 
 1. Open your website and app address. Both load over HTTPS.
 2. Sign up in the app, add something and see it on a second device.
-3. Run `git grep "example.com" -- app.config.json README.md CONTRIBUTING.md .github`: it should
+3. Run `git grep "example.com" -- app.config.json README.md apps/website/content/docs/contributing.mdx .github`: it should
    find nothing.

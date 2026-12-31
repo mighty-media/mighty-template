@@ -2,13 +2,27 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
+import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Button, Card, cn, Input } from "../src/index.tsx";
+import { Button, Card, cn, Input, LanguagePicker } from "../src/index.tsx";
 
 const root = join(import.meta.dir, "../../..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 const files = (pattern: string) =>
   [...new Glob(pattern).scanSync(root)].filter((path) => !path.includes("node_modules"));
+
+type Element = ReactElement<{
+  children?: ReactNode;
+  onChange?: (event: { target: { value: string } }) => void;
+}>;
+
+/** The first element of a kind in what a component returns. */
+function find(node: ReactNode, type: string): Element | undefined {
+  if (Array.isArray(node)) return node.map((child) => find(child, type)).find(Boolean);
+  if (!node || typeof node !== "object" || !("props" in node)) return undefined;
+  const element = node as Element;
+  return element.type === type ? element : find(element.props.children, type);
+}
 
 /** Radix is a second library of the same kind; the icons of other sets look different. */
 const FORBIDDEN =
@@ -45,6 +59,22 @@ describe("right to left", () => {
     expect(ONE_SIDED.test('"pl-4"')).toBe(true);
     expect(ONE_SIDED.test('"sm:text-left"')).toBe(true);
     expect(ONE_SIDED.test('"ps-4 text-start"')).toBe(false);
+  });
+});
+
+/** Classes that cut text off. Only text written by people may be shortened. */
+const CUTS_TEXT = /(?<=["' :])(?:truncate|text-ellipsis|line-clamp-\d|whitespace-nowrap)\b/;
+
+describe("room for longer text", () => {
+  test("no screen or component cuts text off", () => {
+    const paths = ["apps", "packages"].flatMap((folder) => files(`${folder}/*/src/**/*.tsx`));
+    expect(paths.filter((path) => CUTS_TEXT.test(read(path)))).toEqual([]);
+  });
+
+  test("the check knows the classes", () => {
+    expect(CUTS_TEXT.test('"truncate"')).toBe(true);
+    expect(CUTS_TEXT.test('"sm:line-clamp-2"')).toBe(true);
+    expect(CUTS_TEXT.test('"text-wrap"')).toBe(false);
   });
 });
 
@@ -89,6 +119,23 @@ describe("shared components", () => {
     const card = renderToStaticMarkup(<Card className="p-2" />);
     expect(card).toContain("p-2");
     expect(card).not.toContain("p-5");
+  });
+
+  test("the language list names every language in itself and reports the choice", () => {
+    const chosen: string[] = [];
+    const props = {
+      languages: ["en", "de"],
+      value: "de",
+      label: "Language",
+      onChange: (language: string) => chosen.push(language),
+    };
+    const html = renderToStaticMarkup(<LanguagePicker {...props} />);
+    expect(html).toContain('<span class="sr-only">Language</span>');
+    expect(html).toContain('<option value="en" lang="en">English</option>');
+    expect(html).toContain('<option value="de" lang="de" selected="">Deutsch</option>');
+
+    find(LanguagePicker(props), "select")?.props.onChange?.({ target: { value: "en" } });
+    expect(chosen).toEqual(["en"]);
   });
 
   test("an input keeps its attributes", () => {

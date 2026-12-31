@@ -4,6 +4,8 @@
  * `MERGE_QUEUE=mergify` it merges nothing and says in the status "merge-rules" what the queue may
  * merge (specs/0094). Needs `REPO` and `GH_TOKEN`.
  */
+
+import { startAfterMerge } from "./lib/after-merge.ts";
 import {
   ACTIVITY_PAGE,
   APPROVAL_LABEL,
@@ -32,8 +34,6 @@ const queued = process.env.MERGE_QUEUE === "mergify";
 // Without the queue the workflow does not even start when the auto merge is off.
 const switchedOff = process.env.AUTO_MERGE === "off";
 
-/** Workflows that "push" would have started; merges by Actions do not trigger them. */
-const AFTER_MERGE = ["ci.yml", "live.yml"];
 const HISTORY = 20;
 
 interface Pull {
@@ -176,11 +176,7 @@ async function merge(pull: Pull): Promise<boolean> {
     return false;
   }
   console.log(`#${pull.number}: merged`);
-  for (const workflow of AFTER_MERGE) {
-    await api
-      .send("POST", `actions/workflows/${workflow}/dispatches`, { ref: "dev" })
-      .catch((error) => console.log(`::warning::${workflow} was not started: ${error.message}`));
-  }
+  await startAfterMerge(api, pull.number);
   return true;
 }
 

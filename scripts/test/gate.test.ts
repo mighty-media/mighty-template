@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type GateInput, gate, parseSpec, SECTIONS } from "../lib/gate.ts";
+import { LIST_PAGE } from "../lib/together.ts";
 
 const template = await Bun.file(new URL("../../specs/0000-template.md", import.meta.url)).text();
 const complete = [
@@ -9,12 +10,17 @@ const complete = [
     .map((section) => `## ${section}\n\nText.`),
 ].join("\n\n");
 
+const unrelated = "| N | When | With | Why |\n| - | - | - | - |\n| a | `x/**` | `y.md` | x |";
+/** A base branch with the list and, for every other path, `spec`. */
+const base = (spec: string | null) => async (path: string) =>
+  path === LIST_PAGE ? unrelated : spec;
+
 const input = (change: Partial<GateInput>): GateInput => ({
   title: "feat: search",
   body: "Spec: `specs/0012-search.md`",
   author: "someone",
   files: ["packages/core/src/note.ts", "apps/website/content/docs/search.mdx"],
-  readBase: async (path) => (path === "TOGETHER.md" ? null : complete),
+  readBase: base(complete),
   labels: async () => [],
   ...change,
 });
@@ -22,10 +28,25 @@ const input = (change: Partial<GateInput>): GateInput => ({
 describe("spec gate", () => {
   test("asks every pull request for what belongs together, except update bots", async () => {
     const list = "| N | When | With | Why |\n| - | - | - | - |\n| a | `a/**` | `b.md` | x |";
-    const readBase = async (path: string) => (path === "TOGETHER.md" ? list : null);
+    const readBase = async (path: string) => (path === LIST_PAGE ? list : null);
     const change = { title: "fix: a", body: "", files: ["a/b.ts"], readBase };
     expect(await gate(input(change))).toHaveLength(1);
     expect(await gate(input({ ...change, author: "dependabot[bot]" }))).toEqual([]);
+  });
+
+  test("reads the list at its old place until the next release", async () => {
+    const list = "| N | When | With | Why |\n| - | - | - | - |\n| a | `a/**` | `b.md` | x |";
+    const readBase = async (path: string) => (path === "TOGETHER.md" ? list : null);
+    const change = { title: "fix: a", body: "", files: ["a/b.ts"], readBase };
+    expect(await gate(input(change))).toHaveLength(1);
+  });
+
+  test("refuses without a list, unless the pull request adds it", async () => {
+    const change = { title: "fix: a", body: "", readBase: async () => null };
+    expect(await gate(input({ ...change, files: ["a/b.ts"] }))).toEqual([
+      `${LIST_PAGE} is missing on the base branch.`,
+    ]);
+    expect(await gate(input({ ...change, files: [LIST_PAGE] }))).toEqual([]);
   });
 
   test("ignores changes that are not features", async () => {
@@ -34,16 +55,14 @@ describe("spec gate", () => {
 
   test("wants a spec that is already merged", async () => {
     expect(await gate(input({ body: "" }))).toHaveLength(1);
-    expect(await gate(input({ readBase: async () => null }))).toEqual([
+    expect(await gate(input({ readBase: base(null) }))).toEqual([
       "specs/0012-search.md is not on the base branch yet. Merge the spec first.",
     ]);
     expect(await gate(input({ title: "feat(app)!: search" }))).toEqual([]);
   });
 
   test("refuses a draft with empty sections, such as the template", async () => {
-    const problems = await gate(
-      input({ readBase: async (path) => (path === "TOGETHER.md" ? null : template) }),
-    );
+    const problems = await gate(input({ readBase: base(template) }));
     expect(problems[0]).toContain('status "draft"');
     expect(parseSpec(complete).empty).toEqual([]);
     expect(parseSpec("").empty).toEqual(SECTIONS);

@@ -7,3 +7,42 @@
   --color-fd-primary: var(--color-brand);
   --color-fd-primary-foreground: var(--color-on-brand);
 }
+
+/*
+ * With large text, the first row of the phone's docs menu wraps, so that its close button stays
+ * on the screen. Fumadocs keeps it in one line.
+ */
+#nd-sidebar-mobile :has(> [aria-controls="nd-sidebar-mobile"]) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/*
+ * A heading of the documentation is a row of its link and a button that copies it. A long word
+ * breaks inside the link, or it pushes the button off a small screen.
+ */
+.prose :is(h1, h2, h3, h4, h5, h6) > a {
+  min-width: 0;
+}
+
+/*
+ * A column of a documentation table keeps room for a few words, not one a line, as with large text
+ * on a phone. The table scrolls inside its box.
+ */
+.prose :is(th, td) {
+  min-width: 5em;
+}
+
+/*
+ * A table in a search result puts its columns under each other where side by side they would be a
+ * few letters wide, as with large text on a phone. Fumadocs keeps them side by side.
+ */
+#fd-search-list > :has(> .grid) {
+  container-type: inline-size;
+}
+
+@container (max-width: 14rem) {
+  #fd-search-list > div > .grid {
+    display: block;
+  }
+}

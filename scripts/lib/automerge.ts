@@ -78,7 +78,7 @@ const REPAIR = /^((fix|revert)(\([^)]*\))?!?:|Revert ")/;
  * (`bunfig.toml` can preload code in jobs with keys), the rules and the settings of the checks.
  */
 export const PROTECTED =
-  /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|TOGETHER\.md$|LICENSE$)/;
+  /^(\.github\/|scripts\/|deploy\/|bunfig\.toml$|biome\.json$|deny\.toml$|AGENTS\.md$|CLAUDE\.md$|VALUES\.md$|LICENSE$|apps\/website\/content\/docs\/(what-belongs-together|licence)\.mdx$)/;
 /** The folders of the foundation: a file added anywhere else changes the structure. */
 const FOLDERS =
   /^(apps\/(app|website)|packages\/(core|data|platform|three|ui)|functions\/api|appwrite|specs|messages)\//;

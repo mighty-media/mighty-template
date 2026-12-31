@@ -53,6 +53,8 @@ const NOT_IN_APPS = [
   /^apps\/app\/(src|public|e2e)\//,
   /^apps\/app\/live\/[^/]+\.spec\.ts$/,
   /^packages\/(ui|three)\//,
+  // Texts are part of those screens.
+  /^(messages|project\.inlang)\//,
   /^(functions|appwrite|deploy)\//,
   /^scripts\/(lib\/)?(appwrite-console|appwrite-deploy|budgets|ci-appwrite|color|database|lighthouse|migrate)\.ts$/,
   /^\.github\/workflows\/ci\.yml$/,

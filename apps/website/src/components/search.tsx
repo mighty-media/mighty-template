@@ -10,10 +10,11 @@ import {
   SearchDialogOverlay,
   type SharedProps,
 } from "fumadocs-ui/components/dialog/search";
+import { getLocale } from "../paraglide/runtime";
 
 /** Searches a static index in the browser, so no search server or third party sees the query. */
 export default function StaticSearchDialog(props: SharedProps) {
-  const search = useStaticSearch({ from: "/api/search" });
+  const search = useStaticSearch({ from: `/api/search/${getLocale()}` });
   return (
     <SearchDialog {...search} {...props}>
       <SearchDialogOverlay />

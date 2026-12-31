@@ -1,6 +1,6 @@
 /**
  * CI entry of `release.yml`, after a merge into `main`. Needs `REPO`, `GH_TOKEN` and `SHA`. The
- * version of the app decides the name of the release (see CONTRIBUTING.md). Without an argument
+ * version of the app decides the name of the release (see apps/website/content/docs/releases.mdx). Without an argument
  * it writes the draft; `publish` makes it public once everything passed.
  */
 import { appendFile } from "node:fs/promises";

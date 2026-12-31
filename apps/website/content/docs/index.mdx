@@ -23,6 +23,6 @@ Without a backend configured, everything works locally. See [Backend](/docs/back
 
 ```bash
 bun run check                                    # lint, types, unit tests with coverage
-bun run build && bun run test:e2e                # browser tests: rendering, offline, tabs
+bun run build:test && bun run test:e2e           # browser tests: rendering, offline, tabs
 cargo test --manifest-path apps/app/src-tauri/Cargo.toml
 ```

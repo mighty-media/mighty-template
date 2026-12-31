@@ -1,5 +1,5 @@
 /**
- * One command after "Use this template" (see SETUP.md). Needs the GitHub CLI, signed in as an
+ * One command after "Use this template" (see apps/website/content/docs/new-app.mdx). Needs the GitHub CLI, signed in as an
  * admin of the repository (`gh auth login`), and `ssh-keygen`.
  *
  *   bun run bootstrap [owner/repository]
@@ -49,5 +49,5 @@ const rulesets: Ruleset[] = await Promise.all(
 const manual = await bootstrap(github(repo), rulesets, keys);
 const settings = `https://github.com/${repo}/settings`;
 console.log(`
-Next: add the secrets and variables of each environment (SETUP.md): ${settings}/environments`);
+Next: add the secrets and variables of each environment (docs page Start a new app): ${settings}/environments`);
 if (manual.length) console.log(`\nStill to do:\n${manual.map((item) => `- ${item}`).join("\n")}`);

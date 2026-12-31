@@ -1,17 +1,36 @@
 ---
-title: Issues, board and milestones
+title: Issues and milestones
 description: How an issue travels across the board and how a milestone becomes a release.
 ---
 
 Every piece of work is a GitHub **issue**. Its `status: …` label says where it stands, the board and
 the public roadmap follow that label. Setting them up and connecting the support portal is in
-[Board, roadmap and releases](/docs/planning).
+[Board and roadmap](/docs/planning).
+
+## The stages
+
+| Column       | Label                  | An issue moves there when …                                |
+| ------------ | ---------------------- | ---------------------------------------------------------- |
+| Backlog      | `status: backlog`      | it is opened                                               |
+| Spec         | `status: spec`         | a pull request with its spec is up for review              |
+| Design       | `status: design`       | someone starts drawing it in OpenPencil                    |
+| Architecture | `status: architecture` | the design is approved with the label `design: approved`   |
+| Ready        | `status: ready`        | its approved spec is merged                                |
+| In progress  | `status: in progress`  | a draft pull request works on it                           |
+| In review    | `status: review`       | that pull request is ready for review                      |
+| On dev       | `status: on dev`       | it is merged into `dev`; the issue closes and is tested    |
+| Done         | (closed, no status)    | `dev` is released to `main`                                |
 
 ## The way of an issue
 
 ![Colours: raspberry is a person, blue an AI agent, teal the AI review, grey automatic, dashed ochre stops or waits](/diagrams/legend.svg)
 
 ![An issue goes from Backlog over Spec, Design, Architecture, Ready, In progress, In review and On dev to Done; fixes skip the three thinking columns](/diagrams/issue.svg)
+
+A pull request names its issue with `Issue: #12` or `Closes #12`, and merging it closes the
+issue. Write `Refs #12` for only a part of it. A spec names its issue in its file name,
+`specs/0012-….md`. You can also drag a card on the board: the label follows. Whatever changed last
+wins. Only merged work stays **On dev** until it is released.
 
 - **Spec:** a pull request with the spec is open. **Ready:** that spec is merged.
 - **Design:** someone sets `status: design`. **Architecture:** the owner sets `design: approved`.
@@ -24,19 +43,22 @@ Fixes, docs and chores skip Spec, Design and Architecture. You can also drag a c
 follows, and whatever changed last wins. The labels move as soon as something happens; the board
 and the roadmap are also reconciled every three hours.
 
-## Milestones are releases
+## Milestones
 
-A milestone is named by its version, for example `0.2.0`. Its issues are what the release will
-contain; an idea without a planned release has none. Its description is the story of the release
-for users. What follows a line `---` is left out of the
-release notes. It is not private: anyone who sees the repository can read the whole description.
+A milestone is one release, named by its version, for example `0.2.0`. Its issues are what the
+release will contain. [Releases](/docs/releases) says when and which number.
 
-![A milestone is planned, its issues reach dev, a release pull request opens, an owner merges it, the release is published and sent to the app stores, and dev is brought level with main](/diagrams/release.svg)
+Nobody has to remember the milestone: the workflow **Board** gives one to every issue that has none.
 
-The version goes into `tauri.conf.json` and `Cargo.toml`; without a new version nothing is released.
-The milestone closes once none of its issues is open.
+| Issue                                 | Milestone                     |
+| ------------------------------------- | ----------------------------- |
+| a bug, or work that has started       | the next release              |
+| an idea in the backlog                | the last planned release      |
+| merged into `dev`                     | the next release              |
+| open in a version that is already out | the next release              |
+| dropped, or an alarm of the live test | none is set                   |
 
-Which number to take is in
-[`CONTRIBUTING.md`](https://github.com/mighty-media/mighty-template/blob/dev/CONTRIBUTING.md#releases-and-versions).
+You can move an open issue to any other milestone, and it stays there, also when work on it starts. If no release is planned,
+the workflow creates the milestone of the next minor version.
 
 _This page was written with AI help._

@@ -1,0 +1,79 @@
+---
+title: Where to find what
+description: A map of the code and the docs, for people and AI agents. Start here before you search.
+---
+
+Read [`AGENTS.md`](https://github.com/mighty-media/mighty-template/blob/dev/AGENTS.md) for the rules
+and [`VALUES.md`](https://github.com/mighty-media/mighty-template/blob/dev/VALUES.md) for the heart
+of it. Then find your task here.
+
+## 🧭 I want to change…
+
+| What | Where | Read |
+| --- | --- | --- |
+| a page of the app | `apps/app/src/routes/`, one file per page; the frame around it in `__root.tsx` | [Architecture](/docs/architecture) |
+| data that syncs, or a new kind of it | `packages/core/src/profile.ts` shows the pattern; storage and history in `packages/data/src/` | [Data and sync](/docs/data-and-sync) |
+| sign-in and accounts | `packages/data/src/backend.ts` (what the app needs) and `appwrite.ts` (how Appwrite does it); the screen is in `routes/settings.tsx` | [Backend](/docs/backend) |
+| server code | `functions/api/`: `routes.rs` takes requests, `store.rs` queries | [Backend](/docs/backend) |
+| a database table | a **new** file in `appwrite/migrations/` | [Backend](/docs/backend) |
+| what a device can do, such as notifications | `packages/platform/` | [Desktop and mobile](/docs/native) |
+| the desktop and phone shell | `apps/app/src-tauri/` | [Desktop and mobile](/docs/native) |
+| colours, fonts, light and dark, components | `packages/ui/` | [Design first](/docs/design) |
+| a text of the app or website, or a language | `messages/` (English is the source), the list of languages in `project.inlang/`; which one is shown: `packages/core/src/language.ts` | [Languages](/docs/languages) |
+| 3D | `packages/three/` | |
+| the website | `apps/website/src/routes/` | |
+| these docs | `apps/website/content/docs/`, order in `meta.json` | |
+| the app's name, addresses and colour | `app.config.json`; `.env.example` lists the settings | [Start a new app](/docs/new-app), [Domains](/docs/domains) |
+| security headers | `packages/core/src/headers.ts` | |
+| offline use in the browser | `apps/app/scripts/` (service worker) | [Data and sync](/docs/data-and-sync) |
+| running it on a server | `deploy/` | [Self-hosting](/docs/self-hosting), [Deployment](/docs/deployment) |
+| checks, merging, releases | `.github/`, `scripts/` | [Pull requests](/docs/pull-requests), [Releases](/docs/releases), [Automation](/docs/automation) |
+
+## 📱 The app today
+
+Paths in this table are relative to `apps/app/src/`.
+
+| Address | What it shows | File |
+| --- | --- | --- |
+| `/` | the start page | `routes/index.tsx` |
+| `/settings` | profile, appearance, notifications, account | `routes/settings.tsx`, `components/profile.tsx` |
+| `/legal/privacy`, `/legal/imprint` | legal pages | `routes/legal.privacy.tsx`, `routes/legal.imprint.tsx` |
+| `/app-config.js`, `/sitemap.xml` | settings for the browser, pages for search engines | `routes/` |
+
+`src/lib/runtime.ts` wires database, account and sync together in the browser, and `src/lib/hooks.ts`
+gives screens their data and keeps it in sync.
+
+## 🌐 The website today
+
+`routes/index.tsx` is the home page, `routes/docs.$.tsx` shows every docs page and
+`routes/api.search.$locale.ts` builds one search index per language. Public pages are rendered before
+they are served, in every language under its own address (`/docs`, `/de/docs`).
+
+## 📦 The packages
+
+| Package | Holds | Uses |
+| --- | --- | --- |
+| `core` | types and rules: settings, security headers, version history, which language to show | nothing |
+| `data` | SQLite in the browser and on devices, sync, account | `core`, Appwrite SDK |
+| `platform` | what differs between browser and native shell | |
+| `ui` | components and design tokens | shadcn/ui on Base UI |
+| `three` | 3D scenes that stay light on phones | three.js |
+
+Apps import from packages, packages never import from apps, and features never import each other.
+
+## ✅ Where the tests are
+
+| Kind | Where |
+| --- | --- |
+| Rules, data and scripts | `packages/*/test/`, `scripts/test/` |
+| In a real browser | `apps/*/e2e/` |
+| Against a running system | `apps/*/live/` |
+| Server function | `functions/api/tests.rs` |
+| Native shell | `apps/app/src-tauri/` |
+
+## 📌 Keeping this map true
+
+The `gate` check asks for this page when a page of the app or website, the main entry file of a
+package or a database table changes. A new export in a `package.json` is up to the author and the
+reviewer. A person reads it before each release. If you find it wrong, fix it in the same
+pull request.

@@ -7,8 +7,8 @@ Problems are solved on paper before they are solved in code. A feature starts as
 `specs/NNNN-short-name.md`, where `NNNN` is the issue number with four digits (issue 12 is `0012`).
 
 ```text
-issue ─▶ problem and behaviour ─▶ design ─▶ algorithm and abstraction ─▶ implementation ─▶ verification
-         └─────────────────── one pull request ───────────────────┘   └──────── a second one ────────┘
+issue ─▶ problem and behaviour ─▶ design ─▶ data, algorithm and abstraction ─▶ implementation ─▶ verification
+         └────────────────────── one pull request ──────────────────────┘   └──────── a second one ────────┘
 ```
 
 1. **Issue.** What hurts, for whom.
@@ -17,7 +17,7 @@ issue ─▶ problem and behaviour ─▶ design ─▶ algorithm and abstractio
    request (the issue moves to **Spec**).
 3. **Design.** For anything visible: draw exactly that behaviour in OpenPencil (`<App> · Dev`,
    issue label `status: design`). The owner approves with the issue label `design: approved`.
-4. **Algorithm and abstraction.** Fill the remaining sections, including security and performance
+4. **Data, algorithm and abstraction.** Fill the remaining sections, including security and performance
    (**Architecture**). Set `status: approved` and have the pull request reviewed. Reviewers
    challenge the approach here, while it is cheap. A person merges it, because that approves the
    spec; auto merge leaves new and approved specs alone. Merged, the issue is **Ready**.

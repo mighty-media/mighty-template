@@ -167,7 +167,20 @@ App that only your repository has. It is free.
    the branch `main`). Add the secret `PROOF_APP_KEY` with the whole content of the file, then
    delete the file.
 6. Under **Settings → Secrets and variables → Actions → Variables** add `PROOF_APP_ID` with the
-   App ID.
+   App ID and `PROOF_APP_SLUG` with the last part of the App's address
+   (`github.com/apps/<slug>`).
+
+Then make the rules ask for the App. Do it after the next release to `main`, and once a pull
+request into `dev` shows `approval`, `gate`, `ai-consensus` and `merge-rules` from the App:
+
+1. **Settings → Rules → Rulesets → dev**: remove everything from **Bypass list**. Under **Require
+   status checks to pass** tick **Require branches to be up to date**, add `merge-rules`, and for
+   `approval`, `gate`, `ai-consensus` and `merge-rules` choose your App as the source. Save.
+2. **Settings → Rules → Rulesets → main**: for `ai-consensus` and `live-tests` choose your App as
+   the source. `live-tests` appears after the first live test run on `dev`. Save.
+
+`bun run bootstrap` sets the same rules when `PROOF_APP_ID` is set. To go back, choose **GitHub
+Actions** as the source again.
 
 ## Your first feature
 

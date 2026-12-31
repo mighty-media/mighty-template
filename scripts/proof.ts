@@ -1,12 +1,21 @@
 /**
- * CI entry of `verify.yml`. `pick` writes the pull request of `SHA` to `GITHUB_OUTPUT`, or that
- * several share it; `report` writes the results in `NEEDS` as the GitHub App `APP_ID` with
- * `APP_KEY`. Both need `REPO`,
- * `GH_TOKEN` and `SHA`.
+ * CI entry of the jobs that hold the key of the GitHub App. `pick` writes the pull request of `SHA`
+ * to `GITHUB_OUTPUT`, or that several share it (`verify.yml`). The others write statuses as the App
+ * `APP_ID` with `APP_KEY`: `report` the results in `NEEDS` (`verify.yml`), `relay` the statuses in
+ * `STATUSES` whose context is in `CONTEXTS`, and `live` the outcome of the live test run `RUN_ID`
+ * (`proof-live.yml`). All need `REPO` and `GH_TOKEN`.
  */
 import { appendFile } from "node:fs/promises";
 import { commandRunner, github } from "./lib/github.ts";
-import { appToken, proofStatuses, pullsFor, statusToken } from "./lib/proof.ts";
+import { liveStatus } from "./lib/live.ts";
+import {
+  appToken,
+  proofStatuses,
+  pullsFor,
+  type Relayed,
+  relayed,
+  statusToken,
+} from "./lib/proof.ts";
 
 const need = (name: string): string => {
   const value = process.env[name];
@@ -15,22 +24,36 @@ const need = (name: string): string => {
 };
 
 const repo = need("REPO");
-const sha = need("SHA");
+const api = github(repo);
 
-if (process.argv[2] === "pick") {
-  const pulls = await pullsFor(github(repo), sha);
-  const only = pulls.length === 1 ? pulls[0] : "";
-  await appendFile(need("GITHUB_OUTPUT"), `pr=${only}\nshared=${pulls.length > 1}\n`);
-} else if (process.argv[2] === "report") {
+async function write(statuses: readonly Relayed[]): Promise<void> {
   const jwt = appToken(need("APP_ID"), need("APP_KEY"), Date.now());
   const apiUrl = process.env.GITHUB_API_URL ?? "https://api.github.com";
   const token = await statusToken(fetch, apiUrl, repo, jwt);
   const app = github(repo, commandRunner("gh", { GH_TOKEN: token }));
+  for (const { sha, ...status } of statuses) {
+    await app.send("POST", `statuses/${sha}`, { ...status, target_url: need("RUN_URL") });
+  }
+}
+
+const command = process.argv[2];
+if (command === "pick") {
+  const pulls = await pullsFor(api, need("SHA"));
+  const only = pulls.length === 1 ? pulls[0] : "";
+  await appendFile(need("GITHUB_OUTPUT"), `pr=${only}\nshared=${pulls.length > 1}\n`);
+} else if (command === "report") {
+  const sha = need("SHA");
   const results =
     process.env.SHARED === "true"
       ? [{ context: "gate", state: "failure", description: "Several pull requests share it" }]
       : proofStatuses(JSON.parse(need("NEEDS")));
-  for (const status of results) {
-    await app.send("POST", `statuses/${sha}`, { ...status, target_url: need("RUN_URL") });
-  }
-} else throw new Error("Use pick or report");
+  await write(results.map((status) => ({ sha, ...status })));
+} else if (command === "relay") {
+  await write(relayed(need("STATUSES"), need("CONTEXTS").split(",")));
+} else if (command === "live") {
+  const jobs = await api.all<{ name: string; conclusion: string | null }>(
+    `actions/runs/${need("RUN_ID")}/jobs?filter=latest`,
+    "jobs",
+  );
+  await write([liveStatus(need("SHA"), jobs)]);
+} else throw new Error("Use pick, report, relay or live");

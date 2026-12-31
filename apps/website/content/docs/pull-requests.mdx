@@ -46,12 +46,15 @@ refuses a pull request into `main` that does not come from `dev`.
 A pull request runs its own copy of the workflows, so CI alone would let it empty the checks that
 judge it. **Verify** runs the jobs of CI and Gate again on the same commit, with the workflows and
 deciding scripts of `main`, a read-only token, no secrets and no caches. A separate job writes
-`approval` and `gate` as your own GitHub App, which no other workflow can imitate.
+`approval` and `gate` as your own GitHub App, which no other workflow can imitate. The same App
+writes `ai-consensus`, `merge-rules` and `live-tests`, each from a job of `main` that runs no code of
+a branch. A change to the `scripts` of a `package.json` needs a person, because those decide what
+the checks run.
 
-Verify does nothing until the app exists (see [Start a new app](/docs/new-app#the-verify-app)). The
-branch rules do not ask for its results yet: that step, with the same protection for
-`ai-consensus`, `merge-rules` and `live-tests`, follows. Until then CI alone decides what merges.
-A change to these workflows acts after it is released to `main`. A pull request from a fork is not
+All of this does nothing until the app exists, and decides what merges once the branch rules name
+the app (see [Start a new app](/docs/new-app#the-verify-app)). Until then CI alone decides. With the
+rules, a branch has to be up to date with `dev` and nobody can bypass them: if the pipeline itself
+breaks, an admin changes the rule. A change to these workflows acts after it is released to `main`. A pull request from a fork is not
 verified; a person reviews it and pushes it to a branch of the repository.
 
 ### What belongs together

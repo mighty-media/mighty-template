@@ -5,12 +5,10 @@ name: Auto merge
 # With the repository variable AUTO_MERGE=off nothing merges that no person approved.
 on:
   workflow_run:
-    workflows: [CI, Gate, AI review, Live tests]
+    # Gate also runs when a label changes, so an approval or a hold takes effect at once. Every run
+    # starts from main, which a pull request cannot change.
+    workflows: [CI, Gate, AI review, Live tests, Verify]
     types: [completed]
-  # An approval or a hold takes effect at once. A fork cannot write, so the next hour covers it.
-  pull_request:
-    branches: [dev]
-    types: [labeled, unlabeled]
   # A safety net.
   schedule:
     - cron: "23 * * * *"
@@ -21,13 +19,11 @@ permissions:
 
 jobs:
   merge:
-    if: >-
-      vars.MERGE_QUEUE != 'mergify' &&
-      (github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["merge: approved", "hold", "needs: human"]'), github.event.label.name)))
+    if: vars.MERGE_QUEUE != 'mergify'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      statuses: ${{ steps.judge.outputs.statuses }}
     # On the job, so that a skipped run never takes the place of a waiting one.
     concurrency:
       group: auto-merge
@@ -49,21 +45,21 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - run: bun scripts/auto-merge.ts
+      - id: judge
+        run: bun scripts/auto-merge.ts
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          PROOF_APP_SLUG: ${{ vars.PROOF_APP_SLUG }}
 
   # Cannot merge: it only tells the queue.
   queue:
-    if: >-
-      vars.MERGE_QUEUE == 'mergify' &&
-      (github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["merge: approved", "hold", "needs: human"]'), github.event.label.name)))
+    if: vars.MERGE_QUEUE == 'mergify'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      statuses: ${{ steps.judge.outputs.statuses }}
     concurrency:
       group: auto-merge
       cancel-in-progress: false
@@ -83,10 +79,40 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - run: bun scripts/auto-merge.ts
+      - id: judge
+        run: bun scripts/auto-merge.ts
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           MERGE_QUEUE: mergify
           AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          PROOF_APP_SLUG: ${{ vars.PROOF_APP_SLUG }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # Runs only the code of main: the App's key lives in the environment "proof" (specs/0140).
+  prove:
+    name: prove
+    needs: [merge, queue]
+    if: >-
+      !cancelled() && vars.PROOF_APP_ID != '' &&
+      (needs.merge.outputs.statuses != '' || needs.queue.outputs.statuses != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: proof
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun scripts/proof.ts relay
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          APP_ID: ${{ vars.PROOF_APP_ID }}
+          APP_KEY: ${{ secrets.PROOF_APP_KEY }}
+          CONTEXTS: merge-rules
+          STATUSES: ${{ needs.merge.outputs.statuses || needs.queue.outputs.statuses }}

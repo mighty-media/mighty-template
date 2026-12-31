@@ -35,6 +35,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   devIsRed: false,
   newDependencies: [],
   majorUpdates: [],
+  changedScripts: [],
   newOrApprovedSpecs: [],
   approvedBy: null,
   switchedOff: false,

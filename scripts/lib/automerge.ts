@@ -30,6 +30,8 @@ export interface Candidate {
   readonly newDependencies: readonly string[];
   /** Libraries that an update changes in a way that breaks callers; looked up for Dependabot. */
   readonly majorUpdates: readonly string[];
+  /** `package.json` files whose scripts changed: they decide what the checks run. */
+  readonly changedScripts: readonly string[];
   /** See `newOrApprovedSpecs`. */
   readonly newOrApprovedSpecs: readonly string[];
   /** The person whose approval counts for this commit, see `approver`. */
@@ -177,6 +179,9 @@ function forAPerson(pull: Candidate): string[] {
   if (update && pull.majorUpdates.length) {
     reasons.push(`major updates: ${pull.majorUpdates.join(", ")}`);
   }
+  if (pull.changedScripts.length) {
+    reasons.push(`changes package scripts: ${pull.changedScripts.join(", ")}`);
+  }
   if (pull.newOrApprovedSpecs.length) {
     reasons.push(`new or approved specs: ${pull.newOrApprovedSpecs.join(", ")}`);
   }
@@ -236,11 +241,32 @@ export const withLabels = (pull: Candidate, labels: readonly string[]): Candidat
   approvedBy: labels.includes(APPROVAL_LABEL) ? pull.approvedBy : null,
 });
 
-/** What GitHub Actions last said about the live tests of a commit; anyone else does not count. */
-export const liveState = (statuses: readonly PostedStatus[]) =>
-  statuses.find(
-    (status) => status.context === "live-tests" && status.creator?.login === ACTIONS_BOT,
-  )?.state;
+/** What the writer of the statuses last said about the live tests; anyone else does not count. */
+export const liveState = (statuses: readonly PostedStatus[], writer: string = ACTIONS_BOT) =>
+  statuses.find((status) => status.context === "live-tests" && status.creator?.login === writer)
+    ?.state;
+
+/** The results that only the App of this repository may give (specs/0140). */
+const PROVEN_CHECKS = REQUIRED_CHECKS;
+const PROVEN_STATUSES = ["ai-consensus"];
+
+/**
+ * The checks and statuses as `writer` posted them: what a branch can post itself is dropped.
+ * `posted` is newest first.
+ */
+export function proven(
+  seen: Pick<Candidate, "checks" | "statuses">,
+  posted: readonly PostedStatus[],
+  writer: string,
+): Pick<Candidate, "checks" | "statuses"> {
+  const newest = (context: string) =>
+    posted.find((status) => status.context === context && status.creator?.login === writer)?.state;
+  const checks = new Map(seen.checks);
+  const statuses = new Map(seen.statuses);
+  for (const context of PROVEN_CHECKS) checks.set(context, newest(context) ?? null);
+  for (const context of PROVEN_STATUSES) statuses.set(context, newest(context) ?? "pending");
+  return { checks, statuses };
+}
 
 /** Whether GitHub refused a call. Any other failure leaves open what happened. */
 export const refusedByGitHub = (error: string) => /\(HTTP 4\d\d\)/.test(error);

@@ -22,10 +22,12 @@ integrations themselves.
 
 ## Behaviour
 
-1. There is one thing to ask for: `measurement` (analytics). What the app needs to work, such as
-   the chosen language and theme, is `necessary` and is never asked for. There are no marketing,
-   advertising or embedded media parts; an app that wants one changes this spec first. The support
-   widget loads only when the user opens it, so it needs no question.
+1. There is one thing to ask for: `measurement`, which is Betterlytics. What the app needs to work,
+   such as the chosen language and theme, is `necessary` and is never asked for. There are no
+   marketing, advertising or embedded media parts; an app that wants one, or another analytics
+   provider, changes this spec first. The support widget is a service the user asks for: nothing of
+   it is loaded or stored until they open it, it keeps only what the conversation needs, and it says
+   what it receives, with a link to the privacy page, so it needs no question.
 2. Without analytics there is no pop-up, no privacy choices link and c15t is not loaded. The bare
    template is such an app.
 3. Otherwise a first visit shows every visitor, wherever they are, a small pop-up with "No", "Yes"
@@ -44,8 +46,9 @@ integrations themselves.
    changes, the pop-up asks again, and not earlier after a refusal.
 8. A browser that sends Global Privacy Control or Do Not Track counts as a refusal of
    `measurement`, also against an earlier consent stored on the device.
-9. Every choice, including refusal and withdrawal, is recorded on the app's own server, so that
-   consent can be proven. A choice made offline applies at once and is sent later.
+9. Every "Yes" and every withdrawal is recorded on the app's own server, so that consent can be
+   proven. A "No" stays on the device and sends nothing. A choice made offline applies at once and
+   is sent later.
 10. Without a configured backend no consent can be proven, so no optional part is switched on.
 11. Pop-up and dialog come in every language of the app, including right-to-left ones, follow the
     theme (light and dark), and work with keyboard and screen reader.
@@ -71,14 +74,17 @@ its two entries; light and dark, one right-to-left view, and the two places that
 2. Otherwise stop.
 3. Else load c15t lazily, after the page is usable, with one opt-in rule for every visitor. There
    is no location lookup. A `custom()` transport resolves the rule on the device and saves choices.
-4. A save is queued on the device and sent to the Rust function: random id of the choice, time,
-   the answer, version of the description, language, platform. The function stores it once (the id
-   makes a repeat harmless) and deletes records after 3 years, the German limitation period.
-5. Analytics is allowed when it was accepted and no privacy signal refuses it. Start it when
-   allowed, stop it when not. A load that finishes later checks this again before it runs anything.
-   A change made in another tab arrives through c15t's storage event and is applied the same way.
-   Clear what it stored where it can name it; reload the page only if a script cannot be
-   stopped otherwise.
+4. For a "Yes" or a withdrawal the record is first put in a queue on the device, and only then is
+   the choice saved and applied, so that no consent exists without its record. It is sent to the
+   Rust function: random id of the choice, time, the answer, version, language, platform. The
+   function stores it once (the id makes a repeat harmless) and deletes records after 3 years, the
+   German limitation period. The version is derived from the description and the analytics settings
+   (address, site id, origins), so any change to them asks again.
+5. Analytics is allowed when it was accepted for the current version and no privacy signal refuses
+   it. Right before anything of it runs or sends, it reads the stored choice again, not a copy in
+   memory, so a load that finishes late or a withdrawal in another tab stops it. A change from
+   another tab arrives through c15t's storage event and stops it at once. Clear what it stored
+   where it can name it; reload the page only if a script cannot be stopped otherwise.
 
 Alternatives for where the choice is recorded:
 
@@ -134,14 +140,14 @@ interface below, so removing c15t changes one folder; stored choices are then as
 
 ## Verification
 
-| Criterion | Test                                                                                 |
-| --------- | ------------------------------------------------------------------------------------ |
-| 1, 2, 10  | unit tests of the rule; browser test that the bare app has no pop-up                 |
-| 3, 4, 6   | browser tests with made-up analytics, with two tabs and a slow load                  |
-| 5         | browser test that records requests and storage before and after consent              |
-| 7, 12     | browser tests with reload, offline, later clock, changed list, blocked storage       |
-| 8         | browser test with each privacy signal, before and after a stored consent             |
-| 9         | function tests (stored once, rejected shapes, expiry); browser test offline          |
-| 11        | accessibility check, keyboard test and the language tests in both directions         |
-| 13        | unit test that every listed part has a description and only its own origins          |
-| 14        | browser test of the pop-up text; review of the claims against the analytics settings |
+| Criterion | Test                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1, 2, 10  | unit tests of the rule; browser test that the bare app has no pop-up                                                             |
+| 3, 4, 6   | browser tests with made-up analytics, with two tabs and a slow load                                                              |
+| 5         | browser test that records requests and storage before and after consent                                                          |
+| 7, 12     | browser tests with reload, offline, later clock, changed list, blocked storage                                                   |
+| 8         | browser test with each privacy signal, before and after a stored consent                                                         |
+| 9         | function tests (stored once, rejected shapes, expiry); browser tests: "No" sends nothing, "Yes" offline or cut off is sent later |
+| 11        | accessibility check, keyboard test and the language tests in both directions                                                     |
+| 13        | unit test that every listed part has a description and only its own origins                                                      |
+| 14        | browser test of the pop-up text; review of the claims against the analytics settings                                             |

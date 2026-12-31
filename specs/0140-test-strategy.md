@@ -80,11 +80,11 @@ of how to apply them. `AGENTS.md` states them in a few lines and links to it.
 
 ## Data
 
-The apps store and search nothing new. The pipeline reads and writes only what GitHub keeps: commit
-statuses, one per context and run on a commit; the deployments of `from-dev`, read newest first
-until an ancestor of the commit is found; and the files of a pull request, read page by page. The
-App's key is a secret of the environment `proof`, its id and name are repository variables. Test
-data is made up, lives for one job and is not kept.
+The apps store and search nothing new, and nothing new about people is collected. The pipeline
+decides from what GitHub already holds: commit statuses, deployments, the files of a pull request
+and the artifacts of a run, which last as long as their workflow says. Coverage reports also go to
+Codecov, as before. Each lookup reads a bounded list page by page, and the one that step 1 adds
+stops at the first deployed ancestor. Tests use made-up data.
 
 ## Algorithm
 

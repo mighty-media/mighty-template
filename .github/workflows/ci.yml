@@ -8,6 +8,16 @@ on:
   push:
     branches: [main, dev]
   workflow_dispatch:
+  # Verify runs these jobs from main on the code of a pull request (specs/0140). Then "sha" is set:
+  # nothing restores a cache and no job asks for more than reading.
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+      pr:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -15,7 +25,7 @@ permissions:
 concurrency:
   # Runs of main and dev are grouped by commit: GitHub drops a waiting run when another one joins
   # its group, and main needs the deployment of dev's newest commit (job from-dev).
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ inputs.sha && format('verify-{0}', inputs.sha) || github.event_name == 'pull_request' && github.ref || github.sha }}
   # A newer commit replaces an older run of a pull request; runs on main and dev always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -38,13 +48,14 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.sha != '' }}
       - id: scope
         run: bun scripts/scope.ts
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ inputs.pr || github.event.pull_request.number }}
           SINCE: ${{ github.event.before }}
 
   check:
@@ -55,10 +66,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.sha != '' }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !inputs.sha }}
         with:
           path: |
             ~/.bun/install/cache
@@ -66,10 +80,11 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run typecheck
+      # The commands stand here, not behind "bun run", so that package.json cannot empty them.
+      - run: bunx biome check .
+      - run: bun --filter '*' typecheck && bunx tsc -p scripts
       - name: Unit tests, at least 90 % coverage
-        run: bun run test
+        run: bun test --coverage packages scripts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
@@ -108,11 +123,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: "1.99"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.sha }}
         with:
           workspaces: functions/api
       - run: cargo fmt --check
@@ -132,14 +149,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.sha != '' }}
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: "1.99"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.sha }}
         with:
           workspaces: apps/app/src-tauri
       - name: System libraries of the webview
@@ -167,12 +187,14 @@ jobs:
     timeout-minutes: 30
     env:
       IMAGE_PREFIX: ci
+      TESTED_SHA: ${{ inputs.sha || github.sha }}
       HTTP_PORT: "8080"
       HTTPS_PORT: "8443"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the app image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -182,9 +204,9 @@ jobs:
           target: app
           tags: ci-app:latest
           load: true
-          build-args: COMMIT_SHA=${{ github.sha }}
-          cache-from: type=gha,scope=images
-          cache-to: type=gha,scope=images,mode=max
+          build-args: COMMIT_SHA=${{ inputs.sha || github.sha }}
+          cache-from: ${{ !inputs.sha && 'type=gha,scope=images' || '' }}
+          cache-to: ${{ !inputs.sha && 'type=gha,scope=images,mode=max' || '' }}
       - name: Build the website image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -193,8 +215,8 @@ jobs:
           target: website
           tags: ci-website:latest
           load: true
-          build-args: COMMIT_SHA=${{ github.sha }}
-          cache-from: type=gha,scope=images
+          build-args: COMMIT_SHA=${{ inputs.sha || github.sha }}
+          cache-from: ${{ !inputs.sha && 'type=gha,scope=images' || '' }}
       - name: Build the setup image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -203,15 +225,15 @@ jobs:
           target: setup
           tags: ci-setup:latest
           load: true
-          cache-from: type=gha,scope=images
+          cache-from: ${{ !inputs.sha && 'type=gha,scope=images' || '' }}
       - name: Start app, website and HTTPS
         run: |
           docker compose -f deploy/compose.yml up -d --no-build --wait app website
           docker compose -f deploy/compose.yml --profile https up -d --no-build https
       - name: Served revision and security headers
         run: |
-          curl -fsS http://localhost:3000/app-config.js | grep -F "$GITHUB_SHA"
-          curl -fsS http://localhost:3001/ | grep -F "content=\"$GITHUB_SHA\""
+          curl -fsS http://localhost:3000/app-config.js | grep -F "$TESTED_SHA"
+          curl -fsS http://localhost:3001/ | grep -F "content=\"$TESTED_SHA\""
           for url in http://localhost:3000/ http://localhost:3001/docs; do
             curl -fsSI "$url" | grep -i '^content-security-policy:'
           done
@@ -220,6 +242,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.sha != '' }}
       - run: bun install --frozen-lockfile
       - name: Page speed, accessibility, best practices and SEO
         run: |
@@ -238,10 +261,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - run: .github/scripts/install-tool.sh gitleaks trivy actionlint cargo-deny
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.sha != '' }}
       - name: No secrets in any commit
         run: gitleaks git --redact --no-banner .
       - name: Known vulnerabilities and unsafe settings
@@ -274,6 +299,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.sha }}
       - name: Fetch the rules
         run: |
           git init --quiet /rules
@@ -298,8 +324,8 @@ jobs:
     name: Coverage report
     needs: check
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      !inputs.sha && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

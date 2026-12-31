@@ -36,5 +36,6 @@ jobs:
         if: env.HAS_KEY == 'true'
         with:
           bun-version-file: package.json
+          no-cache: true
       - if: env.HAS_KEY == 'true'
         run: bun scripts/sync.ts

@@ -85,9 +85,11 @@ Four pull requests, in this order:
 0. **Checks a change cannot touch.**
    - The workflow `Verify` runs from `main` (`workflow_run`, like the AI review) for every pull
      request into `dev`. It runs what `CI` and `gate` run today on the code of the pull request,
-     with a read-only token and no secrets. The commands, their limits and the scripts that decide
-     come from `main`, not from the pull request. `CI` still runs from the branch only when the pull
-     request changes `.github/`, to try the new workflows.
+     with a read-only token and no secrets. The workflows, and the scripts that decide what runs and
+     whether a spec allows it, come from `main`. Check settings and the other scripts are tested as
+     the pull request has them, or a change that needs a new setting could never merge; a person
+     approves such a change. `CI` of the branch keeps running until the rules ask for the results of
+     `Verify`, and after that only when the pull request changes `.github/`.
    - A separate job, which runs no code of the pull request, writes the results as the GitHub App
      of this repository. It also writes `ai-consensus`, `merge-rules` and `live-tests`. The App's
      key lives in the environment `proof`, which only `main` can use.

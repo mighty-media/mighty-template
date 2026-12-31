@@ -5,6 +5,12 @@ on:
     branches: [dev]
     types: [opened, synchronize, reopened, edited, ready_for_review]
   # For pull requests that workflows open: they do not start this one by themselves.
+  # Verify runs it from main (specs/0140). It reads the pull request over the API, never its code.
+  workflow_call:
+    inputs:
+      pr:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       pr:
@@ -17,7 +23,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: gate-${{ github.event.pull_request.number || inputs.pr }}
+  group: gate-${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr }}
   cancel-in-progress: true
 
 jobs:
@@ -32,6 +38,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: true
       - run: bun scripts/spec-gate.ts
         env:
           GH_TOKEN: ${{ github.token }}

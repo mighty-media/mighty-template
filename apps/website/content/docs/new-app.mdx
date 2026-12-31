@@ -158,6 +158,24 @@ the AI review, and GitHub issues close to the public, so that users write to the
 - **Codecov**, coverage on every pull request: install the app from
   [codecov.io](https://about.codecov.io/) and add the repository. CI uploads without a token.
 
+## The Verify app
+
+[Verify](/docs/pull-requests#checks-a-pull-request-cannot-change) writes its results as a GitHub
+App that only your repository has. It is free.
+
+1. In your organisation or account, open **Settings → Developer settings → GitHub Apps → New GitHub
+   App**. Choose a name, put your repository's address as homepage and untick **Webhook → Active**.
+2. Under **Repository permissions** set **Commit statuses** to **Read and write**. Leave everything
+   else, choose **Only on this account** and press **Create GitHub App**.
+3. Note the **App ID**. Under **Private keys** press **Generate a private key**; a file is
+   downloaded.
+4. Press **Install App** and install it for this repository only.
+5. In the repository, open **Settings → Environments → proof** (create it if missing, limited to
+   the branch `main`). Add the secret `PROOF_APP_KEY` with the whole content of the file, then
+   delete the file.
+6. Under **Settings → Secrets and variables → Actions → Variables** add `PROOF_APP_ID` with the
+   App ID.
+
 ## Your first feature
 
 1. Open an issue with the **Team: feature** form.

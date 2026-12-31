@@ -26,6 +26,8 @@ export const ENVIRONMENTS = [
   { name: "from-dev", branch: "dev" },
   { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
+  // The key of the app that writes the results of verify.yml.
+  { name: "proof", branch: "main" },
   { name: "sync", branch: "main" },
 ] as const;
 

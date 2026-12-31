@@ -20,7 +20,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-review-${{ github.event.workflow_run.head_sha || inputs.pr }}
+  # The event too: the head of a release is dev, so CI runs for the pull request and for the push on
+  # one commit. The push's run is skipped, yet would cancel the review in the same group.
+  group: ai-review-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.head_sha || inputs.pr }}
   cancel-in-progress: true
 
 jobs:

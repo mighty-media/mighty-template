@@ -19,14 +19,16 @@ of it. Then find your task here.
 | what a device can do, such as notifications | `packages/platform/` | [Desktop and mobile](/docs/native) |
 | the desktop and phone shell | `apps/app/src-tauri/` | [Desktop and mobile](/docs/native) |
 | colours, fonts, light and dark, components | `packages/ui/` | [Design first](/docs/design) |
+| a text of the app or website, or a language | `messages/` (English is the source), the list of languages in `project.inlang/`; which one is shown: `packages/core/src/language.ts` | [Languages](/docs/languages) |
 | 3D | `packages/three/` | |
 | the website | `apps/website/src/routes/` | |
+| heavy work, data structures, comments | the rules in `AGENTS.md` | [How we write code](/docs/code) |
 | these docs | `apps/website/content/docs/`, order in `meta.json` | |
 | the app's name, addresses and colour | `app.config.json`; `.env.example` lists the settings | [Start a new app](/docs/new-app), [Domains](/docs/domains) |
 | security headers | `packages/core/src/headers.ts` | |
 | offline use in the browser | `apps/app/scripts/` (service worker) | [Data and sync](/docs/data-and-sync) |
 | running it on a server | `deploy/` | [Self-hosting](/docs/self-hosting), [Deployment](/docs/deployment) |
-| checks, merging, releases | `.github/`, `scripts/` | [Pull requests](/docs/pull-requests), [Automation](/docs/automation) |
+| checks, merging, releases | `.github/`, `scripts/` | [Pull requests](/docs/pull-requests), [Releases](/docs/releases), [Automation](/docs/automation) |
 
 ## 📱 The app today
 
@@ -45,13 +47,14 @@ gives screens their data and keeps it in sync.
 ## 🌐 The website today
 
 `routes/index.tsx` is the home page, `routes/docs.$.tsx` shows every docs page and
-`routes/api.search.ts` builds the search index. Public pages are rendered before they are served.
+`routes/api.search.$locale.ts` builds one search index per language. Public pages are rendered before
+they are served, in every language under its own address (`/docs`, `/de/docs`).
 
 ## 📦 The packages
 
 | Package | Holds | Uses |
 | --- | --- | --- |
-| `core` | types and rules: settings, security headers, version history | nothing |
+| `core` | types and rules: settings, security headers, version history, which language to show | nothing |
 | `data` | SQLite in the browser and on devices, sync, account | `core`, Appwrite SDK |
 | `platform` | what differs between browser and native shell | |
 | `ui` | components and design tokens | shadcn/ui on Base UI |

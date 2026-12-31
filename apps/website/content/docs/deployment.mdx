@@ -22,10 +22,4 @@ See [self-hosting](/docs/self-hosting).
 
 ## 🚚 From a change to your users
 
-Every merge into `dev` updates the test sites and the server function, and the **Live tests** check
-the running system in the browser, in Docker and in the desktop and phone apps. They test the parts
-that changed since the last green run, and everything while a new version is on its way; the list is
-in the repository's `CONTRIBUTING.md` under "Which checks run". When they pass, a pull request into
-`main` appears. An owner merges it; `main` takes nothing else, and `dev` is brought level with it
-right after. If the connection to the Android emulator
-drops during its test, that test runs once more; a failed check never does.
+See [releases](/docs/releases).

@@ -1,0 +1,90 @@
+---
+title: How we write code
+description: Where work runs, which data structure to take, when to write pseudocode and what to comment.
+---
+
+The rules are in [`AGENTS.md`](https://github.com/mighty-media/mighty-template/blob/dev/AGENTS.md).
+This page shows how to apply them, while you write the [spec](/docs/specs) and while you build.
+
+## ⚙️ Where work runs
+
+React and TypeScript show data and react to input. For everything else, the first row that applies
+decides:
+
+| Question | Place |
+| --- | --- |
+| Must the result be trusted (rights, money, other users)? | the Appwrite function, in Rust |
+| Can Appwrite or the database do it (filter, sort, count)? | there, with an index and a limit, via `packages/data` |
+| Heavy, and only useful with a connection? | the Appwrite function, in Rust |
+| Heavy, in the desktop or phone app? | a Rust command in Tauri |
+| Heavy, in the browser? | Rust compiled to WebAssembly, in a Web Worker |
+| Otherwise: showing, small transformations, checking input | TypeScript |
+
+Work is **heavy** when a measurement with the largest expected data shows that it blocks the screen
+for more than 50 milliseconds on a weak phone, the limit of a
+[long task](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongTaskTiming). Measure
+before you move anything to WebAssembly: passing data to it costs time too. The template has no
+crate for WebAssembly yet, so the first feature that needs one proposes it in its spec.
+
+A heavy rule that is needed in more than one of these places is written once, in Rust. A light rule
+stays in `packages/core`, so that it runs offline everywhere. Where the server has to check the
+same, it checks again in Rust, and a shared test case keeps both alike.
+
+## 🗂️ Which data structure
+
+Start with the access: what is read, searched and changed how often, and how large can it get?
+
+| You need | TypeScript | Rust | SQL |
+| --- | --- | --- | --- |
+| order, access by position | array | `Vec` | a column to sort by, with an index |
+| lookup by key | `Map` | `HashMap` | primary key or index |
+| "is it there already?" | `Set` | `HashSet` | unique index |
+| stay sorted, read ranges | sort once when reading | `BTreeMap` | index and `ORDER BY` with `LIMIT` |
+| add at the end, take from the front | an array; a queue of your own only when a measurement asks for it | `VecDeque` | a table with a status and a time |
+| search words or their beginnings | a proven library | a proven library | the database's text search |
+
+- Use what is built in, also for sorting.
+- Do not search a large list inside a loop over another one. Build a `Map` or `Set` first.
+- A query whose result can grow has a `LIMIT` or pages.
+
+## 📝 When to write pseudocode
+
+Write it in the **Algorithm** section of the spec when one of these applies:
+
+- order or concurrency matter, such as sync, conflicts or retries,
+- there are nested loops, recursion or many cases,
+- a mistake would lose or corrupt data.
+
+Otherwise a few sentences are enough. Pseudocode for a form or a list only goes stale.
+
+```text
+push(pending versions):
+  split into requests that stay under the size limit
+  for each request, oldest first:
+    send it                      # repeating it must change nothing
+    only then mark them synced   # a failure leaves them pending
+```
+
+## 🔀 How much one function may branch
+
+`bun run lint` refuses a function with a cognitive complexity above 15: split it into functions
+with names that say what each part does. The files that `biome.json` lists under `overrides` were
+written before the limit. Take a file off that list once you have split its functions, and never
+add one.
+
+## 💬 What to comment
+
+Names and types say what the code does. A comment says why, and what the code cannot show:
+
+- what the caller must ensure and what is guaranteed,
+- edge cases and what must always stay true,
+- cost that grows faster than the data, with the bound you assume,
+- why an obvious simpler way was not taken.
+
+An exported function gets a doc comment (`/** */`, in Rust `///`) only when there is such a thing
+to say.
+
+```ts
+/** Only looks up the incoming ids, so it stays cheap however large the history is. */
+private async countKnown(ids: readonly string[]): Promise<number>
+```

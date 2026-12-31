@@ -27,15 +27,16 @@ the real one.
 
 Numbered acceptance criteria of the design.
 
-1. **One source.** One design document holds everything, organised as
-   [Design first](../apps/website/content/docs/design.mdx) says.
+1. **One source.** One file holds variables, components, patterns, feasts, every screen and the
+   prototypes, grouped by pages. It needs a self-hosted OpenPencil server: the hosted one takes
+   only about 24 MB per document.
 2. **Built in layers.** Variables, then components, then patterns, then screens, then the
    prototype. A screen holds instances; anything used twice is a component, and components nest
    (a card holds button, icon and text components).
 3. **Variables carry every choice.** `Accent` (default and seven feast colours), `Color mode`
    (Light, Dim, Dark), `Language` (English, German, Hebrew, Arabic, Japanese: very different
    lengths, scripts and directions; English and German ship first, issue #13) and `Layout`
-   (corners and spacing). Phone, tablet and desktop widths are drawn as frames on "32 Sizes".
+   (corners and spacing). Phone, tablet and desktop widths are drawn as frames on "12 Website sizes".
 4. **Sign in.** Drawn with all states (empty, typing, loading, wrong input, too many attempts,
    offline): email and password, create account, magic link, email code with security phrase,
    phone code, passkey, OAuth (GitHub, Google, Apple, Microsoft, "more"), continue as guest and
@@ -80,22 +81,29 @@ Numbered acceptance criteria of the design.
 
 ## Design
 
-The pages are those of [Design first](../apps/website/content/docs/design.mdx). What OpenPencil's
+The pages are those of [Design first](../apps/website/content/docs/design.mdx), in the file
+`mighty-template`. The `design:` link above is the earlier document, kept until the new design is
+approved.
+
+The file is kept outside the repository until it is in the shared workspace. What OpenPencil's
 preview cannot do is stated on "00 Start here" and covered by a clickable HTML preview, a private
 page shared with the owner: going from any button to any screen (only tabs, menus and dialogs
 switch content), checking typed values, signing in with made-up data, and switching mode or
 language on click. The preview also shows Hebrew, which OpenPencil draws as empty boxes. It is a
 picture of the behaviour, not app code, and is thrown away once the app is built.
 
+Known gaps against the criteria: the languages are fixed frames and the prototypes do not switch
+them; in the sign-in prototype only email link, GitHub, passkey and guest lead on; the theme switch
+of the app prototype covers the start page; text at 200 % is not drawn.
+
 ## Algorithm
 
 Order of work, each step checked before the next:
 
-1. Keep a named version of the current file, then create the variable collections.
-2. Rebuild the existing parts on them, move them to `02 Components`, delete nothing until its
-   replacement is in place.
-3. Draw patterns, then screens, then copy screens into mode, language and size frames.
-4. Build the prototype from instances and click through every flow of criterion 4, 5 and 7.
+1. Keep a named version of the current file and delete nothing until its replacement is approved.
+2. Create the variable collections, then the components and patterns.
+3. Draw the screens of each group, then copy screens into mode, language and size frames.
+4. Build the prototypes from instances and click through every flow of criterion 4, 5 and 7.
 5. Run the lint and overlap checks and look at an export of every page.
 
 ## Abstraction
@@ -126,4 +134,5 @@ system fonts, so no large font file is shipped.
 | 13       | click-through of the prototype and of the HTML preview, listed per flow |
 
 The owner approves with the label `design: approved` on issue #112 (and on #13, #16, #97 and #99,
-whose screens are part of this file).
+whose screens are part of this file). The owner saves the approved state as a named version in
+OpenPencil, and its name is added here.

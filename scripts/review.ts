@@ -2,8 +2,8 @@
  * CI entry of the AI review. Two free reviewers read the diff, with reserves for one that gives no
  * verdict, and discuss when one of them blocks. Claude reads only what they may not settle alone (a
  * release, a sensitive change, a disagreement, too few verdicts), and then it decides. One comment
- * and the status "ai-consensus". It runs from the default branch, so that a pull request cannot
- * change its own reviewers or rules.
+ * per reviewed commit and the status "ai-consensus". It runs from the default branch, so that a
+ * pull request cannot change its own reviewers or rules.
  *
  * Needs `REPO`, `GH_TOKEN` and `PR_NUMBER`, or `HEAD_SHA` to review every open pull request at that
  * commit. A review needs `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
@@ -16,9 +16,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { github } from "./lib/github.ts";
+import { handover } from "./lib/handover.ts";
 import {
   blockedMeanwhile,
   CONSENSUS,
+  type Comment,
   type CommitStatus,
   changedKeys,
   decide,
@@ -34,7 +36,6 @@ import {
   keptVerdict,
   type LabelEvent,
   type ListedFile,
-  MARKER,
   needsClaude,
   needsDiscussion,
   OVERRIDE_LABEL,
@@ -43,6 +44,7 @@ import {
   type PullRequest,
   type Push,
   parseVerdict,
+  planComment,
   type Review,
   renderComment,
   stamped,
@@ -62,6 +64,7 @@ import {
   type Service,
   withoutSecrets,
 } from "./lib/reviewers.ts";
+import { LIST_PAGE } from "./lib/together.ts";
 
 const env = process.env;
 const repo = env.REPO;
@@ -194,7 +197,7 @@ const allRules = async () =>
     await read(".github/review/rules.md"),
     await read("VALUES.md"),
     await read("AGENTS.md"),
-    await read("TOGETHER.md"),
+    await read(LIST_PAGE),
   ].join("\n\n");
 
 /** The free reviewers that are set up, in the order in which they are asked. */
@@ -232,13 +235,17 @@ async function overruledBy(number: number, pull: Pull): Promise<string | null> {
   return role_name === "admin" || role_name === "maintain" ? login : null;
 }
 
-const post = (sha: string, state: string, description: string) =>
-  api.send("POST", `statuses/${sha}`, {
+const handOver = handover();
+
+const post = async (sha: string, state: string, description: string) => {
+  await api.send("POST", `statuses/${sha}`, {
     state,
     context: CONSENSUS,
     description,
     target_url: env.RUN_URL,
   });
+  await handOver({ sha, context: CONSENSUS, state, description });
+};
 
 /**
  * Keeps the pass of the commit before an update that only brought in the base branch, such as one of
@@ -259,11 +266,17 @@ async function keep(pull: Pull, print: string, now: readonly CommitStatus[]): Pr
   return true;
 }
 
-async function postComment(number: number, body: string) {
-  const comments = await api.all<{ id: number; body: string }>(`issues/${number}/comments`);
-  const existing = comments.find((comment) => comment.body.startsWith(MARKER));
-  if (existing) await api.send("PATCH", `issues/comments/${existing.id}`, { body });
+async function postComment(number: number, sha: string, text: string) {
+  const comments = await api.all<Comment>(`issues/${number}/comments`);
+  const { update, body, outdated } = planComment(comments, sha, text);
+  if (update) await api.send("PATCH", `issues/comments/${update}`, { body });
   else await api.send("POST", `issues/${number}/comments`, { body });
+  for (const old of outdated) {
+    // Folding is tidying up: it must not keep the status from being written.
+    await api
+      .send("PATCH", `issues/comments/${old.id}`, { body: old.body })
+      .catch((error) => console.log(`::warning::Could not fold an older review: ${error.message}`));
+  }
 }
 
 /** A message file of the pull request; empty when it is missing or broken (CI then fails). */
@@ -407,7 +420,8 @@ async function reviewPull(number: number): Promise<boolean> {
   }
   const { head } = await api.get<Pull>(`pulls/${number}`);
   if (head.sha === pull.head.sha) {
-    await postComment(number, renderComment(result, first, final, notes, claudeReview));
+    const comment = renderComment(pull.head.sha, result, first, final, notes, claudeReview);
+    await postComment(number, pull.head.sha, comment);
   }
 
   const state = { pass: "success", block: "failure", none: "error" }[result];

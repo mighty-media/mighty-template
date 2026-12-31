@@ -173,8 +173,8 @@ Not built: our own translation files format, a translation server, or per-user s
 - The inline scripts are constant code of ours; no security policy changes. The policies of the
   website and the web app allow inline scripts, and Tauri adds the hash of each script of the
   bundled page to the native policy at build time.
-- The build takes the message format plugin from the locked npm package, so it runs no code from
-  the network. Fink loads the same pinned version from a CDN in the translator's browser.
+- The project loads the message format plugin from the locked npm package, so no tool runs code
+  from the network. Fink runs no code that the project names: it brings its own copy of the plugin.
 - No personal data: the choice stays in the browser.
 
 ## Performance

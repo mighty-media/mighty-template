@@ -1,4 +1,6 @@
-/** Holds a pull request against `TOGETHER.md`, the list of what has to change together. */
+/** Holds a pull request against the list of what has to change together. */
+
+export const LIST_PAGE = "apps/website/content/docs/what-belongs-together.mdx";
 
 export interface Couple {
   readonly name: string;
@@ -28,7 +30,7 @@ export function parseTogether(text: string): Couple[] {
     .filter((line) => line.startsWith("|"));
   const underlined = cellsOf(underline ?? "").every((cell) => UNDERLINE.test(cell));
   if (!head || !underline || !underlined || !rows.length) {
-    throw new Error("TOGETHER.md: no table with a heading, an underline and rows.");
+    throw new Error(`${LIST_PAGE}: no table with a heading, an underline and rows.`);
   }
   return rows.map((line) => {
     const cells = cellsOf(line);
@@ -37,7 +39,7 @@ export function parseTogether(text: string): Couple[] {
     const whole = line.endsWith("|") && cells.length === COLUMNS;
     if (!whole || !NAME.test(name) || !couple.when.length || !couple.change.length) {
       throw new Error(
-        `TOGETHER.md: the row "${name}" needs a one-word name, ${COLUMNS} cells and paths.`,
+        `${LIST_PAGE}: the row "${name}" needs a one-word name, ${COLUMNS} cells and paths.`,
       );
     }
     return couple;
@@ -69,7 +71,7 @@ export function missing(
     const done = files.some((file) => named(change, file));
     if (!causes.length || done || unchanged.has(name.toLowerCase())) return [];
     return [
-      `TOGETHER.md "${name}": ${causes.join(", ")} changed, so update ${change.join(" or ")} too, or add "Unchanged: ${name} — reason" to the description.`,
+      `What belongs together, "${name}": ${causes.join(", ")} changed, so update ${change.join(" or ")} too, or add "Unchanged: ${name} — reason" to the description.`,
     ];
   });
 }

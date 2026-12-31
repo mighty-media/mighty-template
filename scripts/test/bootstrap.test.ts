@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  bootstrap,
-  ENVIRONMENTS,
-  type Keys,
-  type Ruleset,
-  withoutReview,
-} from "../lib/bootstrap.ts";
+import { bootstrap, ENVIRONMENTS, type Ruleset, withoutReview } from "../lib/bootstrap.ts";
 import { github, type Run } from "../lib/github.ts";
 import { LABELS } from "../lib/stages.ts";
 
@@ -22,35 +16,23 @@ const rulesets: Ruleset[] = [
   },
 ];
 
-/** A key maker that records what it stored. */
-function fakeKeys() {
-  const stored: string[] = [];
-  const keys: Keys = {
-    create: async () => ({ publicKey: "ssh-ed25519 AAAA sync dev", privateKey: "PRIVATE" }),
-    store: async (environment, name, value) => {
-      stored.push(`${environment}/${name}=${value}`);
-    },
-  };
-  return { keys, stored };
-}
-
 interface Options {
   secrets?: string[];
   shared?: string[];
-  synced?: boolean;
   refused?: string;
   existing?: boolean;
   portal?: boolean;
+  app?: Record<string, string>;
 }
 
 /** A repository that answers like GitHub and records every change. */
 function fake({
   secrets = [],
   shared = [],
-  synced = false,
   refused = "never",
   existing = false,
   portal = true,
+  app = {},
 }: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
   const read = (path: string) => {
@@ -58,6 +40,7 @@ function fake({
     if (path.endsWith("environments/roadmap/variables")) {
       return { variables: portal ? [{ name: "QUACKBACK_URL" }] : [] };
     }
+    if (path.includes("actions/variables/")) return { value: app[path.split("/").at(-1) ?? ""] };
     if (path.includes("git/ref/heads/")) {
       return path.endsWith("main") || existing ? { object: { sha: "abc" } } : null;
     }
@@ -67,9 +50,6 @@ function fake({
     }
     if (path.includes("actions/organization-secrets")) {
       return { total_count: shared.length, secrets: shared.map((name) => ({ name })) };
-    }
-    if (path.endsWith("environments/sync/secrets")) {
-      return { secrets: synced ? [{ name: "SYNC_KEY" }] : [] };
     }
     if (path.endsWith("deployment-branch-policies")) {
       const policies = [
@@ -104,7 +84,7 @@ function fake({
 describe("bootstrap", () => {
   test("sets up a fresh repository", async () => {
     const { api, writes } = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"] });
-    expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([]);
+    expect(await bootstrap(api, rulesets)).toEqual([]);
     const calls = writes.map((write) => write.call);
     expect(calls).toContain("POST git/refs");
     expect(calls.filter((call) => call === "POST labels")).toHaveLength(LABELS.length);
@@ -125,7 +105,7 @@ describe("bootstrap", () => {
 
   test("leaves each environment to its one branch", async () => {
     const { api, writes } = fake({ existing: true });
-    await bootstrap(api, rulesets, fakeKeys().keys);
+    await bootstrap(api, rulesets);
     // This repository allows dev and main everywhere.
     expect(writes.map((write) => write.call).filter((call) => call.startsWith("DELETE"))).toEqual(
       ENVIRONMENTS.map(({ name, branch }) => {
@@ -135,25 +115,20 @@ describe("bootstrap", () => {
     );
   });
 
-  test("makes the key that brings releases back into dev, once", async () => {
-    const fresh = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"] });
-    const made = fakeKeys();
-    await bootstrap(fresh.api, rulesets, made.keys);
-    expect(fresh.writes).toContainEqual({
-      call: "POST keys",
-      body: { title: "sync dev", key: "ssh-ed25519 AAAA sync dev", read_only: false },
-    });
-    expect(made.stored).toEqual(["sync/SYNC_KEY=PRIVATE"]);
-
-    const again = fake({
-      secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"],
-      synced: true,
-      existing: true,
-    });
-    const none = fakeKeys();
-    await bootstrap(again.api, rulesets, none.keys);
-    expect(again.writes.some((write) => write.call === "POST keys")).toBe(false);
-    expect(none.stored).toEqual([]);
+  test("asks for the App's results only with both of its variables", async () => {
+    const written = async (options: Options) => {
+      const { api, writes } = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"], ...options });
+      const manual = await bootstrap(api, rulesets);
+      return { manual, rules: writes.find((write) => write.call === "POST rulesets")?.body };
+    };
+    const both = await written({ app: { PROOF_APP_ID: "9", PROOF_APP_SLUG: "proof" } });
+    expect(JSON.stringify(both.rules)).toContain('"integration_id":9');
+    const idOnly = await written({ app: { PROOF_APP_ID: "9" } });
+    expect(JSON.stringify(idOnly.rules)).not.toContain("integration_id");
+    // Rules written without knowing about the App would drop its protection.
+    const unread = await written({ refused: "actions/variables" });
+    expect(unread.rules).toBeUndefined();
+    expect(unread.manual).toContain("The App of Verify");
   });
 
   test("keeps public issues open while there is no support portal", async () => {
@@ -161,7 +136,7 @@ describe("bootstrap", () => {
       portal: false,
       secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"],
     });
-    expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([
+    expect(await bootstrap(api, rulesets)).toEqual([
       "When the support portal runs, run this again to close public issues",
     ]);
     expect(writes.some((write) => write.call === "graphql")).toBe(false);
@@ -170,7 +145,7 @@ describe("bootstrap", () => {
   test("requires the review only where two reviewers are set up", async () => {
     const rulesFor = async (secrets: string[]) => {
       const { api, writes } = fake({ secrets });
-      await bootstrap(api, rulesets, fakeKeys().keys);
+      await bootstrap(api, rulesets);
       return JSON.stringify(writes.find((write) => write.call === "POST rulesets")?.body);
     };
     const cloudflare = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"];
@@ -192,14 +167,14 @@ describe("bootstrap", () => {
 
   test("counts reviewer keys that the organisation shares with the repository", async () => {
     const { api, writes } = fake({ shared: ["OPENROUTER_API_KEY"], secrets: ["GROQ_API_KEY"] });
-    expect(await bootstrap(api, rulesets, fakeKeys().keys)).toEqual([]);
+    expect(await bootstrap(api, rulesets)).toEqual([]);
     const rules = writes.find((write) => write.call === "POST rulesets")?.body;
     expect(JSON.stringify(rules)).toContain("ai-consensus");
   });
 
   test("updates what exists, and leaves the review rule out without a key", async () => {
     const { api, writes } = fake({ existing: true });
-    const manual = await bootstrap(api, rulesets, fakeKeys().keys);
+    const manual = await bootstrap(api, rulesets);
     expect(manual).toEqual(["Add two reviewer keys as secrets, then run this again"]);
     const calls = writes.map((write) => write.call);
     expect(calls).not.toContain("POST git/refs");
@@ -213,7 +188,7 @@ describe("bootstrap", () => {
   test("goes on after a refused step and keeps dev when rules are refused", async () => {
     const secrets = ["ANTHROPIC_API_KEY", "GROQ_API_KEY"];
     const { api, writes } = fake({ refused: "rulesets", secrets });
-    const manual = await bootstrap(api, rulesets, fakeKeys().keys);
+    const manual = await bootstrap(api, rulesets);
     expect(manual).toEqual(["Branch rules of dev"]);
     const settings = writes.find((write) => write.body.default_branch === "main")?.body;
     expect(settings?.delete_branch_on_merge).toBe(false);

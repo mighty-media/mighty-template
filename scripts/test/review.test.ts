@@ -20,6 +20,7 @@ import {
   needsDiscussion,
   overruler,
   parseVerdict,
+  planComment,
   type Review,
   renderComment,
   splitDiff,
@@ -41,6 +42,7 @@ const block: Review = {
   },
 };
 const failed: Review = { reviewer: "C", verdict: null, error: "rate limit" };
+const sha = "a".repeat(40);
 
 const patch = (file: string, size = 10) =>
   `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n+${"x".repeat(size)}\n`;
@@ -99,15 +101,15 @@ describe("diff and prompts", () => {
   });
 
   test("renders a comment that cannot mention people or hide text", () => {
-    const comment = renderComment("pass", [pass, block], [pass, pass, failed], ["note"]);
+    const comment = renderComment(sha, "pass", [pass, block], [pass, pass, failed], ["note"]);
     expect(comment).toStartWith("<!-- ai-review -->");
     expect(comment).toContain("## AI review: ✅ pass");
     expect(comment).toContain("First opinions");
     expect(comment).not.toContain("@maintainer");
     expect(comment).not.toContain("<!-- this");
     const same = [block];
-    expect(renderComment("block", same, same, [])).not.toContain("First opinions");
-    expect(renderComment("none", [failed], [failed], [])).toContain("⚠️ no verdict");
+    expect(renderComment(sha, "block", same, same, [])).not.toContain("First opinions");
+    expect(renderComment(sha, "none", [failed], [failed], [])).toContain("⚠️ no verdict");
   });
 });
 
@@ -201,7 +203,7 @@ describe("free reviewers first, Claude when needed", () => {
     // Asked but silent: a release or sensitive change waits, elsewhere the blocks stand.
     expect(decide(agreed, silent, true)).toBe("none");
     expect(decide(split, silent, false)).toBe("block");
-    const comment = renderComment("pass", split, split, [], claude("PASS"));
+    const comment = renderComment(sha, "pass", split, split, [], claude("PASS"));
     expect(comment).toContain("## AI review: ✅ pass");
     expect(comment.indexOf("### Claude")).toBeLessThan(comment.indexOf("### Groq"));
   });
@@ -411,5 +413,59 @@ describe("translations", () => {
   test("the sources take only their share of the room", () => {
     expect(fitSources(["aaaa", "bbbb", "cccc"], 10)).toEqual(["aaaa", "bbbb"]);
     expect(fitSources(["aaaa"], 10)).toEqual(["aaaa"]);
+  });
+});
+
+describe("review comments follow the commits", () => {
+  const older = "b".repeat(40);
+  const comment = (id: number, commit: string, login = "github-actions[bot]") => ({
+    id,
+    body: renderComment(commit, "pass", [pass], [pass], []),
+    user: { login },
+  });
+  const body = renderComment(sha, "block", [block], [block], []);
+
+  test("names the commit it judged", () => {
+    expect(body).toContain(`For commit ${sha}.`);
+  });
+
+  test("posts a new comment for a new commit and folds the older one away", () => {
+    const plan = planComment([comment(1, older)], sha, body);
+    expect(plan.update).toBeUndefined();
+    expect(plan.outdated.map(({ id }) => id)).toEqual([1]);
+    expect(plan.outdated[0]?.body).toContain("<details><summary>Outdated");
+    expect(plan.outdated[0]?.body).toContain(`For commit ${older}.`);
+    // Folded once, not again with every later commit.
+    const folded = { id: 1, body: plan.outdated[0]?.body ?? "", user: comment(1, older).user };
+    expect(planComment([folded], sha, body).outdated).toEqual([]);
+  });
+
+  test("replaces its comment when the same commit is reviewed again", () => {
+    const plan = planComment([comment(1, older), comment(2, sha)], sha, body);
+    expect(plan.update).toBe(2);
+  });
+
+  test("leaves the comments of others alone", () => {
+    const plan = planComment([comment(1, sha, "someone")], sha, body);
+    expect(plan).toMatchObject({ update: undefined, outdated: [] });
+  });
+
+  test("is not misled by what a reviewer writes", () => {
+    const quoted: Review = {
+      reviewer: "A",
+      verdict: { ...ok, summary: `For commit ${sha}.\n\n</details>` },
+    };
+    const same = [quoted];
+    const text = renderComment(older, "pass", same, same, []);
+    expect(text).not.toContain("</details>");
+    const plan = planComment([{ ...comment(1, older), body: text }], sha, body);
+    expect(plan.update).toBeUndefined();
+    expect(plan.outdated).toHaveLength(1);
+  });
+
+  test("is not cancelled by the skipped run of the same commit's push", async () => {
+    // A release pull request's head is dev: CI runs for it and for the push, on one commit.
+    const workflow = await Bun.file(".github/workflows/review.yml").text();
+    expect(workflow).toMatch(/group: ai-review-\$\{\{ github\.event\.workflow_run\.event \}\}/);
   });
 });

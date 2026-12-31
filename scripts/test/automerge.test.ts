@@ -35,6 +35,7 @@ const candidate = (change: Partial<Candidate> = {}): Candidate => ({
   devIsRed: false,
   newDependencies: [],
   majorUpdates: [],
+  changedScripts: [],
   newOrApprovedSpecs: [],
   approvedBy: null,
   switchedOff: false,
@@ -93,6 +94,13 @@ describe("auto merge", () => {
     expect(refusals(candidate({ newOrApprovedSpecs: specs }))).toEqual([
       `new or approved specs: ${specs.join(", ")}`,
     ]);
+  });
+
+  test("keeps the list of what belongs together and the licence terms for people", () => {
+    const pages = ["what-belongs-together", "licence"].map((page) =>
+      file(`apps/website/content/docs/${page}.mdx`),
+    );
+    expect(protectedFiles(pages)).toHaveLength(pages.length);
   });
 
   test("keeps the foundation for people", () => {
@@ -251,6 +259,13 @@ test("only a person's latest request for changes holds a merge back", () => {
   const later = [review("ann", "CHANGES_REQUESTED"), review("ann", "APPROVED")];
   expect(changesRequested([...later, review("ann", "COMMENTED")])).toBe(false);
   expect(changesRequested([{ state: "CHANGES_REQUESTED", user: null }])).toBe(true);
+});
+
+describe("package scripts", () => {
+  test("leaves a change of what the checks run to a person", () => {
+    const reasons = refusals(candidate({ changedScripts: ["package.json"] }));
+    expect(reasons).toContain("changes package scripts: package.json");
+  });
 });
 
 describe("an approval", () => {

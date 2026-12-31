@@ -36,6 +36,23 @@ architecture or process) needs all of this, in this order:
 AI agents never change the foundation on their own, not even next to another task: they propose
 it in an issue and wait. If it is unclear whether something belongs to the foundation, it does.
 
+## One home for every fact
+
+Every fact, rule and instruction has exactly one home. Everywhere else links to it instead of
+copying it. Look for the home before you write.
+
+| What                                  | Home                                  |
+| ------------------------------------- | ------------------------------------- |
+| Rules for agents and people, commands | this file                             |
+| How things work and how to do them    | the docs, `apps/website/content/docs` |
+| What a change decided, and why        | its spec in `specs/`                  |
+| Values                                | [VALUES.md](VALUES.md)                |
+| What is planned                       | GitHub issues and milestones          |
+
+A new Markdown file outside the docs, `specs/` and `.github/` fails the tests. `README.md` says
+what this is and where to read on. A file that GitHub looks for in `.github/` holds only links,
+except `SECURITY.md`, whose text GitHub shows.
+
 ## Commands
 
 | Task                    | Command                                                 |
@@ -52,8 +69,8 @@ it in an issue and wait. If it is unclear whether something belongs to the found
 1. **Issue first, then build.** Every idea, wish and bug, written with the fields of the templates
    in `.github/ISSUE_TEMPLATE/`. Status is a `status: …` label.
 2. **Think before code.** A feature needs an approved spec in `specs/` that is already on `dev`,
-   written in this order: problem, behaviour, design, algorithm, abstraction, security,
-   performance, verification. See [specs/README.md](specs/README.md). `fix`, `docs`, `test` and
+   written in this order: problem, behaviour, design, data, algorithm, abstraction,
+   security, performance, verification. See [Specs](apps/website/content/docs/specs.mdx). `fix`, `docs`, `test` and
    `chore` need none.
 3. **Design before building.** Anything visible is drawn in OpenPencil, after its behaviour is
    written down, and approved by the owner before it is built. Build what was approved.
@@ -61,7 +78,7 @@ it in an issue and wait. If it is unclear whether something belongs to the found
    export is a draft, never the result.
 4. The roadmap lives only on GitHub (issues, milestones); the sync shows it in the support
    portal, so keep no second one. A milestone is one release and is named by its version (see
-   [CONTRIBUTING.md](CONTRIBUTING.md)).
+   [Releases](apps/website/content/docs/releases.mdx)).
 
 ## Design principles
 
@@ -100,6 +117,9 @@ decision and its reason as a comment at the code.
 - Database writes are idempotent. Migrations are append-only and stay compatible with the
   previous release, because installed apps update late.
 - Features do not import each other.
+- React and TypeScript only show data and react to input. Work that must be trusted runs in the
+  function, work the database can do runs there, and heavy work runs in Rust.
+  [How we write code](apps/website/content/docs/code.mdx) says which place and what counts as heavy.
 
 ## Clean code
 
@@ -130,7 +150,9 @@ Code is read far more often than it is written. These principles apply to every 
   that users see go through `messages/` in every language.
 - Strict TypeScript, no `any` in product code. Rust passes `clippy -D warnings`.
 - Errors are values with fixed codes. Check input at the border. No magic numbers.
-- Comments say **why**.
+- Comments say **why**, and what the code cannot show: what a caller must ensure, edge cases,
+  invariants and cost that grows faster than the data.
+- Choose data structures by how the data is accessed. A result that can grow has a limit or pages.
 - Read the docs of the installed version before using a library API.
 - A new library needs a reason: official registry, exact spelling, maintained, licence compatible
   with EUPL 1.2. Pin versions; adopt a release after 14 days unless it closes a security hole.
@@ -141,7 +163,7 @@ Code is read far more often than it is written. These principles apply to every 
   test. Coverage stays at 90 percent or more.
 - A bug fix starts with a test that fails. Never skip or weaken a test to get green.
 - Behaviour changes update the docs in the same pull request.
-- [TOGETHER.md](TOGETHER.md) lists what belongs together. Go through it before every pull
+- [What belongs together](apps/website/content/docs/what-belongs-together.mdx) lists just that. Go through it before every pull
   request, update the counterparts in the same one and add a row for a new pair.
 
 ## Privacy and safety
@@ -160,7 +182,7 @@ Code is read far more often than it is written. These principles apply to every 
 - Never stack pull requests: a stack on the release pull request would merge into `main`.
 - A pull request names its issue with `Issue: #12` or `Closes #12`; merging it closes the issue.
   Write `Refs #12` for a part of it, which keeps the issue open.
-- Conventional Commits. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Conventional Commits. See [how to make a change](apps/website/content/docs/contributing.mdx).
 - AI agents may merge into `dev` when every check passes and the foundation stays as it is. A
   human approves `.github/`, `scripts/`, `deploy/`, the rules files, check settings, new libraries,
   new packages, new top-level files, changes to existing migrations, new specs, spec approvals and

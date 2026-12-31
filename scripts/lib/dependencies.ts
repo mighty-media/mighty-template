@@ -81,3 +81,18 @@ export function majorUpdates(path: string, before: string, after: string): strin
     return ["unreadable manifest"];
   }
 }
+
+/** Whether a `package.json` runs other commands than before; lists the file when it does. */
+export function changedScripts(path: string, before: string, after: string): string[] {
+  if (!path.endsWith("package.json")) return [];
+  const scripts = (text: string) => {
+    const found: Record<string, string> = JSON.parse(text).scripts ?? {};
+    return JSON.stringify(Object.entries(found).sort(([a], [b]) => a.localeCompare(b)));
+  };
+  try {
+    return scripts(before) === scripts(after) ? [] : [path];
+  } catch {
+    // What cannot be read waits for a person, and the other pull requests are still judged.
+    return [path];
+  }
+}

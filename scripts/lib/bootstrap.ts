@@ -1,6 +1,6 @@
 /**
  * Sets up the GitHub side of a repository made from the template: branches, merge settings,
- * labels, environments, the sync key, branch rules and security features. Every step can run again, and a step
+ * labels, environments, branch rules and security features. Every step can run again, and a step
  * that the plan or account does not allow is reported instead of stopping the rest.
  */
 import type { GitHub } from "./github.ts";
@@ -11,8 +11,12 @@ export interface Ruleset {
   readonly name: string;
   readonly rules: readonly {
     readonly type: string;
-    readonly parameters?: { required_status_checks?: { context: string }[] };
+    readonly parameters?: {
+      required_status_checks?: { context: string; integration_id?: number }[];
+      strict_required_status_checks_policy?: boolean;
+    };
   }[];
+  readonly bypass_actors?: readonly unknown[];
 }
 
 /**
@@ -26,16 +30,9 @@ export const ENVIRONMENTS = [
   { name: "from-dev", branch: "dev" },
   { name: "roadmap", branch: "main" },
   { name: "production", branch: "main" },
-  { name: "sync", branch: "main" },
+  // The key of the app that writes the results of verify.yml.
+  { name: "proof", branch: "main" },
 ] as const;
-
-/** How bootstrap makes and stores the key that brings releases back into dev (specs/0058). */
-export interface Keys {
-  /** A new SSH key pair without a passphrase. */
-  create(): Promise<{ publicKey: string; privateKey: string }>;
-  /** Stores a secret of an environment; its value never reaches a log or an argument. */
-  store(environment: string, name: string, value: string): Promise<void>;
-}
 
 /** How many reviewers of the AI review these secrets set up. */
 const reviewers = (names: ReadonlySet<string>): number =>
@@ -93,17 +90,6 @@ async function ensureEnvironment(github: GitHub, name: string, branch: string): 
   }
 }
 
-/** The deploy key of `sync.yml`: it may write to the repository, and only main's runs see it. */
-async function ensureSyncKey(github: GitHub, keys: Keys): Promise<void> {
-  const { secrets } = await github.get<{ secrets: { name: string }[] }>(
-    "environments/sync/secrets",
-  );
-  if (secrets.some((secret) => secret.name === "SYNC_KEY")) return;
-  const { publicKey, privateKey } = await keys.create();
-  await github.send("POST", "keys", { title: "sync dev", key: publicKey, read_only: false });
-  await keys.store("sync", "SYNC_KEY", privateKey);
-}
-
 /** The names of the secrets listed at `path`; 30 is the most GitHub returns per page. */
 async function secretNames(github: GitHub, path: string): Promise<string[]> {
   const names: string[] = [];
@@ -156,6 +142,57 @@ export function withoutReview(ruleset: Ruleset): Ruleset {
   return { ...ruleset, rules };
 }
 
+/** What only the App of verify.yml may report, per rule set (specs/0140). */
+const PROVEN: Readonly<Record<string, readonly string[]>> = {
+  dev: ["approval", "gate", "ai-consensus", "merge-rules"],
+  main: ["ai-consensus", "live-tests"],
+};
+
+/**
+ * The rules once the App exists: its results alone count, and on `dev` also "merge-rules", an
+ * up-to-date branch and no bypass for anyone.
+ */
+export function withProof(ruleset: Ruleset, appId: number): Ruleset {
+  const proven = PROVEN[ruleset.name];
+  if (!proven) return ruleset;
+  const dev = ruleset.name === "dev";
+  const rules = ruleset.rules.map((rule) => {
+    const checks = rule.parameters?.required_status_checks;
+    if (!checks) return rule;
+    const missing = proven.filter((context) => !checks.some((check) => check.context === context));
+    const required_status_checks = [...checks, ...missing.map((context) => ({ context }))].map(
+      (check) => (proven.includes(check.context) ? { ...check, integration_id: appId } : check),
+    );
+    return {
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        ...(dev && { strict_required_status_checks_policy: true }),
+        required_status_checks,
+      },
+    };
+  });
+  return { ...ruleset, rules, ...(dev && { bypass_actors: [] }) };
+}
+
+/**
+ * The id of the App, `null` while the repository has none. It needs the variable with its name too,
+ * without which the workflows do not count its results. Any other failure to read stops the rules:
+ * they would be written without the App's protection.
+ */
+async function proofAppId(github: GitHub): Promise<number | null> {
+  const read = async (name: string) => {
+    try {
+      return (await github.get<{ value?: string }>(`actions/variables/${name}`)).value;
+    } catch (error) {
+      if ((error as Error).message.includes("HTTP 404")) return undefined;
+      throw error;
+    }
+  };
+  const id = Number(await read("PROOF_APP_ID")) || null;
+  return id && (await read("PROOF_APP_SLUG")) ? id : null;
+}
+
 async function ensureRuleset(github: GitHub, ruleset: Ruleset): Promise<void> {
   const existing = await github.get<{ id: number; name: string }[]>("rulesets");
   const found = existing.find((candidate) => candidate.name === ruleset.name);
@@ -181,11 +218,7 @@ const SECURITY: readonly [string, (github: GitHub) => Promise<unknown>][] = [
 ];
 
 /** Returns what a person still has to do by hand. */
-export async function bootstrap(
-  github: GitHub,
-  rulesets: readonly Ruleset[],
-  keys: Keys,
-): Promise<string[]> {
+export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): Promise<string[]> {
   const manual: string[] = [];
   const step = async (what: string, task: () => Promise<unknown>) => {
     try {
@@ -204,12 +237,16 @@ export async function bootstrap(
   for (const { name, branch } of ENVIRONMENTS) {
     await step(`Environment ${name}`, () => ensureEnvironment(github, name, branch));
   }
-  await step("Key that brings releases back into dev", () => ensureSyncKey(github, keys));
   const review = await hasReviewers(github);
   if (!review) manual.push("Add two reviewer keys as secrets, then run this again");
-  let protectedBranches = true;
-  for (const ruleset of rulesets) {
-    const rules = review ? ruleset : withoutReview(ruleset);
+  let appId: number | null = null;
+  const known = await step("The App of Verify", async () => {
+    appId = await proofAppId(github);
+  });
+  let protectedBranches = known;
+  for (const ruleset of known ? rulesets : []) {
+    const proven = appId ? withProof(ruleset, appId) : ruleset;
+    const rules = review ? proven : withoutReview(proven);
     const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));
     protectedBranches &&= done;
   }

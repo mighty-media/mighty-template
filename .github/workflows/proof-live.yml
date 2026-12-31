@@ -1,0 +1,47 @@
+name: Live proof
+# Writes the outcome of a live test run on dev as the GitHub App of this repository, which "main"
+# can ask for (specs/0140). It runs from the default branch and reads the jobs of the run from
+# GitHub, not a status that the run wrote. Without the variable PROOF_APP_ID it does nothing.
+on:
+  workflow_run:
+    workflows: [Live tests]
+    types: [completed]
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-proof-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: live proof
+    if: >-
+      vars.PROOF_APP_ID != '' && github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/live.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: proof
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun scripts/proof.ts live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          APP_ID: ${{ vars.PROOF_APP_ID }}
+          APP_KEY: ${{ secrets.PROOF_APP_KEY }}

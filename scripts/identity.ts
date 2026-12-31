@@ -10,6 +10,19 @@ const PROJECT = /:-mighty-template\}/g;
 /** The placeholder of the support portal; a new app gets `support.<its domain>`. */
 const SUPPORT = /https:\/\/support\.example\.com/g;
 
+const DOCS = "apps/website/content/docs";
+/** Docs pages that link into the repository, such as to its security policy or project board. */
+const LINKING_PAGES = [
+  "app-map",
+  "automation",
+  "code",
+  "design",
+  "licence",
+  "new-app",
+  "pull-requests",
+  "specs",
+];
+
 // The backgrounds of `packages/ui/src/styles.css` and of the docs sidebar (Fumadocs).
 const LIGHT = ["#ffffff", "#fafafb", "#f1f1f1"];
 const DARK = ["#19191c", "#222226"];
@@ -82,7 +95,8 @@ export function rewrites(
   return {
     "README.md": (text) => unfund(resupport(rehome(text))),
     ".github/FUNDING.yml": () => "# Your donation page, e.g. ko_fi: your-name\n",
-    "CONTRIBUTING.md": resupport,
+    ...Object.fromEntries(LINKING_PAGES.map((page) => [`${DOCS}/${page}.mdx`, rehome])),
+    [`${DOCS}/contributing.mdx`]: (text) => resupport(rehome(text)),
     // Two apps on one server must not share a project name or a database address.
     "deploy/compose.yml": (text) => reimage(text).replace(PROJECT, `:-${slugify(to.name)}}`),
     "deploy/.env.example": reimage,

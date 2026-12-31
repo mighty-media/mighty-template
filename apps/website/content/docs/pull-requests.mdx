@@ -21,7 +21,7 @@ only when their part changed, and everything runs while the version is not relea
 | Check | What it covers | Runs |
 | ----- | -------------- | ---- |
 | Lint, types, unit and browser tests | Code style, TypeScript, at least 90 % coverage, the web apps in a browser | Always |
-| Appwrite function | Format, Clippy and tests of the Rust server code against PostgreSQL | Always |
+| Appwrite function | Format, Clippy and tests of the Rust server code against PostgreSQL, at least 90 % coverage | Always |
 | Secrets, vulnerabilities and licences | Leaked keys, known holes, workflow mistakes, licences that fit the EUPL | Always |
 | Static analysis | Semgrep rules for TypeScript, Rust, Docker and workflows | Always |
 | Containers, headers and page speed | Docker images, security headers, Lighthouse for speed, accessibility and SEO | App, website, packages, backend, deployment or build files changed |
@@ -41,9 +41,26 @@ The exact rules are in
 The job **`approval`** sums them up: it is green only when none of the others failed. It also
 refuses a pull request into `main` that does not come from `dev`.
 
+### Checks a pull request cannot change
+
+A pull request runs its own copy of the workflows, so CI alone would let it empty the checks that
+judge it. **Verify** runs the jobs of CI and Gate again on the same commit, with the workflows and
+deciding scripts of `main`, a read-only token, no secrets and no caches. A separate job writes
+`approval` and `gate` as your own GitHub App, which no other workflow can imitate. The same App
+writes `ai-consensus`, `merge-rules` and `live-tests`, each from a job of `main` that runs no code of
+a branch. A change to the `scripts` of a `package.json` needs a person, because those decide what
+the checks run.
+
+All of this does nothing until the app exists, and decides what merges once the branch rules name
+the app (see [Start a new app](/docs/new-app#the-verify-app)). Until then CI alone decides. With the
+rules, a branch has to be up to date with `dev` and nobody can bypass them: if the pipeline itself
+breaks, an admin changes the rule. A change to these workflows, and then also to the rules of Auto
+merge, acts after it is released to `main`. A pull request from a fork is not
+verified; a person reviews it and pushes it to a branch of the repository.
+
 ### What belongs together
 
-The **`gate`** also reads [`TOGETHER.md`](https://github.com/mighty-media/mighty-template/blob/dev/TOGETHER.md),
+The **`gate`** also reads [what belongs together](/docs/what-belongs-together),
 the list of things that describe each other, such as the pipeline and these pages. When one changes
 without the other, it refuses until the pull request updates both, or says why not with a line
 `Unchanged: name — reason`. Dependabot is exempt.
@@ -58,7 +75,7 @@ The **`gate`** looks at pull requests whose title starts with `feat:`. It asks f
 - a change to the docs, or `Docs: none — reason` in the description.
 
 Fixes, docs, tests and chores pass without a spec. How specs are written is in
-[`specs/README.md`](https://github.com/mighty-media/mighty-template/blob/dev/specs/README.md).
+[Specs](/docs/specs).
 
 ## The AI review
 
@@ -103,6 +120,7 @@ something that can be verified in the change; anything else is a hint for a pers
 - A reviewer that does not answer says why in the comment, for example a used-up daily quota. The
   run waits and asks again only when the service asks for a short pause.
 - A run that finishes late does not undo a block that another run gave meanwhile.
+- Every reviewed commit gets its own comment, which names it. Older comments are folded away.
 - To see whether every key works, run **Actions → AI review → Run workflow** with **probe**
   ticked: it asks each free reviewer once, and the log says who answers.
 - A reviewer reads the pull request and the rules it judges by. Free services may keep and train on
@@ -136,7 +154,8 @@ It then merges by itself when it comes from an agent or from Dependabot:
 ### Needs a person
 
 - anything in `.github/`, `scripts/`, `deploy/`, and `bunfig.toml`, `biome.json`, `deny.toml`,
-- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `TOGETHER.md`, `LICENSE`,
+- `AGENTS.md`, `CLAUDE.md`, `VALUES.md`, `LICENSE`, the pages [what belongs together](/docs/what-belongs-together) and
+  [licence of contributions](/docs/licence),
 - a new library, a new, moved or removed package, a file outside the known folders,
 - a change to an existing database migration (new ones are fine),
 - a new spec, an approval (`status: approved`) and any change to an approved spec, also removing
@@ -171,16 +190,28 @@ and `live-tests` must be green, and nobody can skip them. Nothing is committed o
 not even by an owner. The release pull request lists changed rules, checks, tests and migrations for
 a closer look; merging it is the owner's review.
 
+Never turn pull requests into a stack when GitHub offers it: the release pull request comes from
+`dev`, so a stacked change would be judged by the rules of `main` and merged there. If it happened,
+choose **Unstack** in the stack menu at the top of the pull request.
+
 That only `dev` gets there is GitHub's own rule: `main` requires a deployment to the environment
 `from-dev`, and only the branch `dev` may deploy there. CI does so for every commit of `dev`. A pull
 request from another branch can't be merged, whatever its checks say.
 
-Right after the release, the workflow **Sync dev** brings the merge back into `dev`, so the branches
-stay level and nobody opens a pull request from `main` into `dev`.
+Changes travel one way only:
+
+| From | To | How | Who stops anything else |
+| ---- | -- | --- | ----------------------- |
+| a working branch | `dev` | pull request, squashed | GitHub refuses direct pushes |
+| `dev` | `main` | release pull request, merge commit | GitHub: the deployment `from-dev` and no direct pushes |
+| `main` | `dev` | never | the check `gate` refuses the pull request |
+
+A release leaves a merge commit that only `main` has, so GitHub shows `dev` as behind `main`. That is
+fine: the files are the same. Do not press **Update branch** and do not merge `main` back.
 
 The branch rules are in
 [`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
-On `dev`, repository admins can bypass them on a pull request, and the key of Sync dev may push.
+On `dev`, repository admins can bypass them on a pull request.
 On `main`, only the rule about who may merge has an exception, for admins.
 
 _This page was written with AI help._

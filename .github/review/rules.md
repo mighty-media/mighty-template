@@ -12,8 +12,9 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
 4. Privacy: collect only what a feature needs, no third-party requests from the UI, no personal
    data in logs or analytics.
 5. Performance by design: the cheapest runtime cost that meets the behaviour. No round trip per
-   item, no unbounded result, no work per request that can be done once, no polling where an
-   event would do, nothing heavy loaded before it is needed.
+   item, no unbounded result, data structures that fit the access, heavy work in the database
+   or in Rust and never in React or TypeScript, no work per request that can be done once, no
+   polling where an event would do, nothing heavy loaded before it is needed.
 6. Extensibility: boundaries to outside a package are small interfaces; no abstraction inside a
    package before its second use; existing components are reused.
 7. Trade-offs between clean code and security or performance are decided and explained in a
@@ -23,13 +24,13 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
    through its official SDKs; a hand-written call to its API needs a comment saying what no SDK
    can do.
 9. Compatibility: migrations only add, and installed apps of the previous release keep working.
-10. Clean code (see AGENTS.md): small functions with one job, clear names, KISS, YAGNI, DRY,
-    SOLID, separation of concerns; comments say why; errors are values with fixed codes; no magic
+10. Clean code (AGENTS.md): small one-job functions, separated concerns, clear names, KISS,
+    YAGNI, DRY, SOLID; comments say why; errors are values with fixed codes; no magic
     numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test
     is skipped or weakened.
-12. Docs change together with behaviour. What `TOGETHER.md` couples changes together and
-    matches in content; question an `Unchanged:` reason that the diff does not bear out.
+12. Docs change with behaviour. Each fact has one home: flag a second copy. Files that belong
+    together change together; question an `Unchanged:` reason the diff does not bear out.
 13. Accessibility: keyboard and screen readers, contrast, no layout jumps.
 14. Foundation (AGENTS.md): BLOCK a change that adds a tool, library, service or package, or
     changes the structure, the process or the rules in substance, without an issue and an

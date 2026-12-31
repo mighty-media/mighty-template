@@ -16,6 +16,10 @@ A release is slower than it needs to be, and some risks are not tested at all.
   each merge into `dev` while it was open started it again.
 - Algorithms (history, sync, checks of input) are tested with chosen examples only.
 - Nothing attacks the running system, and nothing checks that a test fails when the code is wrong.
+- A pull request is judged by its own copy of the workflows, so it can skip or empty the checks
+  that judge it. Every check reports as GitHub Actions, so any workflow of a branch can also write
+  a passing result under a required name, or merge with its own token. That a person merges changes
+  under `.github/` is a rule of our scripts only: the rules of `dev` ask for no approval.
 - `CI` on a push to `dev` compares with the push before. A part that failed in one push is skipped
   by the next one that does not touch it. Today the release pull request hides this, because it
   runs everything again.
@@ -25,6 +29,10 @@ penetration test, and load tests, which need a real server first.
 
 ## Behaviour
 
+0. **Same tests for every change.** Every pull request into `dev` passes the same checks, defined
+   by the released workflows on `main`, also when it changes workflow files. A branch cannot write
+   their result. Nothing merges past them: no approval, no label and no admin bypass replaces a
+   check.
 1. **One proof per commit.** A commit is tested on `dev`. The release pull request runs no test
    again that passed on the same commit. It checks the proof: the branch is `dev`, and the checks,
    the live tests and the AI review of exactly this commit passed.
@@ -72,8 +80,22 @@ of how to apply them. `AGENTS.md` states them in a few lines and links to it.
 
 ## Algorithm
 
-Three pull requests:
+Four pull requests, in this order:
 
+0. **Checks a change cannot touch.**
+   - The workflow `Verify` runs from `main` (`workflow_run`, like the AI review) for every pull
+     request into `dev`. It runs what `CI` and `gate` run today on the code of the pull request,
+     with a read-only token and no secrets. The commands, their limits and the scripts that decide
+     come from `main`, not from the pull request. `CI` still runs from the branch only when the pull
+     request changes `.github/`, to try the new workflows.
+   - A separate job, which runs no code of the pull request, writes the results as the GitHub App
+     of this repository. It also writes `ai-consensus`, `merge-rules` and `live-tests`. The App's
+     key lives in the environment `proof`, which only `main` can use.
+   - Rules of `dev`: the required checks are `approval`, `gate`, `ai-consensus` and `merge-rules`,
+     accepted only from that App; the branch must be up to date with `dev`; the admin bypass goes.
+     On `main`, `ai-consensus` and `live-tests` are accepted only from the App.
+   - No job that holds a key or builds a release restores a cache, because code of a pull request
+     that runs from `main` could fill it.
 1. **Proof once.** `CI` on `dev` compares with the newest ancestor of its commit that was ever
    deployed successfully to `from-dev`, never with a later commit whose run finished first. That
    deployment waits for the job `approval`, so it means "every `CI` check of this commit passed".
@@ -92,6 +114,10 @@ Three pull requests:
 
 Not chosen:
 
+- **GitHub's required workflows:** made for this, but set for an organisation on a paid plan.
+- **Only a person merges workflow changes:** the change would still not be tested like the others,
+  and without a GitHub App even that rule cannot be enforced.
+- **`pull_request_target`:** GitHub blocks it in public repositories by default.
 - **Test again on `main`:** the same commit gives the same result and costs the time. What changes
   with time, such as a new security advisory, is found by the nightly run.
 - **Every test on every pull request:** slower merges without finding more.
@@ -101,7 +127,9 @@ Not chosen:
 
 ## Abstraction
 
-No new package or folder. Tests live where they are today. `scripts/lib/scope.ts` keeps deciding
+No new package or folder. One new GitHub App, private to the organisation, free, with only the
+rights to write statuses and checks. Its upkeep is one key to replace now and then. A copy of the
+template needs its own App; the docs give the clicks, and `bootstrap` sets the rules that name it. Tests live where they are today. `scripts/lib/scope.ts` keeps deciding
 what runs and learns one more starting point. New tools, all free: `fast-check` (MIT), `proptest`
 (MIT or Apache-2.0), `cargo-mutants` (MIT), Stryker (Apache-2.0) and the ZAP container
 (Apache-2.0), each pinned.
@@ -118,16 +146,30 @@ All run only in CI, so none reaches a released app or costs money in a public re
 
 ## Security
 
-A pull request from another branch cannot forge the proof: only `dev` may deploy to
-`from-dev`, and `main` requires it. A workflow on `dev` could, and so it could skip any check;
-therefore only a person merges a change under `.github/`, as today. A scan sends hostile requests, therefore only to a stack that
-lives for one job and holds made-up data. The nightly run has no secrets and may only write issues
-and statuses. Automatic scans do not replace a penetration test by a person; the owner decides
-about one before the first app with real users.
+A branch can neither change the checks that judge it nor write their result: they are defined on
+`main`, and only a job on `main` can use the App's key. Code of a pull request runs with a
+read-only token. What stays open:
+
+- The tests are part of the change. A pull request can weaken or delete one, or write code that
+  fools a test run. Against that stand the coverage limit and the rule that a person approves
+  changed tests and check settings, which `merge-rules` now enforces.
+- Whoever acts with the owner's account can change the rules or set the approval label. Agents
+  that work under that account can too, until they get an identity of their own.
+- The deploy key that brings a release back into `dev` pushes without a pull request. That push is
+  tested afterwards, not before.
+- A new or changed check judges other pull requests only after it is released to `main`.
+- Until step 0 is in place, everything under Problem is still possible.
+
+A scan sends hostile requests, therefore only to a stack that lives for one job and holds made-up
+data. The nightly run runs the code of `dev` without secrets; only a separate job writes issues.
+Automatic scans do not replace a penetration test by a person; the owner decides about one before
+the first app with real users.
 
 ## Performance
 
-No cost while an app runs. The release pull request waits about a minute instead of about 19.
+No cost while an app runs. Checks of a pull request run once, from `main`; only one that changes
+workflows runs them twice. Builds without a cache make a release some minutes slower. The release
+pull request waits about a minute instead of about 19.
 Property tests add seconds to a pull request, the baseline scan a few minutes after a merge. The
 nightly run uses free runners of a public repository; a private copy pays for its minutes and can
 turn the schedule off.
@@ -136,9 +178,10 @@ turn the schedule off.
 
 | Criterion | Test                                                                       |
 | --------- | -------------------------------------------------------------------------- |
+| 0         | A trial pull request whose `ci.yml` passes without testing stays blocked   |
 | 1         | The next release pull request: only `approval` and the AI review run       |
 | 2         | `scope.test.ts`: compares with the last proof; `approval` gates the deploy |
-| 3         | `release.yml` is unchanged                                                 |
+| 3         | `release.yml` still builds and tests every file                            |
 | 4, 8      | Review of the docs page; run times of the workflows                        |
 | 5, 6      | The new tests; each invariant is named in its test                         |
 | 7         | The workflow only addresses `localhost`                                    |
@@ -146,5 +189,5 @@ turn the schedule off.
 
 ## Way back
 
-Revert the pull requests; `main` is then tested again as before. No data and no released app
-depends on any of this.
+Revert the pull requests, take the App out of the rule sets and delete it; `main` is then tested
+again as before. No data and no released app depends on any of this.

@@ -4,7 +4,7 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 
 /// Connections kept for the next execution of a warm instance. A TLS handshake and password
 /// exchange cost far more than the queries of a sync request.
-static IDLE: Mutex<Vec<Client>> = Mutex::new(Vec::new());
+pub(crate) static IDLE: Mutex<Vec<Client>> = Mutex::new(Vec::new());
 /// Enough for the requests one instance serves at once; more would only occupy the database.
 const MAX_IDLE: usize = 4;
 

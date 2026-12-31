@@ -12,9 +12,9 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
 4. Privacy: collect only what a feature needs, no third-party requests from the UI, no personal
    data in logs or analytics.
 5. Performance by design: the cheapest runtime cost that meets the behaviour. No round trip per
-   item, no unbounded result, data structures that fit the access, heavy work in the database or
-   in Rust and never in React or TypeScript, no work per request that can be done once, no polling where an
-   event would do, nothing heavy loaded before it is needed.
+   item, no unbounded result, data structures that fit the access, heavy work in the database
+   or in Rust and never in React or TypeScript, no work per request that can be done once, no
+   polling where an event would do, nothing heavy loaded before it is needed.
 6. Extensibility: boundaries to outside a package are small interfaces; no abstraction inside a
    package before its second use; existing components are reused.
 7. Trade-offs between clean code and security or performance are decided and explained in a

@@ -23,7 +23,8 @@ Judge every change against these rules. AGENTS.md and VALUES.md apply too.
    through its official SDKs; a hand-written call to its API needs a comment saying what no SDK
    can do.
 9. Compatibility: migrations only add, and installed apps of the previous release keep working.
-10. Clean code (AGENTS.md): small functions, clear names, KISS, YAGNI, DRY, SOLID; comments say why; errors are values with fixed codes; no magic
+10. Clean code (AGENTS.md): small one-job functions, separated concerns, clear names, KISS,
+    YAGNI, DRY, SOLID; comments say why; errors are values with fixed codes; no magic
     numbers, no `any`.
 11. Tests: every behaviour change is tested, a bug fix has a test that fails without it, no test
     is skipped or weakened.

@@ -34,6 +34,14 @@ describe("new-app", () => {
     }
   });
 
+  test("no docs page of a new app links to the template's repository", async () => {
+    const files = rewrites(validate({ ...identity, repository: "me/app" }), "#000000");
+    for (const name of new Bun.Glob("apps/website/content/docs/*.mdx").scanSync(root)) {
+      const text = await Bun.file(`${root}${name}`).text();
+      expect(files[name]?.(text) ?? text).not.toContain("mighty-media/mighty-template");
+    }
+  });
+
   test("reads the repository from a GitHub remote", () => {
     for (const url of ["https://github.com/Me/My.App.git", "git@github.com:Me/My.App.git\n"]) {
       expect(repositoryFromRemote(url)).toBe("Me/My.App");

@@ -8,6 +8,8 @@ export interface GateInput {
   readonly title: string;
   readonly body: string;
   readonly author: string;
+  /** The branch it comes from, `null` for a branch of a fork. */
+  readonly branch: string | null;
   readonly files: readonly string[];
   /** A file as it is on the base branch, `null` when it does not exist there. */
   readonly readBase: (path: string) => Promise<string | null>;
@@ -91,7 +93,17 @@ async function specProblems(input: GateInput): Promise<string[]> {
 
 /** The reasons to refuse; an empty list lets the pull request through. */
 export async function gate(input: GateInput): Promise<string[]> {
-  return [...(await togetherProblems(input)), ...(await featureProblems(input))];
+  return [
+    ...directionProblems(input),
+    ...(await togetherProblems(input)),
+    ...(await featureProblems(input)),
+  ];
+}
+
+/** Changes only travel from `dev` to `main`; nothing comes back. */
+function directionProblems(input: GateInput): string[] {
+  if (input.branch !== "main") return [];
+  return ["`main` is never merged into `dev`: changes only go from `dev` to `main`."];
 }
 
 async function togetherProblems(input: GateInput): Promise<string[]> {

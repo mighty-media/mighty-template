@@ -14,11 +14,8 @@ describe("scope", () => {
         ".github/review/rules.md",
         "scripts/lib/board.ts",
         "scripts/test/board.test.ts",
-        ".github/workflows/sync.yml",
         ".github/rulesets/main-owners.json",
         ".github/stores/Gemfile.lock",
-        "scripts/sync.ts",
-        "scripts/lib/sync.ts",
       ]),
     ).toEqual(NOTHING);
   });

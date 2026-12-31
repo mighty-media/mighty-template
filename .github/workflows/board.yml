@@ -49,6 +49,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Move the status labels
         # A base branch from before this workflow has nothing to run yet.
         run: if [ -f scripts/board.ts ]; then bun scripts/board.ts stage; fi
@@ -95,6 +96,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Assign the milestones
         # A base branch from before this job has nothing to run yet.
         run: if [ -f scripts/lib/milestones.ts ]; then bun scripts/board.ts milestones; fi
@@ -126,6 +128,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: true
       - run: bun scripts/board.ts sync
         env:
           GH_TOKEN: ${{ github.token }}
@@ -159,6 +162,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+          no-cache: true
       - run: bun scripts/board.ts changelog
         env:
           GH_TOKEN: ${{ github.token }}

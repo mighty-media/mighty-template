@@ -19,10 +19,20 @@ const input = (change: Partial<GateInput>): GateInput => ({
   title: "feat: search",
   body: "Spec: `specs/0012-search.md`",
   author: "someone",
+  branch: "claude/topic",
   files: ["packages/core/src/note.ts", "apps/website/content/docs/search.mdx"],
   readBase: base(complete),
   labels: async () => [],
   ...change,
+});
+
+describe("direction", () => {
+  test("refuses main as the source, whoever opens it", async () => {
+    for (const author of ["someone", "dependabot[bot]"]) {
+      const problems = await gate(input({ branch: "main", author }));
+      expect(problems[0]).toContain("never merged into `dev`");
+    }
+  });
 });
 
 describe("spec gate", () => {

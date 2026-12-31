@@ -21,6 +21,7 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | -------- | ----------- | ------------ |
 | CI | a pull request or push to `dev` or `main` | tests and security checks |
 | Gate | a pull request into `dev` | asks features for spec, design and docs, and every change for what belongs together |
+| Verify | CI or Gate starts on a pull request into `dev` | runs their jobs [as `main` defines them](/docs/pull-requests#checks-a-pull-request-cannot-change), once its app exists |
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
 | Auto merge | a check finished, an approval or hold, and hourly | merges into `dev`, or tells the merge queue what it may merge |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
@@ -28,7 +29,6 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | Release | a merge into `main` | draft, images and app files, tests, then publishes |
 | Stores | a release was published, or by hand | sends it to every [store](/docs/native#-stores) that is switched on |
 | App builds | a release, a change to the builds, or by hand | builds and tests every app file for Linux, Windows, macOS and Android |
-| Sync dev | a merge into `main` | brings it back into `dev`, so both branches stay level |
 
 GitHub starts no workflow for what a workflow's own token did. So when **Auto merge** merges, it
 starts CI, the live tests and the board for that pull request itself. A new workflow that has to run
@@ -63,7 +63,6 @@ Reviewer keys are organisation secrets, shared with selected repositories only. 
 branch of such a repository can read them, so everyone who may push there can. Pull requests from
 forks get no secrets. To keep the reviewer keys to `main`, put them into the environment `ai` instead.
 
-The roadmap keys live in the environment `roadmap` and the key of Sync dev in `sync`; only
-workflows of `main` can use them. CI uses no secrets.
+The roadmap keys live in the environment `roadmap`; only workflows of `main` can use them. The key of the Verify app lives in `proof`, for `main` alone. CI uses no secrets.
 
 _This page was written with AI help._

@@ -49,6 +49,11 @@ integrations themselves.
 12. If stored choices cannot be read (blocked storage), everything optional stays off and the app
     works as before.
 13. A part can only be switched on if the privacy page describes it.
+14. While analytics is the only thing asked for besides what the app itself offers (no `marketing`
+    or `experience` part), the banner stands out from a usual cookie banner. It is headed "We do
+    analytics differently" and says: you are not the product, nothing is sold, there are no ads,
+    analytics only serves to improve the app, and saying no changes nothing. Every statement in it
+    must be true for the app; "Accept" and "Reject" stay equal.
 
 ## Design
 
@@ -129,13 +134,14 @@ interface below, so removing c15t changes one folder; stored choices are then as
 
 ## Verification
 
-| Criterion | Test                                                                           |
-| --------- | ------------------------------------------------------------------------------ |
-| 1, 2, 10  | unit tests of the category rule; browser test that the bare app has no banner  |
-| 3, 4, 6   | browser tests with a made-up optional part, with two tabs and a slow load      |
-| 5         | browser test that records requests and storage before and after consent        |
-| 7, 12     | browser tests with reload, offline, later clock, changed list, blocked storage |
-| 8         | browser test with each privacy signal, before and after a stored consent       |
-| 9         | function tests (stored once, rejected shapes, expiry); browser test offline    |
-| 11        | accessibility check, keyboard test and the language tests in both directions   |
-| 13        | unit test that every listed part has a description and only its own origins    |
+| Criterion | Test                                                                                   |
+| --------- | -------------------------------------------------------------------------------------- |
+| 1, 2, 10  | unit tests of the category rule; browser test that the bare app has no banner          |
+| 3, 4, 6   | browser tests with a made-up optional part, with two tabs and a slow load              |
+| 5         | browser test that records requests and storage before and after consent                |
+| 7, 12     | browser tests with reload, offline, later clock, changed list, blocked storage         |
+| 8         | browser test with each privacy signal, before and after a stored consent               |
+| 9         | function tests (stored once, rejected shapes, expiry); browser test offline            |
+| 11        | accessibility check, keyboard test and the language tests in both directions           |
+| 13        | unit test that every listed part has a description and only its own origins            |
+| 14        | browser test of both banner texts; review of the claims against the analytics settings |

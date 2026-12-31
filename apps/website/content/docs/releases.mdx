@@ -12,12 +12,12 @@ while a new version is on its way. If the connection to the Android emulator dro
 that test runs once more; a failed check never does. When they pass, the release pull request from
 `dev` into `main` opens by itself.
 
-An owner merges it with a merge commit: [into main](/docs/pull-requests#into-main). Right after
-it, the workflow **Sync dev** brings the merge back into `dev`, so nobody merges back by hand. The
+An owner merges it with a merge commit: [into main](/docs/pull-requests#into-main). Nothing goes
+back: [only from dev to main](/docs/pull-requests#into-main). The
 workflow **Release** tags `vX.Y.Z`, the version in `apps/app/src-tauri/tauri.conf.json`. Without a
 new version nothing happens.
 
-![A milestone is planned, its issues reach dev, a release pull request opens, an owner merges it, the release is published and sent to the app stores, and dev is brought level with main](/diagrams/release.svg)
+![A milestone is planned, its issues reach dev, a release pull request opens, an owner merges it, and the release is published and sent to the app stores](/diagrams/release.svg)
 
 ## Before you merge a release
 

@@ -41,6 +41,19 @@ The exact rules are in
 The job **`approval`** sums them up: it is green only when none of the others failed. It also
 refuses a pull request into `main` that does not come from `dev`.
 
+### Checks a pull request cannot change
+
+A pull request runs its own copy of the workflows, so CI alone would let it empty the checks that
+judge it. **Verify** runs the jobs of CI and Gate again on the same commit, with the workflows and
+deciding scripts of `main`, a read-only token, no secrets and no caches. A separate job writes
+`approval` and `gate` as your own GitHub App, which no other workflow can imitate.
+
+Verify does nothing until the app exists (see [Start a new app](/docs/new-app#the-verify-app)). The
+branch rules do not ask for its results yet: that step, with the same protection for
+`ai-consensus`, `merge-rules` and `live-tests`, follows. Until then CI alone decides what merges.
+A change to these workflows acts after it is released to `main`. A pull request from a fork is not
+verified; a person reviews it and pushes it to a branch of the repository.
+
 ### What belongs together
 
 The **`gate`** also reads [what belongs together](/docs/what-belongs-together),
@@ -180,12 +193,20 @@ That only `dev` gets there is GitHub's own rule: `main` requires a deployment to
 `from-dev`, and only the branch `dev` may deploy there. CI does so for every commit of `dev`. A pull
 request from another branch can't be merged, whatever its checks say.
 
-Right after the release, the workflow **Sync dev** brings the merge back into `dev`, so the branches
-stay level and nobody opens a pull request from `main` into `dev`.
+Changes travel one way only:
+
+| From | To | How | Who stops anything else |
+| ---- | -- | --- | ----------------------- |
+| a working branch | `dev` | pull request, squashed | GitHub refuses direct pushes |
+| `dev` | `main` | release pull request, merge commit | GitHub: the deployment `from-dev` and no direct pushes |
+| `main` | `dev` | never | the check `gate` refuses the pull request |
+
+A release leaves a merge commit that only `main` has, so GitHub shows `dev` as behind `main`. That is
+fine: the files are the same. Do not press **Update branch** and do not merge `main` back.
 
 The branch rules are in
 [`.github/rulesets`](https://github.com/mighty-media/mighty-template/tree/dev/.github/rulesets).
-On `dev`, repository admins can bypass them on a pull request, and the key of Sync dev may push.
+On `dev`, repository admins can bypass them on a pull request.
 On `main`, only the rule about who may merge has an exception, for admins.
 
 _This page was written with AI help._

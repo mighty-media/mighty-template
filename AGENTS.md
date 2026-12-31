@@ -69,8 +69,8 @@ except `SECURITY.md`, whose text GitHub shows.
 1. **Issue first, then build.** Every idea, wish and bug, written with the fields of the templates
    in `.github/ISSUE_TEMPLATE/`. Status is a `status: …` label.
 2. **Think before code.** A feature needs an approved spec in `specs/` that is already on `dev`,
-   written in this order: problem, behaviour, design, algorithm, abstraction, security,
-   performance, verification. See [Specs](apps/website/content/docs/specs.mdx). `fix`, `docs`, `test` and
+   written in this order: problem, behaviour, design, data, algorithm, abstraction,
+   security, performance, verification. See [Specs](apps/website/content/docs/specs.mdx). `fix`, `docs`, `test` and
    `chore` need none.
 3. **Design before building.** Anything visible is drawn in OpenPencil, after its behaviour is
    written down, and approved by the owner before it is built. Build what was approved.
@@ -117,6 +117,9 @@ decision and its reason as a comment at the code.
 - Database writes are idempotent. Migrations are append-only and stay compatible with the
   previous release, because installed apps update late.
 - Features do not import each other.
+- React and TypeScript only show data and react to input. Work that must be trusted runs in the
+  function, work the database can do runs there, and heavy work runs in Rust.
+  [How we write code](apps/website/content/docs/code.mdx) says which place and what counts as heavy.
 
 ## Clean code
 
@@ -147,7 +150,9 @@ Code is read far more often than it is written. These principles apply to every 
   that users see go through `messages/` in every language.
 - Strict TypeScript, no `any` in product code. Rust passes `clippy -D warnings`.
 - Errors are values with fixed codes. Check input at the border. No magic numbers.
-- Comments say **why**.
+- Comments say **why**, and what the code cannot show: what a caller must ensure, edge cases,
+  invariants and cost that grows faster than the data.
+- Choose data structures by how the data is accessed. A result that can grow has a limit or pages.
 - Read the docs of the installed version before using a library API.
 - A new library needs a reason: official registry, exact spelling, maintained, licence compatible
   with EUPL 1.2. Pin versions; adopt a release after 14 days unless it closes a security hole.

@@ -19,10 +19,20 @@ const input = (change: Partial<GateInput>): GateInput => ({
   title: "feat: search",
   body: "Spec: `specs/0012-search.md`",
   author: "someone",
+  branch: "claude/topic",
   files: ["packages/core/src/note.ts", "apps/website/content/docs/search.mdx"],
   readBase: base(complete),
   labels: async () => [],
   ...change,
+});
+
+describe("direction", () => {
+  test("refuses main as the source, whoever opens it", async () => {
+    for (const author of ["someone", "dependabot[bot]"]) {
+      const problems = await gate(input({ branch: "main", author }));
+      expect(problems[0]).toContain("never merged into `dev`");
+    }
+  });
 });
 
 describe("spec gate", () => {
@@ -66,6 +76,18 @@ describe("spec gate", () => {
     expect(problems[0]).toContain('status "draft"');
     expect(parseSpec(complete).empty).toEqual([]);
     expect(parseSpec("").empty).toEqual(SECTIONS);
+  });
+
+  test("wants the data section from spec 0136 on, counted by the file name", async () => {
+    const body = "Spec: `specs/0136-search.md`";
+    const later = complete.replace("issue: 12", "issue: 136");
+    expect(await gate(input({ body, readBase: base(later) }))).toEqual([
+      "specs/0136-search.md has empty sections: Data.",
+    ]);
+    expect(await gate(input({ body, readBase: base(`${later}\n\n## Data\n\nNone.`) }))).toEqual([]);
+    expect(await gate(input({ body, readBase: base(`${complete}\n\n## Data\n\nNone.`) }))).toEqual([
+      "specs/0136-search.md names issue 12, not 136 as its file name does.",
+    ]);
   });
 
   test("wants an approved design for visible changes", async () => {

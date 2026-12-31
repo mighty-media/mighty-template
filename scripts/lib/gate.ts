@@ -8,6 +8,8 @@ export interface GateInput {
   readonly title: string;
   readonly body: string;
   readonly author: string;
+  /** The branch it comes from, `null` for a branch of a fork. */
+  readonly branch: string | null;
   readonly files: readonly string[];
   /** A file as it is on the base branch, `null` when it does not exist there. */
   readonly readBase: (path: string) => Promise<string | null>;
@@ -25,6 +27,9 @@ export const SECTIONS = [
   "Performance",
   "Verification",
 ];
+
+/** Specs from this issue number on also need `Data`; the ones before it were written without. */
+const DATA_SINCE = 136;
 
 /** Files a user can see. A change there needs an approved design. */
 const VISIBLE = /^(apps\/(app|website)\/src\/.*\.(tsx|css)|packages\/(ui|three)\/src\/)/;
@@ -57,18 +62,26 @@ export function parseSpec(text: string) {
     status: fields.get("status") ?? "draft",
     design: fields.get("design") ?? "none",
     empty: SECTIONS.filter((section) => !sections.get(section)),
+    hasData: Boolean(sections.get("Data")),
   };
 }
 
 async function specProblems(input: GateInput): Promise<string[]> {
-  const path = /^Spec:\s*`?(specs\/\d{4}-[a-z0-9-]+\.md)/m.exec(input.body)?.[1];
+  const [, path, digits] = /^Spec:\s*`?(specs\/(\d{4})-[a-z0-9-]+\.md)/m.exec(input.body) ?? [];
   if (!path) return ["A feature needs a line `Spec: specs/NNNN-name.md` in the description."];
   const text = await input.readBase(path);
   if (text === null) return [`${path} is not on the base branch yet. Merge the spec first.`];
   const spec = parseSpec(text);
   const problems: string[] = [];
   if (spec.status !== "approved") problems.push(`${path} has status "${spec.status}".`);
-  if (spec.empty.length > 0) problems.push(`${path} has empty sections: ${spec.empty.join(", ")}.`);
+  // The number of the file name, not of the header: a typo there must not waive a section.
+  const number = Number(digits);
+  const needsData = number >= DATA_SINCE;
+  if (needsData && spec.issue !== number) {
+    problems.push(`${path} names issue ${spec.issue}, not ${number} as its file name does.`);
+  }
+  const empty = needsData && !spec.hasData ? [...spec.empty, "Data"] : spec.empty;
+  if (empty.length > 0) problems.push(`${path} has empty sections: ${empty.join(", ")}.`);
   if (input.files.some((file) => VISIBLE.test(file))) {
     const approved = (await input.labels(spec.issue)).includes("design: approved");
     if (!approved) {
@@ -80,7 +93,17 @@ async function specProblems(input: GateInput): Promise<string[]> {
 
 /** The reasons to refuse; an empty list lets the pull request through. */
 export async function gate(input: GateInput): Promise<string[]> {
-  return [...(await togetherProblems(input)), ...(await featureProblems(input))];
+  return [
+    ...directionProblems(input),
+    ...(await togetherProblems(input)),
+    ...(await featureProblems(input)),
+  ];
+}
+
+/** Changes only travel from `dev` to `main`; nothing comes back. */
+function directionProblems(input: GateInput): string[] {
+  if (input.branch !== "main") return [];
+  return ["`main` is never merged into `dev`: changes only go from `dev` to `main`."];
 }
 
 async function togetherProblems(input: GateInput): Promise<string[]> {

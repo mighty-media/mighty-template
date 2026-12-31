@@ -60,12 +60,12 @@ gh auth login
 bun run bootstrap
 ```
 
-This creates the branches `dev` and `main`, the labels, the environments, the branch rules, the key
-that keeps `dev` level with `main`, and the security features, and lists what it could not do. Some
-features (branch rules, CodeQL) are free only for public repositories.
+This creates the branches `dev` and `main`, the labels, the environments, the branch rules and the
+security features, and lists what it could not do. Some features (branch rules, CodeQL) are free
+only for public repositories.
 
 With the branch rules, only owners can merge into `main` (tick the bypass box when merging), and
-only from `dev`. After a release the workflow **Sync dev** brings it back into `dev`. Into `dev`,
+only from `dev`: [nothing goes back](/docs/pull-requests#into-main). Into `dev`,
 pull requests of agents merge by themselves; anything that needs a person merges once an admin adds
 the label `merge: approved`.
 
@@ -73,14 +73,7 @@ No terminal? Import the branch rules in the browser: **Settings → Rules → Ru
 Import a ruleset**, once each with `dev.json`, `main.json` and `main-owners.json` from
 `.github/rulesets/`. `main` requires a deployment to the environment `from-dev`, so create it:
 **Settings → Environments → New environment** `from-dev`, allowing only the branch `dev` under
-**Deployment branches and tags**. The key needs one command, `ssh-keygen -t ed25519 -f sync-key` (press Enter
-twice, no passphrase), then:
-
-1. **Settings → Deploy keys → Add deploy key**: paste `sync-key.pub` and allow write access. An
-   organization may have deploy keys off: its **Settings → Member privileges → Deploy keys**.
-2. **Settings → Environments → New environment** `sync`: allow only the branch `main`, and add the
-   secret `SYNC_KEY` with the content of `sync-key`.
-3. Delete both files.
+**Deployment branches and tags**.
 
 ## 5. Create the Appwrite projects
 
@@ -157,6 +150,24 @@ the AI review, and GitHub issues close to the public, so that users write to the
   about ten reviews. It reads `AGENTS.md`.
 - **Codecov**, coverage on every pull request: install the app from
   [codecov.io](https://about.codecov.io/) and add the repository. CI uploads without a token.
+
+## The Verify app
+
+[Verify](/docs/pull-requests#checks-a-pull-request-cannot-change) writes its results as a GitHub
+App that only your repository has. It is free.
+
+1. In your organisation or account, open **Settings → Developer settings → GitHub Apps → New GitHub
+   App**. Choose a name, put your repository's address as homepage and untick **Webhook → Active**.
+2. Under **Repository permissions** set **Commit statuses** to **Read and write**. Leave everything
+   else, choose **Only on this account** and press **Create GitHub App**.
+3. Note the **App ID**. Under **Private keys** press **Generate a private key**; a file is
+   downloaded.
+4. Press **Install App** and install it for this repository only.
+5. In the repository, open **Settings → Environments → proof** (create it if missing, limited to
+   the branch `main`). Add the secret `PROOF_APP_KEY` with the whole content of the file, then
+   delete the file.
+6. Under **Settings → Secrets and variables → Actions → Variables** add `PROOF_APP_ID` with the
+   App ID.
 
 ## Your first feature
 

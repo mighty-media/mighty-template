@@ -12,6 +12,8 @@ pub struct Request<'a> {
     pub method: &'a str,
     pub path: &'a str,
     pub body: &'a str,
+    /// How Appwrite started the execution: `http` or `schedule`.
+    pub trigger: &'a str,
     /// Short lived key with the function's scopes, set by Appwrite.
     pub api_key: &'a str,
 }
@@ -75,6 +77,14 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
     if request.path == "/health" {
         let database = database().await?;
         database.simple_query("SELECT 1").await?;
+        db::release(database);
+        return Ok(json!({ "ok": true }));
+    }
+    // The daily run set in scripts/appwrite-deploy.ts. It only removes what has expired, so it
+    // would be harmless even if somebody else could start it.
+    if request.user.is_empty() && request.trigger == "schedule" {
+        let database = database().await?;
+        store::forget_deleted(&database).await?;
         db::release(database);
         return Ok(json!({ "ok": true }));
     }

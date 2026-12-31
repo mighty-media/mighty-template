@@ -1,5 +1,7 @@
 //! The only server code of the app: sync and account deletion.
 //!
+//! A daily schedule runs it without a user, to forget deleted accounts.
+//!
 //! Execute access must be `users`: Appwrite then sets `x-appwrite-user-id` from the session,
 //! and every query is scoped to that id. A client cannot choose it.
 //!
@@ -37,6 +39,7 @@ pub fn main(context: Context) -> Response {
                 method: &context.req.method,
                 path: &context.req.path,
                 body: &context.req.body_text(),
+                trigger: &header("x-appwrite-trigger"),
                 api_key: &header("x-appwrite-key"),
             }))
         });

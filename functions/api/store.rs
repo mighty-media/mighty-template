@@ -222,17 +222,20 @@ pub async fn delete_owner(client: &mut Client, owner: &str) -> Result<(), Error>
             &[(&owner, Type::TEXT)],
         )
         .await?;
-    // Also forgets the accounts that no longer need to be refused.
-    let statement = format!(
-        "WITH expired AS ( \
-           DELETE FROM deleted_owners WHERE deleted_at <= now() - {REFUSE_DELETED} \
-             AND owner_hash <> sha256(convert_to($1, 'UTF8')) \
-         ) INSERT INTO deleted_owners (owner_hash) VALUES (sha256(convert_to($1, 'UTF8'))) \
-         ON CONFLICT (owner_hash) DO UPDATE SET deleted_at = now()"
-    );
+    let statement = "INSERT INTO deleted_owners (owner_hash) \
+         VALUES (sha256(convert_to($1, 'UTF8'))) \
+         ON CONFLICT (owner_hash) DO UPDATE SET deleted_at = now()";
     transaction
-        .query_typed(&statement, &[(&owner, Type::TEXT)])
+        .query_typed(statement, &[(&owner, Type::TEXT)])
         .await?;
     transaction.commit().await?;
+    Ok(())
+}
+
+/// Drops the hashes of deleted accounts that no longer refuse anything.
+pub async fn forget_deleted(client: &Client) -> Result<(), Error> {
+    let statement =
+        format!("DELETE FROM deleted_owners WHERE deleted_at <= now() - {REFUSE_DELETED}");
+    client.query_typed(&statement, &[]).await?;
     Ok(())
 }

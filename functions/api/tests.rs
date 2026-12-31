@@ -39,10 +39,33 @@ async fn send(
         method,
         path,
         body,
+        trigger: "http",
         api_key: "test-key",
     })
     .await
     .map_err(|failure| (failure.status, failure.code))
+}
+
+/// The daily run that Appwrite starts itself: no user, and no body.
+async fn scheduled() -> Result<serde_json::Value, (u16, &'static str)> {
+    handle(Request {
+        user: "",
+        method: "POST",
+        path: "/",
+        body: "",
+        trigger: "schedule",
+        api_key: "",
+    })
+    .await
+    .map_err(|failure| (failure.status, failure.code))
+}
+
+async fn remembered(client: &tokio_postgres::Client) -> i64 {
+    client
+        .query_one("SELECT count(*) FROM deleted_owners", &[])
+        .await
+        .unwrap()
+        .get(0)
 }
 
 async fn call(
@@ -275,12 +298,19 @@ async fn stores_versions_per_owner() {
         .unwrap()
         .versions
         .is_empty());
+    // The daily run keeps what still refuses pushes.
+    let before = remembered(&client).await;
+    assert_eq!(scheduled().await, Ok(json!({ "ok": true })));
+    assert_eq!(remembered(&client).await, before);
     // An account that still exists after a day, because its deletion failed, can sync again.
     client
         .batch_execute("UPDATE deleted_owners SET deleted_at = now() - interval '25 hours'")
         .await
         .unwrap();
     call("user-1", "/sync/push", PUSH).await.unwrap();
+    // And the next daily run forgets it, without waiting for another account to be deleted.
+    scheduled().await.unwrap();
+    assert_eq!(remembered(&client).await, 0);
 
     keeps_few_open_connections(&url).await;
 

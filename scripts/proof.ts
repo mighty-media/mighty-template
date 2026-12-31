@@ -31,7 +31,11 @@ async function write(statuses: readonly Relayed[]): Promise<void> {
   const apiUrl = process.env.GITHUB_API_URL ?? "https://api.github.com";
   const token = await statusToken(fetch, apiUrl, repo, jwt);
   const app = github(repo, commandRunner("gh", { GH_TOKEN: token }));
-  for (const { sha, ...status } of statuses) {
+  // What did not pass comes first: should writing stop half way, no old success stays beside it.
+  const ordered = [...statuses].sort(
+    (a, b) => Number(a.state === "success") - Number(b.state === "success"),
+  );
+  for (const { sha, ...status } of ordered) {
     await app.send("POST", `statuses/${sha}`, { ...status, target_url: need("RUN_URL") });
   }
 }

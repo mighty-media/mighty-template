@@ -89,5 +89,10 @@ export function changedScripts(path: string, before: string, after: string): str
     const found: Record<string, string> = JSON.parse(text).scripts ?? {};
     return JSON.stringify(Object.entries(found).sort(([a], [b]) => a.localeCompare(b)));
   };
-  return scripts(before) === scripts(after) ? [] : [path];
+  try {
+    return scripts(before) === scripts(after) ? [] : [path];
+  } catch {
+    // What cannot be read waits for a person, and the other pull requests are still judged.
+    return [path];
+  }
 }

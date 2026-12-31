@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { proven } from "../lib/automerge.ts";
+import { liveVerdict, proven } from "../lib/automerge.ts";
 import { type Ruleset, withProof } from "../lib/bootstrap.ts";
 import { changedScripts } from "../lib/dependencies.ts";
 import { handover } from "../lib/handover.ts";
@@ -106,4 +106,30 @@ test("once the App exists only its results open dev and main", () => {
   expect(main.bypass_actors).toHaveLength(1);
   expect(main.rules[0]?.parameters?.required_status_checks?.[0]?.integration_id).toBe(1);
   expect(withProof(rules("main owners"), 9)).toEqual(rules("main owners"));
+});
+
+test("a failure of dev counts before the App repeats it, a success only from the App", () => {
+  const said = (state: string, login: string) => ({
+    context: "live-tests",
+    state,
+    description: null,
+    creator: { login },
+  });
+  const actions = "github-actions[bot]";
+  expect(liveVerdict([said("failure", actions)], "app[bot]")).toBe("red");
+  expect(liveVerdict([said("success", actions)], "app[bot]")).toBeUndefined();
+  expect(liveVerdict([said("success", "app[bot]")], "app[bot]")).toBe("green");
+  expect(liveVerdict([said("success", actions)], null)).toBe("green");
+});
+
+test("a manifest that does not parse waits for a person", () => {
+  expect(changedScripts("package.json", "{}", "{")).toEqual(["package.json"]);
+});
+
+test("writes nothing when there is nothing to hand over", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "handover-"));
+  const file = join(folder, "out");
+  await handover(file)();
+  expect(await Bun.file(file).exists()).toBe(false);
+  await rm(folder, { recursive: true });
 });

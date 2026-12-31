@@ -175,12 +175,22 @@ export function withProof(ruleset: Ruleset, appId: number): Ruleset {
   return { ...ruleset, rules, ...(dev && { bypass_actors: [] }) };
 }
 
-/** The id of the App, `null` while the repository has none. */
+/**
+ * The id of the App, `null` while the repository has none. It needs the variable with its name too,
+ * without which the workflows do not count its results. Any other failure to read stops the rules:
+ * they would be written without the App's protection.
+ */
 async function proofAppId(github: GitHub): Promise<number | null> {
-  const found = await github
-    .get<{ value?: string }>("actions/variables/PROOF_APP_ID")
-    .catch(() => null);
-  return Number(found?.value) || null;
+  const read = async (name: string) => {
+    try {
+      return (await github.get<{ value?: string }>(`actions/variables/${name}`)).value;
+    } catch (error) {
+      if ((error as Error).message.includes("HTTP 404")) return undefined;
+      throw error;
+    }
+  };
+  const id = Number(await read("PROOF_APP_ID")) || null;
+  return id && (await read("PROOF_APP_SLUG")) ? id : null;
 }
 
 async function ensureRuleset(github: GitHub, ruleset: Ruleset): Promise<void> {
@@ -229,9 +239,12 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
   }
   const review = await hasReviewers(github);
   if (!review) manual.push("Add two reviewer keys as secrets, then run this again");
-  const appId = await proofAppId(github);
-  let protectedBranches = true;
-  for (const ruleset of rulesets) {
+  let appId: number | null = null;
+  const known = await step("The App of Verify", async () => {
+    appId = await proofAppId(github);
+  });
+  let protectedBranches = known;
+  for (const ruleset of known ? rulesets : []) {
     const proven = appId ? withProof(ruleset, appId) : ruleset;
     const rules = review ? proven : withoutReview(proven);
     const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));

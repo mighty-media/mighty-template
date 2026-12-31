@@ -246,6 +246,20 @@ export const liveState = (statuses: readonly PostedStatus[], writer: string = AC
   statuses.find((status) => status.context === "live-tests" && status.creator?.login === writer)
     ?.state;
 
+/**
+ * What one commit says about the live tests of `dev`, `undefined` when it says nothing finished. A
+ * failure that Actions reported counts even before the App has repeated it; only the App's success
+ * counts where there is an App.
+ */
+export function liveVerdict(
+  statuses: readonly PostedStatus[],
+  writer: string | null,
+): "green" | "red" | undefined {
+  const states = [liveState(statuses), writer ? liveState(statuses, writer) : undefined];
+  if (states.some((state) => state === "failure" || state === "error")) return "red";
+  return liveState(statuses, writer ?? ACTIONS_BOT) === "success" ? "green" : undefined;
+}
+
 /** The results that only the App of this repository may give (specs/0140). */
 const PROVEN_CHECKS = REQUIRED_CHECKS;
 const PROVEN_STATUSES = ["ai-consensus"];

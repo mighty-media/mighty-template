@@ -54,7 +54,8 @@ the checks run.
 All of this does nothing until the app exists, and decides what merges once the branch rules name
 the app (see [Start a new app](/docs/new-app#the-verify-app)). Until then CI alone decides. With the
 rules, a branch has to be up to date with `dev` and nobody can bypass them: if the pipeline itself
-breaks, an admin changes the rule. A change to these workflows acts after it is released to `main`. A pull request from a fork is not
+breaks, an admin changes the rule. A change to these workflows, and then also to the rules of Auto
+merge, acts after it is released to `main`. A pull request from a fork is not
 verified; a person reviews it and pushes it to a branch of the repository.
 
 ### What belongs together

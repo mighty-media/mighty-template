@@ -7,7 +7,7 @@ on:
   workflow_run:
     # Gate also runs when a label changes, so an approval or a hold takes effect at once. Every run
     # starts from main, which a pull request cannot change.
-    workflows: [CI, Gate, AI review, Live tests, Verify]
+    workflows: [CI, Gate, AI review, Live tests, Live proof, Verify]
     types: [completed]
   # A safety net.
   schedule:
@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# One run at a time, including the job that writes as the App: an older judgment never lands after
+# a newer one.
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
 jobs:
   merge:
     if: vars.MERGE_QUEUE != 'mergify'
@@ -24,10 +30,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       statuses: ${{ steps.judge.outputs.statuses }}
-    # On the job, so that a skipped run never takes the place of a waiting one.
-    concurrency:
-      group: auto-merge
-      cancel-in-progress: false
+      again: ${{ steps.judge.outputs.again }}
     permissions:
       actions: write
       checks: read
@@ -36,10 +39,11 @@ jobs:
       pull-requests: write
       statuses: read
     steps:
-      # The rules of dev, never those of a pull request.
+      # Never the code of a pull request. With the App its results come from these rules, so they
+      # are those of main (specs/0140); without it those of dev.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: dev
+          ref: ${{ vars.PROOF_APP_ID == '' && 'dev' || '' }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -60,9 +64,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       statuses: ${{ steps.judge.outputs.statuses }}
-    concurrency:
-      group: auto-merge
-      cancel-in-progress: false
     permissions:
       checks: read
       contents: read
@@ -70,10 +71,11 @@ jobs:
       pull-requests: read
       statuses: write
     steps:
-      # The rules of dev, never those of a pull request.
+      # Never the code of a pull request. With the App its results come from these rules, so they
+      # are those of main (specs/0140); without it those of dev.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: dev
+          ref: ${{ vars.PROOF_APP_ID == '' && 'dev' || '' }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -99,6 +101,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: proof
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,3 +121,9 @@ jobs:
           APP_KEY: ${{ secrets.PROOF_APP_KEY }}
           CONTEXTS: merge-rules
           STATUSES: ${{ needs.merge.outputs.statuses || needs.queue.outputs.statuses }}
+      # The merge without the queue waits for the status that was just written.
+      - if: needs.merge.outputs.again == 'true'
+        run: gh workflow run auto-merge.yml --repo "$REPO" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}

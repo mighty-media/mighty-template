@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: live-proof-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
   live:
     name: live proof

@@ -5,6 +5,7 @@
  * merge (specs/0094). Needs `REPO` and `GH_TOKEN`.
  */
 
+import { appendFile } from "node:fs/promises";
 import { startAfterMerge } from "./lib/after-merge.ts";
 import {
   ACTIVITY_PAGE,
@@ -13,7 +14,7 @@ import {
   type Candidate,
   type ChangedFile,
   changesRequested,
-  liveState,
+  liveVerdict,
   MANIFEST,
   newOrApprovedSpecs,
   proven,
@@ -27,6 +28,7 @@ import {
 import { changedScripts, majorUpdates, newLibraries } from "./lib/dependencies.ts";
 import { github } from "./lib/github.ts";
 import { handover } from "./lib/handover.ts";
+import type { Relayed } from "./lib/proof.ts";
 import type { LabelEvent, PostedStatus, Push } from "./lib/review.ts";
 
 const repo = process.env.REPO;
@@ -38,6 +40,7 @@ const switchedOff = process.env.AUTO_MERGE === "off";
 // With the App of verify.yml only its results count, and only its "merge-rules" opens the branch.
 const writer = process.env.PROOF_APP_SLUG ? `${process.env.PROOF_APP_SLUG}[bot]` : null;
 const handOver = handover();
+const forTheApp: Relayed[] = [];
 
 const HISTORY = 20;
 
@@ -68,9 +71,8 @@ async function devIsRed(): Promise<boolean> {
   for (const { sha } of commits) {
     // The list, not the combined status: only it says who wrote a status.
     const posted = await api.get<PostedStatus[]>(`commits/${sha}/statuses?per_page=100`);
-    const state = liveState(posted, writer ?? undefined);
-    if (state === "success") return false;
-    if (state === "failure" || state === "error") return true;
+    const verdict = liveVerdict(posted, writer);
+    if (verdict) return verdict === "red";
   }
   return false;
 }
@@ -170,8 +172,9 @@ async function tellQueue(pull: Pull, statuses: readonly Status[], judged: Candid
   const now = statuses.find((status) => status.context === RULES_STATUS);
   const said = now?.state === next.state && now.description === next.description;
   // The App writes every time: its status may still be missing although ours says the same.
-  await handOver({ ...next, sha: pull.head.sha, context: RULES_STATUS });
-  if (said) return;
+  forTheApp.push({ ...next, sha: pull.head.sha, context: RULES_STATUS });
+  // Without the queue the job may only read statuses: the App's job is the one that writes.
+  if (said || !queued) return;
   await api.send("POST", `statuses/${pull.head.sha}`, {
     ...next,
     context: RULES_STATUS,
@@ -207,6 +210,21 @@ async function stillAllowed(pull: Pull, judged: Candidate): Promise<boolean> {
   return refusals(withLabels(judged, now)).length === 0;
 }
 
+/**
+ * The branch rules refuse a merge until the App has written "merge-rules", which happens after this
+ * job: then the workflow runs once more. Not again when the App has already said so.
+ */
+async function waitsForTheApp(pull: Pull): Promise<boolean> {
+  if (!writer) return false;
+  const posted = await api.get<PostedStatus[]>(`commits/${pull.head.sha}/statuses?per_page=100`);
+  const rules = posted.find(
+    (status) => status.context === RULES_STATUS && status.creator?.login === writer,
+  );
+  if (rules?.state === "success") return false;
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "again=true\n");
+  return true;
+}
+
 const red = await devIsRed();
 for (const pull of await api.all<Pull>("pulls?state=open&base=dev")) {
   const statuses = await statusesOf(pull.head.sha);
@@ -215,6 +233,7 @@ for (const pull of await api.all<Pull>("pulls?state=open&base=dev")) {
   console.log(`#${pull.number}: ${reasons.join("; ") || "may merge"}`);
   // Without the queue the status is only needed where the branch rules ask for it.
   if (queued || writer) await tellQueue(pull, statuses, judged);
-  if (!queued && !reasons.length && (await stillAllowed(pull, judged)) && (await merge(pull)))
-    break;
+  if (queued || reasons.length || (await waitsForTheApp(pull))) continue;
+  if ((await stillAllowed(pull, judged)) && (await merge(pull))) break;
 }
+await handOver(...forTheApp);

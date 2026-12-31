@@ -48,6 +48,11 @@ for tool in "$@"; do
       tar -xzf "$tmp/$tool.tar.gz" -C "$tmp"
       install "$tmp/$name/cargo-deny" "$bin/cargo-deny"
       ;;
+    cargo-llvm-cov)
+      fetch https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz \
+        bbb821cd0a04d712d80a667724b86139373fdf534e51cdbf158ece6d90613267 "$tool.tar.gz"
+      tar -xzf "$tmp/$tool.tar.gz" -C "$bin" cargo-llvm-cov
+      ;;
     maestro)
       fetch https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip \
         ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff "$tool.zip"

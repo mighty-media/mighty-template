@@ -127,7 +127,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: "1.99"
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !inputs.sha }}
         with:
@@ -136,7 +136,11 @@ jobs:
         working-directory: functions/api
       - run: cargo clippy --all-targets --locked -- -D warnings
         working-directory: functions/api
-      - run: cargo test --locked
+      - run: .github/scripts/install-tool.sh cargo-llvm-cov
+      # The same tests, measured. main.rs only wires the runtime to the routes and cannot run here.
+      - run: >-
+          cargo llvm-cov --locked --fail-under-lines 90 --fail-under-functions 90
+          --ignore-filename-regex 'main\.rs'
         working-directory: functions/api
 
   native:

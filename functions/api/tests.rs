@@ -4,6 +4,9 @@ use crate::db;
 use crate::routes::{handle, Request};
 use crate::store::{self, Error, Version};
 use serde_json::json;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::thread::{self, JoinHandle};
 
 const MIGRATION: &str = include_str!("../../appwrite/migrations/0001_versions.sql");
 const PUSH: &str = include_str!("../../appwrite/contract/push.json");
@@ -24,20 +27,103 @@ fn version(owner: &str, id: &str, content: &str) -> Version {
     }
 }
 
-async fn call(
+async fn send(
+    method: &str,
     user: &str,
     path: &str,
     body: &str,
 ) -> Result<serde_json::Value, (u16, &'static str)> {
     handle(Request {
         user,
-        method: "POST",
+        method,
         path,
         body,
-        api_key: "",
+        api_key: "test-key",
     })
     .await
     .map_err(|failure| (failure.status, failure.code))
+}
+
+async fn call(
+    user: &str,
+    path: &str,
+    body: &str,
+) -> Result<serde_json::Value, (u16, &'static str)> {
+    send("POST", user, path, body).await
+}
+
+/// Stands in for Appwrite for one request and returns that request's first line.
+fn fake_appwrite(status: &'static str) -> JoinHandle<String> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::env::set_var(
+        "APPWRITE_FUNCTION_API_ENDPOINT",
+        format!("http://{address}/v1"),
+    );
+    thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut request = String::new();
+        reader.read_line(&mut request).unwrap();
+        // The rest of the head is read, so that closing does not reset the connection.
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 2 {
+            line.clear();
+        }
+        let answer = format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n\
+             content-length: 2\r\nconnection: close\r\n\r\n{{}}"
+        );
+        reader.get_mut().write_all(answer.as_bytes()).unwrap();
+        request
+    })
+}
+
+async fn backend(client: &tokio_postgres::Client) -> i32 {
+    client
+        .query_one("SELECT pg_backend_pid()", &[])
+        .await
+        .unwrap()
+        .get(0)
+}
+
+/// Five connections handed back: four stay for the next request, and one that the server has
+/// closed in the meantime is never handed out as working.
+async fn keeps_few_open_connections(url: &str) {
+    let mut taken = Vec::new();
+    for _ in 0..5 {
+        taken.push(db::acquire(url).await.unwrap());
+    }
+    let mut before = Vec::new();
+    for client in taken {
+        before.push(backend(&client).await);
+        db::release(client);
+    }
+    let mut again = Vec::new();
+    let mut reused = 0;
+    for _ in 0..5 {
+        let client = db::acquire(url).await.unwrap();
+        reused += usize::from(before.contains(&backend(&client).await));
+        again.push(client);
+    }
+    assert_eq!(reused, 4);
+
+    let observer = again.pop().unwrap();
+    for client in again {
+        let pid = backend(&client).await;
+        db::release(client);
+        observer
+            .execute("SELECT pg_terminate_backend($1)", &[&pid])
+            .await
+            .unwrap();
+    }
+    // A connection whose end has not arrived yet fails once and is dropped, as in `handle`.
+    loop {
+        let client = db::acquire(url).await.unwrap();
+        if client.simple_query("SELECT 1").await.is_ok() {
+            break;
+        }
+    }
 }
 
 #[tokio::test]
@@ -47,6 +133,14 @@ async fn refuses_requests_before_touching_the_database() {
         Err((401, "not_signed_in"))
     );
     assert_eq!(call("u", "/nope", "{}").await, Err((404, "unknown_path")));
+    assert_eq!(
+        send("GET", "u", "/sync/pull", "{}").await,
+        Err((405, "use_post"))
+    );
+    assert_eq!(
+        db::connect("not a url").await.err().as_deref(),
+        Some("DATABASE_URL is not valid")
+    );
 }
 
 /// One test, because it owns the schema and the `DATABASE_URL` of the process.
@@ -142,4 +236,45 @@ async fn stores_versions_per_owner() {
         .unwrap()
         .versions
         .is_empty());
+
+    for path in ["/sync/push", "/sync/pull"] {
+        assert_eq!(call("user-1", path, "{").await, Err((400, "bad_json")));
+    }
+
+    // The history goes first and the account last, and a failed account call is reported.
+    let appwrite = fake_appwrite("204 No Content");
+    assert_eq!(
+        call("user-1", "/account/delete", "").await,
+        Ok(json!({ "deleted": true }))
+    );
+    assert!(appwrite
+        .join()
+        .unwrap()
+        .starts_with("DELETE /v1/users/user-1 "));
+    assert!(store::pull(&client, "user-1", 0)
+        .await
+        .unwrap()
+        .versions
+        .is_empty());
+    let appwrite = fake_appwrite("500 Internal Server Error");
+    assert_eq!(
+        call("user-1", "/account/delete", "").await,
+        Err((500, "internal"))
+    );
+    appwrite.join().unwrap();
+
+    keeps_few_open_connections(&url).await;
+
+    // A database error reaches the caller as a code, never as its message.
+    client.batch_execute("DROP TABLE versions").await.unwrap();
+    assert_eq!(
+        call("user-1", "/sync/pull", r#"{"cursor":0}"#).await,
+        Err((500, "internal"))
+    );
+    assert_eq!(
+        call("user-1", "/account/delete", "").await,
+        Err((500, "internal"))
+    );
+    std::env::remove_var("DATABASE_URL");
+    assert_eq!(call("", "/health", "").await, Err((500, "internal")));
 }

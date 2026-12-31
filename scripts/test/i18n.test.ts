@@ -135,12 +135,11 @@ describe("test languages", () => {
 });
 
 const plugin = "@inlang/plugin-message-format";
-const fromCdn = (version: string) =>
-  `https://cdn.jsdelivr.net/npm/${plugin}@${version}/dist/index.js`;
+const installed = `./node_modules/${plugin}/dist/index.js`;
 
 describe("the settings a build compiles", () => {
-  const given: Settings = { baseLocale: "en", locales: ["en", "de"], modules: [fromCdn("4.6.4")] };
-  const where = { root: "/repo", directory: "/repo/apps/app/.i18n", pluginVersion: "4.6.4" };
+  const given: Settings = { baseLocale: "en", locales: ["en", "de"], modules: [installed] };
+  const where = { root: "/repo", directory: "/repo/apps/app/.i18n" };
 
   test("load the message format from the installed package", () => {
     const copy = buildSettings(given, where, false);
@@ -155,12 +154,18 @@ describe("the settings a build compiles", () => {
     ]);
   });
 
-  test("refuse another version or another plugin", () => {
-    expect(() => buildSettings(given, { ...where, pluginVersion: "4.7.0" }, false)).toThrow(
-      "names @inlang/plugin-message-format@4.6.4, installed is 4.7.0",
+  test.each([
+    `https://cdn.jsdelivr.net/npm/${plugin}@4.6.4/dist/index.js`,
+    "./node_modules/another-plugin/dist/index.js",
+  ])("refuse code from the network and other plugins: %s", (module) => {
+    expect(() => buildSettings({ ...given, modules: [module] }, where, false)).toThrow("only");
+  });
+
+  test("are what the repository's own project names", () => {
+    const own = JSON.parse(
+      readFileSync(join(import.meta.dir, "../../project.inlang/settings.json"), "utf8"),
     );
-    const other = { ...given, modules: ["https://example.com/plugin.js"] };
-    expect(() => buildSettings(other, where, false)).toThrow("only");
+    expect(own.modules).toEqual([installed]);
   });
 });
 
@@ -178,11 +183,10 @@ describe("preparing a build", () => {
     write("project.inlang/settings.json", {
       baseLocale: "en",
       locales: ["en", "de", "he"],
-      modules: [fromCdn("4.6.4")],
+      modules: [installed],
     });
     write("messages/en.json", { $schema: "x", title: "Title" });
     write("messages/de.json", german);
-    write(`node_modules/${plugin}/package.json`, { version: "4.6.4" });
     return { root: folder, app: join(folder, "apps/app") };
   };
 

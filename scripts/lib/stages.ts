@@ -30,7 +30,7 @@ export const STAGES = [
     label: "status: architecture",
     color: "a5b4fc",
     boardColor: "PURPLE",
-    description: "Algorithm, abstraction, security and performance are worked out",
+    description: "Data, algorithm, abstraction, security and performance are worked out",
   },
   {
     column: "Ready",

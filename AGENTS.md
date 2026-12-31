@@ -69,8 +69,8 @@ except `SECURITY.md`, whose text GitHub shows.
 1. **Issue first, then build.** Every idea, wish and bug, written with the fields of the templates
    in `.github/ISSUE_TEMPLATE/`. Status is a `status: …` label.
 2. **Think before code.** A feature needs an approved spec in `specs/` that is already on `dev`,
-   written in this order: problem, behaviour, design, algorithm, abstraction, security,
-   performance, verification. See [Specs](apps/website/content/docs/specs.mdx). `fix`, `docs`, `test` and
+   written in this order: problem, behaviour, design, data, algorithm, abstraction,
+   security, performance, verification. See [Specs](apps/website/content/docs/specs.mdx). `fix`, `docs`, `test` and
    `chore` need none.
 3. **Design before building.** Anything visible is drawn in OpenPencil, after its behaviour is
    written down, and approved by the owner before it is built. Build what was approved.

@@ -19,10 +19,10 @@ more contrast or less motion have no setting for it.
 The app is meant for the whole world. Where laws set comparable rules, the template follows the
 strictest one.
 
-Out of scope: consent (#130), header and footer (#87), moderation, reporting and blocking, age
-checks and consent to religious data (they come with community features), payments and
-withdrawal, meeting duties that need a server or a registration inside a country, and any
-statement that the texts are legally sufficient.
+Out of scope: the consent banner for optional parts (#130), header and footer (#87), moderation,
+reporting and blocking, verifying anybody's age or a parent's consent, payments and withdrawal,
+meeting duties that need a server or a registration inside a country, and any statement that the
+texts are legally sufficient.
 
 ## Behaviour
 
@@ -68,6 +68,16 @@ statement that the texts are legally sufficient.
     WCAG 2.2 AA, send advertising only after explicit consent, never sell data.
 19. The docs page lists what only the operator can do per country (representatives,
     registrations, local servers, age limits) and says that the list is not complete.
+20. Data of a special kind, such as religious beliefs (GDPR Article 9), is marked in the
+    inventory. Before any of it leaves the device, the person gives explicit consent in a step of
+    its own, not bundled with the terms. Withdrawing is as easy: sync stops and the copy on the
+    server is deleted, the data on the device stays. Such data never goes to analytics or another
+    third party. The bare template has none, a Bible app marks its own.
+21. An account needs the confirmation to be at least 18. Younger people use the app without an
+    account, and nothing they write leaves the device. No birth date is asked or stored. This is
+    a self-declaration, not a check of age.
+22. Acceptance of terms, age confirmation and explicit consent, and each withdrawal, are recorded
+    on the server with version and time, so that they can be proven.
 
 ## Design
 
@@ -88,9 +98,10 @@ right-to-left view and one view at 150 %. Built from the design system's compone
    the content security policy and the server's outside calls. The texts are built from its
    entries and sentences in `messages/`. It cannot see data put into an existing free-form field,
    so reviewers check that.
-6. Terms: the version is a date in the configuration. Acceptance is kept in the account's
-   preferences in Appwrite, so no new table is needed, and the Rust function refuses sync without
-   the current version.
+6. Terms, age and consent: the version of a text is a date in the configuration. The Rust
+   function records each acceptance and withdrawal in an append-only table, added by a migration,
+   and refuses sync without the current ones. A repeated record is stored once. Records of a
+   deleted account are kept for 3 years, the German limitation period, as in #130.
 7. Licences: a script reads the production dependencies (npm, and Cargo for native builds), takes
    each package's licence file, or the standard text of its SPDX identifier when it ships none,
    and writes the list and `THIRD-PARTY-NOTICES.txt`. A package with neither fails the build.
@@ -110,10 +121,10 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 
 - `packages/core`: operator and provider types, the rule for reading settings and its head script.
 - `packages/core` also holds the data inventory and the rule when terms must be accepted again.
-- `packages/data`: builds the export and stores the acceptance.
+- `packages/data`: builds the export and sends acceptance and consent.
 - `packages/platform`: `files.save(name, text)`; a download in the browser, a save dialog in Tauri.
 - `packages/ui`: the legal page layout, the reading settings and the licence list.
-- `functions/api`: refuses sync without the current terms.
+- `functions/api`: stores the records and refuses sync without them.
 - `scripts/`: the notices generator, the inventory check and the text generators.
 - New libraries, only used by `packages/platform` and the Tauri shell: `tauri-plugin-dialog` and
   `tauri-plugin-fs` with their `@tauri-apps/plugin-*` packages (official, MIT or Apache 2.0),
@@ -129,7 +140,7 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 - Licence texts and stored settings are untrusted input: texts are shown as plain text, unknown
   values mean the defaults.
 - The operator's address is public by law. Nothing else from the configuration is shown.
-- Acceptance is checked on the server and written only for the signed-in user.
+- Records are written only for the signed-in user, never changed, and checked on the server.
 - Generated texts contain only what the inventory states; it holds no secrets.
 - Server logs and sign-in records are not on the device. The notice names them, and the operator
   answers requests for them.
@@ -138,8 +149,7 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 
 - Reading settings: under 1 kB inline, no request, nothing per server render.
 - Legal pages: static text. The licence list is loaded only when its page is opened.
-- Inventory check and text generation run at build and in the checks, never per request. The
-  terms check reads the account the function already loads or one extra read per sync.
+- Inventory check and text generation run at build and in the checks, never per request. The check of records is one indexed read per sync.
 - Export: one query and, if possible, one synchronisation, only on request. A heavy user with
   10,000 versions of 2 kB gives about 20 MB in memory once.
 - Licences are collected at build time, never while running.
@@ -161,3 +171,4 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 | 16        | unit and function tests of the version rule; browser test of the new terms        |
 | 17        | unit test of the translation notice                                               |
 | 18, 19    | tests of the texts; docs review                                                   |
+| 20 to 22  | function tests of refusal, record and deletion; browser tests of both steps       |

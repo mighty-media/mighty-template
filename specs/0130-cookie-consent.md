@@ -56,8 +56,9 @@ integrations themselves.
     works as before.
 13. A part can only be switched on if the privacy page describes it.
 14. The pop-up says, and no more than this: "You are not the product." / "May we count what gets
-    used, with Betterlytics, to make the app better?" / "Don't trust it? No has no downsides, and
-    you can change your mind any time." Every statement in it must be true for the app.
+    used, with Betterlytics, to make the app better?" / "You don't trust this? Choosing No has no
+    downsides for you." Next to "Details" stands "Change any time", because consent law wants the
+    right to withdraw named before the answer. Every statement in it must be true for the app.
 
 ## Design
 

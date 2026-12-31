@@ -10,7 +10,7 @@ money, it says so.
 
 - A [GitHub](https://github.com) account.
 - On your computer: [Git](https://git-scm.com), [Bun](https://bun.sh) and the
-  [GitHub CLI](https://cli.github.com). Only for desktop apps: [Rust](https://rustup.rs).
+  [GitHub CLI](https://cli.github.com). Only to build the desktop and phone apps: [Rust](https://rustup.rs).
 - For accounts and sync: [Appwrite Cloud](https://cloud.appwrite.io), where the managed
   PostgreSQL database is **paid** (about 10 USD per database a month), or your own server, which is
   free apart from the server ([self-hosting](/docs/self-hosting)).
@@ -93,9 +93,12 @@ Make two projects: one for testing (`my-app-dev`) and one for your users (`my-ap
 3. Create the database, its tables and the server function (**paid**):
 
 ```bash
+read -rs KEY   # paste the key: it stays out of the history
+APPWRITE_API_KEY="$KEY" \
 APPWRITE_ENDPOINT=https://<region>.cloud.appwrite.io/v1 \
-APPWRITE_PROJECT_ID=<project id> APPWRITE_API_KEY=<key> \
+APPWRITE_PROJECT_ID=<project id> \
 bun run appwrite:deploy --create-database
+unset KEY
 ```
 
 ## 6. Publish with Appwrite Sites
@@ -158,7 +161,7 @@ the AI review, and GitHub issues close to the public, so that users write to the
 ## Your first feature
 
 1. Open an issue with the **Team: feature** form.
-2. Copy [specs/0000-template.md](https://github.com/mighty-media/mighty-template/blob/dev/specs/0000-template.md) to `specs/<issue number>-name.md` and
+2. Copy [specs/0000-template.md](https://github.com/mighty-media/mighty-template/blob/dev/specs/0000-template.md) to `specs/<issue number, four digits>-name.md` and
    write the problem and the behaviour.
 3. Visible change? Draw it in OpenPencil and add the label `design: approved` when you like it.
 4. Fill in the other sections and open a `docs:` pull request.

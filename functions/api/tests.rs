@@ -9,6 +9,7 @@ use std::net::TcpListener;
 use std::thread::{self, JoinHandle};
 
 const MIGRATION: &str = include_str!("../../appwrite/migrations/0001_versions.sql");
+const DELETED: &str = include_str!("../../appwrite/migrations/0002_deleted_owners.sql");
 const PUSH: &str = include_str!("../../appwrite/contract/push.json");
 const PULL: &str = include_str!("../../appwrite/contract/pull.json");
 
@@ -114,9 +115,14 @@ async fn keeps_few_open_connections(url: &str) {
             .unwrap();
     }
     // Each query lets the runtime notice that the server has ended the pooled connections.
-    while !db::IDLE.lock().unwrap().iter().all(|c| c.is_closed()) {
+    let all_closed = || db::IDLE.lock().unwrap().iter().all(|c| c.is_closed());
+    for _ in 0..10_000 {
+        if all_closed() {
+            break;
+        }
         observer.simple_query("SELECT 1").await.unwrap();
     }
+    assert!(all_closed(), "the ended connections were not noticed");
     let client = db::acquire(url).await.unwrap();
     client.simple_query("SELECT 1").await.unwrap();
 }
@@ -153,11 +159,12 @@ async fn stores_versions_per_owner() {
     std::env::set_var("DATABASE_URL", &url);
     let mut client = db::connect(&url).await.expect("database");
     client
-        .batch_execute("DROP TABLE IF EXISTS versions")
+        .batch_execute("DROP TABLE IF EXISTS versions, deleted_owners")
         .await
         .unwrap();
-    client.batch_execute(MIGRATION).await.unwrap();
-    client.batch_execute(MIGRATION).await.unwrap();
+    for migration in [MIGRATION, DELETED, MIGRATION, DELETED] {
+        client.batch_execute(migration).await.unwrap();
+    }
 
     assert_eq!(call("", "/health", "").await, Ok(json!({ "ok": true })));
 
@@ -225,7 +232,7 @@ async fn stores_versions_per_owner() {
         Err(Error::Invalid("too_large"))
     ));
 
-    store::delete_owner(&client, "pager").await.unwrap();
+    store::delete_owner(&mut client, "pager").await.unwrap();
     assert!(store::pull(&client, "pager", 0)
         .await
         .unwrap()
@@ -256,6 +263,24 @@ async fn stores_versions_per_owner() {
         Err((500, "internal"))
     );
     appwrite.join().unwrap();
+
+    // The history is gone and the account still exists, as between the two steps of a deletion:
+    // a push that arrives now must not bring anything back.
+    assert_eq!(
+        call("user-1", "/sync/push", PUSH).await,
+        Err((400, "account_deleted"))
+    );
+    assert!(store::pull(&client, "user-1", 0)
+        .await
+        .unwrap()
+        .versions
+        .is_empty());
+    // An account that still exists after a day, because its deletion failed, can sync again.
+    client
+        .batch_execute("UPDATE deleted_owners SET deleted_at = now() - interval '25 hours'")
+        .await
+        .unwrap();
+    call("user-1", "/sync/push", PUSH).await.unwrap();
 
     keeps_few_open_connections(&url).await;
 

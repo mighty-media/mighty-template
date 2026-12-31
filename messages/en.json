@@ -53,7 +53,7 @@
   "privacy_device": "Stored on your device: your profile, its history, your settings and your language (also in a cookie).",
   "privacy_server": "Stored on our server after sign-in: email address and your profile. Purpose: sync.",
   "privacy_no_tracking": "No tracking, no advertising, no third-party fonts or scripts.",
-  "privacy_delete": "You can delete your account and all data in the settings.",
+  "privacy_delete": "You can delete your account and all data in the settings. A fingerprint of the deleted account's number stays behind, so that a device that is still sending cannot bring data back. A later account deletion removes it, at the earliest after a day.",
   "site_description": "[[One sentence that says what the product does]]",
   "site_docs": "Docs",
   "site_open_app": "Open the app",

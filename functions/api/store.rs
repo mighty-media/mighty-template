@@ -12,6 +12,9 @@ const PAGE_ROWS: i64 = 100;
 /// Keeps a response small enough for a synchronous function execution.
 const PAGE_BYTES: i64 = 1_000_000;
 const MAX_ID_BYTES: usize = 64;
+/// How long a deleted account refuses pushes: longer than any request can still be on its way.
+/// Not for ever, so that an account whose deletion failed half way can sync again.
+const REFUSE_DELETED: &str = "interval '1 day'";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,20 +85,27 @@ pub async fn push(client: &mut Client, owner: &str, versions: &[Version]) -> Res
         return Ok(());
     }
     let transaction = client.transaction().await?;
-    // One writer per owner at a time: `seq` then becomes visible in order.
+    lock(&transaction, owner).await?;
+    insert(&transaction, owner, versions).await?;
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// One writer per owner at a time, until the transaction ends: `seq` then becomes visible in
+/// order, and a deletion cannot run between the check and the insert of a push.
+async fn lock(transaction: &Transaction<'_>, owner: &str) -> Result<(), Error> {
     transaction
         .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
             &[(&owner, Type::TEXT)],
         )
         .await?;
-    insert(&transaction, owner, versions).await?;
-    transaction.commit().await?;
     Ok(())
 }
 
 /// The whole batch in one statement: one round trip instead of one per version. Arrays per
-/// column are a little harder to read than a loop, and worth it for up to 100 rows.
+/// column are a little harder to read than a loop, and worth it for up to 100 rows. The same
+/// statement refuses a deleted account: it runs after the lock, so it sees a finished deletion.
 async fn insert(
     transaction: &Transaction<'_>,
     owner: &str,
@@ -104,13 +114,23 @@ async fn insert(
     fn column<'a, T>(versions: &'a [Version], field: impl Fn(&'a Version) -> T) -> Vec<T> {
         versions.iter().map(field).collect()
     }
-    transaction
-        .query_typed(
-            "INSERT INTO versions (owner_id, id, document_id, kind, parent_id, \
+    let statement = format!(
+        "WITH gone AS ( \
+           SELECT EXISTS (SELECT 1 FROM deleted_owners \
+             WHERE owner_hash = sha256(convert_to($1, 'UTF8')) \
+             AND deleted_at > now() - {REFUSE_DELETED}) AS gone \
+         ), inserted AS ( \
+           INSERT INTO versions (owner_id, id, document_id, kind, parent_id, \
              merge_parent_id, content, deleted, device_id, created_at) \
-             SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], \
-             $6::text[], $7::text[], $8::bool[], $9::text[], $10::int8[]) \
-             ON CONFLICT (owner_id, id) DO NOTHING",
+           SELECT $1, batch.* FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], \
+             $6::text[], $7::text[], $8::bool[], $9::text[], $10::int8[]) AS batch, gone \
+           WHERE NOT gone.gone \
+           ON CONFLICT (owner_id, id) DO NOTHING \
+         ) SELECT gone FROM gone"
+    );
+    let row = transaction
+        .query_typed(
+            &statement,
             &[
                 (&owner, Type::TEXT),
                 (&column(versions, |v| v.id.as_str()), Type::TEXT_ARRAY),
@@ -137,6 +157,9 @@ async fn insert(
             ],
         )
         .await?;
+    if row.first().is_some_and(|row| row.get("gone")) {
+        return Err(Error::Invalid("account_deleted"));
+    }
     Ok(())
 }
 
@@ -188,12 +211,28 @@ pub async fn pull(client: &Client, owner: &str, cursor: i64) -> Result<Page, Err
     })
 }
 
-pub async fn delete_owner(client: &Client, owner: &str) -> Result<(), Error> {
-    client
+/// Removes the history and, in the same transaction, makes later pushes of this account fail:
+/// a push may still be on its way while the account itself is being deleted.
+pub async fn delete_owner(client: &mut Client, owner: &str) -> Result<(), Error> {
+    let transaction = client.transaction().await?;
+    lock(&transaction, owner).await?;
+    transaction
         .query_typed(
             "DELETE FROM versions WHERE owner_id = $1",
             &[(&owner, Type::TEXT)],
         )
         .await?;
+    // Also forgets the accounts that no longer need to be refused.
+    let statement = format!(
+        "WITH expired AS ( \
+           DELETE FROM deleted_owners WHERE deleted_at <= now() - {REFUSE_DELETED} \
+             AND owner_hash <> sha256(convert_to($1, 'UTF8')) \
+         ) INSERT INTO deleted_owners (owner_hash) VALUES (sha256(convert_to($1, 'UTF8'))) \
+         ON CONFLICT (owner_hash) DO UPDATE SET deleted_at = now()"
+    );
+    transaction
+        .query_typed(&statement, &[(&owner, Type::TEXT)])
+        .await?;
+    transaction.commit().await?;
     Ok(())
 }

@@ -103,7 +103,7 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
             serde_json::to_value(page).map_err(|error| Failure::internal(error.to_string()))?
         }
         _ => {
-            store::delete_owner(&database, request.user).await?;
+            store::delete_owner(&mut database, request.user).await?;
             // The account goes last, so that a failed run can simply be repeated.
             delete_account(request.user, request.api_key).await?;
             json!({ "deleted": true })

@@ -78,6 +78,14 @@ penetration test, and load tests, which need a real server first.
 Nothing visible changes in an app. A new docs page, **How we test**, holds the table and the rules
 of how to apply them. `AGENTS.md` states them in a few lines and links to it.
 
+## Data
+
+The apps store and search nothing new. The pipeline reads and writes only what GitHub keeps: commit
+statuses, one per context and run on a commit; the deployments of `from-dev`, read newest first
+until an ancestor of the commit is found; and the files of a pull request, read page by page. The
+App's key is a secret of the environment `proof`, its id and name are repository variables. Test
+data is made up, lives for one job and is not kept.
+
 ## Algorithm
 
 Four pull requests, in this order:

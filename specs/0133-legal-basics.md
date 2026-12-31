@@ -70,7 +70,9 @@ texts are legally sufficient.
     requests within 15 days, report a breach at once and within 24 hours at the latest, meet
     WCAG 2.2 AA, send advertising only after explicit consent, never sell data.
 19. The docs page lists what only the operator can do per country (representatives,
-    registrations, local servers, age limits) and says that the list is not complete.
+    registrations, local servers, age limits) and says that the list is not complete. The app is not offered in countries
+    that require local servers or a local registration (the owner's decision): the operator
+    leaves them out in the store consoles, and the page names them.
 20. Data of a special kind, such as religious beliefs (GDPR Article 9), is marked in the
     inventory. Before any of it leaves the device, the person gives explicit consent in a step of
     its own, not bundled with the terms. Withdrawing is as easy: sync stops and the copy on the

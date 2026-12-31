@@ -161,6 +161,18 @@ function notReady(pull: Candidate): string[] {
   return reasons;
 }
 
+/** What changed manifests leave to a person. */
+function manifestReasons(pull: Candidate, update: boolean): string[] {
+  const found: [string, readonly string[]][] = [
+    ["new libraries", pull.newDependencies],
+    ["major updates", update ? pull.majorUpdates : []],
+    ["changes package scripts", pull.changedScripts],
+  ];
+  return found
+    .filter(([, names]) => names.length)
+    .map(([what, names]) => `${what}: ${names.join(", ")}`);
+}
+
 /** What only a person may let through, by approving. */
 function forAPerson(pull: Candidate): string[] {
   const reasons: string[] = [];
@@ -173,15 +185,7 @@ function forAPerson(pull: Candidate): string[] {
   if (pull.labels.includes("needs: human")) reasons.push("label needs: human");
   const guarded = protectedFiles(pull.files);
   if (guarded.length) reasons.push(`changes the foundation: ${guarded.join(", ")}`);
-  if (pull.newDependencies.length) {
-    reasons.push(`new libraries: ${pull.newDependencies.join(", ")}`);
-  }
-  if (update && pull.majorUpdates.length) {
-    reasons.push(`major updates: ${pull.majorUpdates.join(", ")}`);
-  }
-  if (pull.changedScripts.length) {
-    reasons.push(`changes package scripts: ${pull.changedScripts.join(", ")}`);
-  }
+  reasons.push(...manifestReasons(pull, update));
   if (pull.newOrApprovedSpecs.length) {
     reasons.push(`new or approved specs: ${pull.newOrApprovedSpecs.join(", ")}`);
   }

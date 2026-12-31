@@ -16,15 +16,19 @@ export interface ProofStatus {
   readonly state: "success" | "failure" | "error";
 }
 
-/** A skipped part was not asked for in this run, so what an earlier run said about it stays. */
+/**
+ * A skipped part was not asked for in this run, so what an earlier run said about it stays. What
+ * did not pass comes first: should writing stop half way, no old success hides a new failure.
+ */
 export function proofStatuses(
   needs: Readonly<Record<string, { result: JobResult }>>,
 ): ProofStatus[] {
-  return Object.entries(NAMES).flatMap(([job, context]) => {
+  const statuses = Object.entries(NAMES).flatMap(([job, context]) => {
     const result = needs[job]?.result;
     if (!result || result === "skipped") return [];
     return [{ context, state: result === "cancelled" ? ("error" as const) : result }];
   });
+  return statuses.sort((a, b) => Number(a.state === "success") - Number(b.state === "success"));
 }
 
 interface Pull {
@@ -35,20 +39,22 @@ interface Pull {
 }
 
 /**
- * The pull request into dev whose newest commit is `sha`, or `null`. A fork is left out: a person
- * reviews it and pushes it to a branch of this repository.
+ * The open pull requests into dev whose newest commit is `sha`. A status belongs to a commit, so
+ * with more than one the gate could pass one on the text of another: then neither passes. A fork is
+ * left out: a person reviews it and pushes it to a branch of this repository.
  */
-export async function pullFor(github: GitHub, sha: string): Promise<number | null> {
+export async function pullsFor(github: GitHub, sha: string): Promise<number[]> {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Not a commit: ${sha}`);
-  const pulls = await github.get<Pull[]>(`commits/${sha}/pulls`);
-  const found = pulls.find(
-    (pull) =>
-      pull.state === "open" &&
-      pull.base.ref === "dev" &&
-      pull.head.sha === sha &&
-      pull.head.repo?.full_name === github.repo,
-  );
-  return found?.number ?? null;
+  const pulls = await github.all<Pull>(`commits/${sha}/pulls`);
+  return pulls
+    .filter(
+      (pull) =>
+        pull.state === "open" &&
+        pull.base.ref === "dev" &&
+        pull.head.sha === sha &&
+        pull.head.repo?.full_name === github.repo,
+    )
+    .map((pull) => pull.number);
 }
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -81,7 +87,11 @@ export async function statusToken(
   const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
     const response = await fetch(`${apiUrl}/${path}`, {
       ...init,
-      headers: { accept: "application/vnd.github+json", authorization: `Bearer ${jwt}` },
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${jwt}`,
+        "content-type": "application/json",
+      },
     });
     // The body may name the key or the app, so only the status reaches the log.
     if (!response.ok) throw new Error(`GitHub refused ${path}: HTTP ${response.status}`);

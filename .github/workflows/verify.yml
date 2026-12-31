@@ -2,11 +2,13 @@ name: Verify
 # The checks of a pull request into dev as main defines them (specs/0140): a branch can change
 # neither what judges it nor the result. It starts next to CI and Gate, from the default branch,
 # runs their jobs on the pull request's commit and writes the outcome as the GitHub App of this
-# repository. Without the variable PROOF_APP_ID it does nothing.
+# repository. Without the variable PROOF_APP_ID it does nothing. CI is run again for CI and the gate
+# for Gate, so one result never overwrites or cancels the other.
 on:
   workflow_run:
     workflows: [CI, Gate]
-    types: [requested]
+    # Also sent when somebody runs CI or Gate again, which "requested" is not.
+    types: [in_progress]
 
 permissions:
   contents: read
@@ -26,6 +28,7 @@ jobs:
       pull-requests: read
     outputs:
       pr: ${{ steps.pick.outputs.pr }}
+      shared: ${{ steps.pick.outputs.shared }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +60,7 @@ jobs:
 
   gate:
     needs: pick
-    if: needs.pick.outputs.pr != ''
+    if: needs.pick.outputs.pr != '' && github.event.workflow_run.name == 'Gate'
     permissions:
       contents: read
       issues: read
@@ -70,7 +73,7 @@ jobs:
   report:
     name: report
     needs: [pick, checks, gate]
-    if: always() && needs.pick.outputs.pr != ''
+    if: "!cancelled() && (needs.pick.outputs.pr != '' || needs.pick.outputs.shared == 'true')"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: proof
@@ -91,3 +94,4 @@ jobs:
           APP_ID: ${{ vars.PROOF_APP_ID }}
           APP_KEY: ${{ secrets.PROOF_APP_KEY }}
           NEEDS: ${{ toJSON(needs) }}
+          SHARED: ${{ needs.pick.outputs.shared }}

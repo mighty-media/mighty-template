@@ -3,7 +3,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { ENVIRONMENTS } from "../lib/bootstrap.ts";
 import { github } from "../lib/github.ts";
-import { appToken, proofStatuses, pullFor, statusToken } from "../lib/proof.ts";
+import { appToken, proofStatuses, pullsFor, statusToken } from "../lib/proof.ts";
 
 const root = join(import.meta.dir, "..", "..");
 const SHA = "a".repeat(40);
@@ -11,8 +11,8 @@ const SHA = "a".repeat(40);
 describe("what the results say", () => {
   test("names the checks as the branch rules require them", () => {
     expect(proofStatuses({ checks: { result: "success" }, gate: { result: "failure" } })).toEqual([
-      { context: "approval", state: "success" },
       { context: "gate", state: "failure" },
+      { context: "approval", state: "success" },
     ]);
   });
 
@@ -34,8 +34,9 @@ describe("which pull request", () => {
   const answering = (pulls: object[]) =>
     github("owner/app", async () => ({ code: 0, out: JSON.stringify(pulls), err: "" }));
 
-  test("finds the open one into dev", async () => {
-    expect(await pullFor(answering([pull({})]), SHA)).toBe(7);
+  test("finds the open ones into dev", async () => {
+    expect(await pullsFor(answering([pull({})]), SHA)).toEqual([7]);
+    expect(await pullsFor(answering([pull({}), pull({ number: 8 })]), SHA)).toEqual([7, 8]);
   });
 
   test.each([
@@ -44,11 +45,11 @@ describe("which pull request", () => {
     ["of an older commit", { head: { sha: "b".repeat(40), repo: { full_name: "owner/app" } } }],
     ["from a fork", { head: { sha: SHA, repo: { full_name: "else/app" } } }],
   ])("leaves one that is %s", async (_, over) => {
-    expect(await pullFor(answering([pull(over)]), SHA)).toBeNull();
+    expect(await pullsFor(answering([pull(over)]), SHA)).toEqual([]);
   });
 
   test("refuses anything but a commit, which becomes part of a path", async () => {
-    await expect(pullFor(answering([]), "../secrets")).rejects.toThrow("Not a commit");
+    await expect(pullsFor(answering([]), "../secrets")).rejects.toThrow("Not a commit");
   });
 });
 
@@ -75,13 +76,20 @@ describe("speaking as the app", () => {
   });
 
   test("asks for no more than writing statuses of this repository", async () => {
-    const bodies: unknown[] = [];
+    const calls: unknown[] = [];
     const answer = async (url: string, init: RequestInit) => {
-      if (init.body) bodies.push(JSON.parse(String(init.body)));
+      calls.push([init.method ?? "GET", url, init.body && JSON.parse(String(init.body))]);
       return Response.json(url.endsWith("installation") ? { id: 5 } : { token: "t" });
     };
     expect(await statusToken(answer, "https://api.test", "owner/app", "jwt")).toBe("t");
-    expect(bodies).toEqual([{ repositories: ["app"], permissions: { statuses: "write" } }]);
+    expect(calls).toEqual([
+      ["GET", "https://api.test/repos/owner/app/installation", undefined],
+      [
+        "POST",
+        "https://api.test/app/installations/5/access_tokens",
+        { repositories: ["app"], permissions: { statuses: "write" } },
+      ],
+    ]);
   });
 
   test("stops when GitHub refuses, without repeating what it said", async () => {

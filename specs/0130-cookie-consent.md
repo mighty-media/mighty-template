@@ -53,7 +53,8 @@ integrations themselves.
     or `experience` part), the banner stands out from a usual cookie banner. It is headed "We do
     analytics differently" and says: you are not the product, nothing is sold, there are no ads,
     analytics only serves to improve the app, and saying no changes nothing. Every statement in it
-    must be true for the app; "Accept" and "Reject" stay equal.
+    must be true for the app. With one category the buttons read "Accept" and "Reject", equal as
+    in criterion 3.
 
 ## Design
 

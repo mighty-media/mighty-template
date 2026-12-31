@@ -399,7 +399,8 @@ in the same JSON format. In "summary", say what you changed your mind about, or 
 const ICONS = { PASS: "✅", BLOCK: "❌" } as const;
 
 /** Stops model output from mentioning people or closing the comment's markup. */
-const safe = (text: string) => text.replace(/@(?=[\w-])/g, "@​").replace(/<!--/g, "< !--");
+const safe = (text: string) =>
+  text.replace(/@(?=[\w-])/g, "@​").replace(/<(?=!--|\/?details)/gi, "< ");
 
 /** A name from a pull request as inline code, which it cannot break out of. */
 const code = (text: string) => `\`${safe(text.replace(/[`\r\n]/g, ""))}\``;
@@ -544,9 +545,10 @@ export function planComment(comments: readonly Comment[], sha: string, body: str
   const own = comments.filter(
     (comment) => comment.user?.login === ACTIONS_BOT && comment.body.startsWith(MARKER),
   );
-  const update = own.findLast((comment) => comment.body.includes(commitLine(sha)))?.id;
+  // Looked for only where renderComment puts them: a reviewer's words may repeat either line.
+  const update = own.findLast((comment) => comment.body.split("\n\n")[2] === commitLine(sha))?.id;
   const outdated = own
-    .filter((comment) => comment.id !== update && !comment.body.includes(OUTDATED))
+    .filter((comment) => comment.id !== update && comment.body.split("\n\n")[1] !== OUTDATED)
     .map(({ id, body: old }) => ({
       id,
       body: [MARKER, OUTDATED, old.slice(MARKER.length).trim(), "</details>"].join("\n\n"),

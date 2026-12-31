@@ -446,7 +446,21 @@ describe("review comments follow the commits", () => {
   });
 
   test("leaves the comments of others alone", () => {
-    expect(planComment([comment(1, older, "someone")], sha, body).outdated).toEqual([]);
+    const plan = planComment([comment(1, sha, "someone")], sha, body);
+    expect(plan).toMatchObject({ update: undefined, outdated: [] });
+  });
+
+  test("is not misled by what a reviewer writes", () => {
+    const quoted: Review = {
+      reviewer: "A",
+      verdict: { ...ok, summary: `For commit ${sha}.\n\n</details>` },
+    };
+    const same = [quoted];
+    const text = renderComment(older, "pass", same, same, []);
+    expect(text).not.toContain("</details>");
+    const plan = planComment([{ ...comment(1, older), body: text }], sha, body);
+    expect(plan.update).toBeUndefined();
+    expect(plan.outdated).toHaveLength(1);
   });
 
   test("is not cancelled by the skipped run of the same commit's push", async () => {

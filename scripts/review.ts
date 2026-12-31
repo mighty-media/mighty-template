@@ -272,7 +272,10 @@ async function postComment(number: number, sha: string, text: string) {
   if (update) await api.send("PATCH", `issues/comments/${update}`, { body });
   else await api.send("POST", `issues/${number}/comments`, { body });
   for (const old of outdated) {
-    await api.send("PATCH", `issues/comments/${old.id}`, { body: old.body });
+    // Folding is tidying up: it must not keep the status from being written.
+    await api
+      .send("PATCH", `issues/comments/${old.id}`, { body: old.body })
+      .catch((error) => console.log(`::warning::Could not fold an older review: ${error.message}`));
   }
 }
 

@@ -78,6 +78,14 @@ penetration test, and load tests, which need a real server first.
 Nothing visible changes in an app. A new docs page, **How we test**, holds the table and the rules
 of how to apply them. `AGENTS.md` states them in a few lines and links to it.
 
+## Data
+
+The apps store and search nothing new, and nothing new about people is collected. The pipeline
+decides from what GitHub already holds: commit statuses, deployments, the files of a pull request
+and the artifacts of a run, which last as long as their workflow says. Coverage reports also go to
+Codecov, as before. Each lookup reads a bounded list page by page, and the one that step 1 adds
+stops at the first deployed ancestor. Tests use made-up data.
+
 ## Algorithm
 
 Four pull requests, in this order:

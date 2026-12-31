@@ -1,10 +1,10 @@
 /**
  * Prepares the translations of an app for its build.
  *
- * `project.inlang/settings.json` names the languages and is what the Fink editor reads, so it
- * loads the message format from a CDN. A build compiles a copy of it that loads the same version
- * from the installed, locked package: no code from the network, and the build works offline.
- * The copy can also carry two test languages, generated from English.
+ * `project.inlang/settings.json` names the languages and is what the Fink editor reads. It loads the
+ * message format from the installed package, whose checksum is in the lock file, so no tool runs
+ * code from the network. Fink runs none of it: it brings its own copy. A build compiles a copy of
+ * the project that can also carry test languages, generated from English.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -21,9 +21,7 @@ export const testLanguages = (development: boolean): boolean =>
   development || process.env.I18N_TEST === "1";
 
 const PLUGIN = "@inlang/plugin-message-format";
-const PLUGIN_URL = new RegExp(
-  `^https://cdn\\.jsdelivr\\.net/npm/${PLUGIN}@([\\d.]+)/dist/index\\.js$`,
-);
+const PLUGIN_PATH = `./node_modules/${PLUGIN}/dist/index.js`;
 
 /** One message: a text, or the variants of a plural or a selection. */
 export type Message = string | readonly { readonly match: Record<string, string> }[];
@@ -183,19 +181,14 @@ const settingsPath = (from: string, to: string) => relative(from, to).split(sep)
 /** The settings of the copy that is built, placed in `directory`. */
 export function buildSettings(
   settings: Settings,
-  where: { root: string; directory: string; pluginVersion: string },
+  where: { root: string; directory: string },
   testLanguages: boolean,
 ): Settings {
-  const modules = settings.modules.map((url) => {
-    const version = PLUGIN_URL.exec(url)?.[1];
-    if (!version) throw new Error(`project.inlang: only ${PLUGIN} is supported, not ${url}`);
-    if (version !== where.pluginVersion) {
-      throw new Error(
-        `project.inlang names ${PLUGIN}@${version}, installed is ${where.pluginVersion}`,
-      );
+  const modules = settings.modules.map((module) => {
+    if (module !== PLUGIN_PATH) {
+      throw new Error(`project.inlang: only ${PLUGIN_PATH} is supported, not ${module}`);
     }
-    const file = join(where.root, "node_modules", PLUGIN, "dist/index.js");
-    return settingsPath(where.directory, file);
+    return settingsPath(where.directory, join(where.root, module));
   });
   const messages = settingsPath(where.directory, join(where.root, "messages"));
   return {
@@ -259,12 +252,7 @@ export function prepareProject(options: {
       writeFileSync(file, JSON.stringify(pseudoMessages(english, language)));
     }
   }
-  const pluginVersion = readJson(join(root, "node_modules", PLUGIN, "package.json")).version;
-  const copy = buildSettings(
-    settings,
-    { root, directory: dirname(project), pluginVersion },
-    testLanguages,
-  );
+  const copy = buildSettings(settings, { root, directory: dirname(project) }, testLanguages);
   writeFileSync(join(project, "settings.json"), JSON.stringify(copy, null, 2));
   return { path: project, baseLocale: copy.baseLocale, locales: copy.locales };
 }

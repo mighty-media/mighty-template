@@ -35,7 +35,7 @@ texts are legally sufficient.
    each purpose with its legal basis, the recipients, how long data is kept, the rights of the
    person and the right to complain to a supervisory authority. It says to have it reviewed.
 4. The settings of the app offer "Export my data". It saves one readable JSON file with the
-   account's email address, all documents of this user with their history, and the chosen
+   account's email address, all documents of this user with their history, and the records of criterion 22, and the chosen
    language, theme and reading settings. Nothing else from the device's settings goes in, such
    as the cached sign-in. Signed out, it holds what was written without an account, which is
    what anyone using the app on this device already sees.
@@ -83,6 +83,8 @@ texts are legally sufficient.
     a self-declaration, not a check of age.
 22. Acceptance of terms, age confirmation and explicit consent, and each withdrawal, are recorded
     on the server with version and time, so that they can be proven.
+23. Signing in does not take over what was written on the device without an account by itself. The
+    person is asked, and what they decline stays on the device without an account.
 
 ## Design
 
@@ -104,15 +106,23 @@ right-to-left view and one view at 150 %. Built from the design system's compone
    attributes and to the system's own preferences.
 5. Inventory: a typed file. The check compares it with the migrations, the native capabilities,
    the content security policy and the server's outside calls. The texts are built from its
-   entries and sentences in `messages/`. It cannot see data put into an existing free-form field,
-   so reviewers check that.
-6. Terms, age and consent: the version of a text is a date in the configuration. The Rust
-   function records each acceptance and withdrawal in an append-only table, added by a migration,
-   and refuses sync without the current ones. A repeated record is stored once. Records of a
-   deleted account are kept for 3 years, the German limitation period, as in #130.
-7. Licences: a script reads the production dependencies (npm, and Cargo for native builds), takes
+   entries and sentences in `messages/`. Cookie and
+   browser storage keys are declared in one module that the check reads too. It cannot see data
+   put into an existing free-form field, so reviewers check that.
+6. Licences: a script reads the production dependencies (npm, and Cargo for native builds), takes
    each package's licence file, or the standard text of its SPDX identifier when it ships none,
-   and writes the list and `THIRD-PARTY-NOTICES.txt`. A package with neither fails the build.
+   and writes the list and `THIRD-PARTY-NOTICES.txt`, which the website, every native package and
+   every container image include. A package with neither fails the build.
+7. The configuration names the language that binds and the languages whose legal texts a person
+   reviewed. Every other language shows the notice of criterion 17.
+8. A local migration adds an index on the owner for the export query.
+9. Terms, age and consent: the version of a text is a number that rises with every material
+   change, shown with its date. The Rust function records each acceptance and withdrawal in an
+   append-only table, added by a migration, and refuses sync without the current ones. The device
+   keeps a copy for the export. A repeated record is stored once. Records of a deleted account
+   are kept for 3 years, the German limitation period, as in #130. Because installed apps update
+   late, the refusal is switched on one release after the screens ship. An older app then keeps
+   working on the device and does not sync until it is updated.
 
 | Alternative                        | Why not                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -137,7 +147,8 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 - `functions/api`: stores the records and refuses sync without them.
 - `scripts/`: the notices generator, the inventory check and the text generators.
 - New libraries, only used by `packages/platform` and the Tauri shell: `tauri-plugin-dialog` and
-  `tauri-plugin-fs` with their `@tauri-apps/plugin-*` packages (official, MIT or Apache 2.0),
+  `tauri-plugin-fs` with the packages `@tauri-apps/plugin-dialog` and
+  `@tauri-apps/plugin-fs` (official, MIT or Apache 2.0),
   pinned. **Cost of keeping them:** updates together with Tauri. **Way back:** `files.save` is the
   only user.
 - Not generalised: no other export formats, no import, no per-country texts.
@@ -184,3 +195,4 @@ right-to-left view and one view at 150 %. Built from the design system's compone
 | 17        | unit test of the translation notice                                               |
 | 18, 19    | tests of the texts; docs review                                                   |
 | 20 to 22  | function tests of refusal, record and deletion; browser tests of both steps       |
+| 23        | browser test of both answers when signing in with data on the device              |

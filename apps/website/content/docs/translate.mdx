@@ -1,0 +1,24 @@
+---
+title: Translate
+description: Bring the app to another language in your browser, without programming.
+---
+
+Every text is in `messages/`, one file per language; English is the source. You need no
+programming: [Fink](https://fink.inlang.com) edits the files in the browser.
+
+1. Create a branch from `dev` whose name starts with `translations`, or work in your own copy (a
+   fork) if you cannot write to the repository.
+2. Open the repository in Fink, choose that branch and translate.
+3. Open a pull request into `dev`.
+
+Fink is a service of its own: it signs you in with GitHub and counts usage, which its
+[privacy page](https://fink.inlang.com/docs/privacy) describes. It gets nothing from the app's users.
+If you would rather not use it, edit the files in `messages/` on GitHub.
+
+The AI reviewers compare every changed text with the English one and point out what reads wrong.
+A translation from the repository's own branch merges by itself once they agree; a fork waits for
+a person.
+
+Words in braces are filled in by the app: keep `{email}` as it is, and keep `{#link}` and
+`{/link}` around the words that become a link. A translation that changes them fails the build, as
+does one with characters that reorder the text around them (Unicode embeddings and overrides).

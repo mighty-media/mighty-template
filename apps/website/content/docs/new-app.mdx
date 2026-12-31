@@ -38,7 +38,8 @@ bun run new-app --name "My App" --identifier com.company.myapp --domain myapp.co
 ```
 
 - Replace `apps/app/public/icon.svg`, then run `cd apps/app && bunx tauri icon public/icon.svg`.
-- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, imprint, privacy), and
+- Fill every `{{placeholder}}`: `git grep "{{"` lists them (README, imprint, privacy and the
+  [product docs](/docs/use)), and
   `git grep -F "[[" messages` those in the texts of the app and the website.
 
 ```bash
@@ -158,18 +159,9 @@ the AI review, and GitHub issues close to the public, so that users write to the
 - **Codecov**, coverage on every pull request: install the app from
   [codecov.io](https://about.codecov.io/) and add the repository. CI uploads without a token.
 
-## Your first feature
-
-1. Open an issue with the **Team: feature** form.
-2. Copy [specs/0000-template.md](https://github.com/mighty-media/mighty-template/blob/dev/specs/0000-template.md) to `specs/<issue number, four digits>-name.md` and
-   write the problem and the behaviour.
-3. Visible change? Draw it in OpenPencil and add the label `design: approved` when you like it.
-4. Fill in the other sections and open a `docs:` pull request.
-5. Build it in a `feat:` pull request with a line `Spec: specs/<issue number>-name.md`.
-
-More in [Specs](/docs/specs) and [how to make a change](/docs/contributing#-write-code).
-
 ## Not included yet
 
 Analytics is planned; see the issues of the template. Sending releases to app stores is
-[described here](/docs/native#-stores).
+[described here](/docs/stores).
+
+Next: [Your first feature](/docs/first-feature).

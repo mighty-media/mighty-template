@@ -36,7 +36,7 @@ describe("new-app", () => {
 
   test("no docs page of a new app links to the template's repository", async () => {
     const files = rewrites(validate({ ...identity, repository: "me/app" }), "#000000");
-    for (const name of new Bun.Glob("apps/website/content/docs/*.mdx").scanSync(root)) {
+    for (const name of new Bun.Glob("apps/website/content/docs/**/*.mdx").scanSync(root)) {
       const text = await Bun.file(`${root}${name}`).text();
       expect(files[name]?.(text) ?? text).not.toContain("mighty-media/mighty-template");
     }

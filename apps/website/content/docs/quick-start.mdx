@@ -1,0 +1,29 @@
+---
+title: Quick start
+description: Run the app and the website on your computer in a few minutes.
+---
+
+## 🚀 Run it
+
+You only need [Bun](https://bun.sh).
+
+```bash
+bun install
+bun run dev          # the app on http://localhost:3000
+bun run dev:website  # website and docs on http://localhost:3001
+bun run desktop      # the app in a native window (needs Rust)
+```
+
+Without a backend configured, everything works locally. See [Backend](/docs/backend) to add one.
+
+## ✅ Check it
+
+```bash
+bun run check                                    # lint, types, unit tests with coverage
+bun run build:test && bun run test:e2e           # browser tests: rendering, offline, tabs
+cargo test --manifest-path apps/app/src-tauri/Cargo.toml
+```
+
+## Next
+
+Make it your own with [Create your app](/docs/new-app).

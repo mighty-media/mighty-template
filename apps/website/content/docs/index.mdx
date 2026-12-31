@@ -1,28 +1,16 @@
 ---
-title: Introduction
-description: What this template gives you and how to run it.
+title: Overview
+description: What this template gives you and where to read on.
 ---
 
 One codebase for the web, desktop and phones. Public content is rendered on the server for search
 engines and AI crawlers. User data lives in SQLite on the device and syncs with Appwrite.
 
-## 🚀 Run it
-
-You only need [Bun](https://bun.sh).
-
-```bash
-bun install
-bun run dev          # the app on http://localhost:3000
-bun run dev:website  # website and docs on http://localhost:3001
-bun run desktop      # the app in a native window (needs Rust)
-```
-
-Without a backend configured, everything works locally. See [Backend](/docs/backend) to add one.
-
-## ✅ Check it
-
-```bash
-bun run check                                    # lint, types, unit tests with coverage
-bun run build:test && bun run test:e2e           # browser tests: rendering, offline, tabs
-cargo test --manifest-path apps/app/src-tauri/Cargo.toml
-```
+<Cards>
+  <Card title="Quick start" href="/docs/quick-start">Run it on your computer.</Card>
+  <Card title="Create your app" href="/docs/new-app">From the template to a running app.</Card>
+  <Card title="Architecture" href="/docs/architecture">The stack, the folders and why.</Card>
+  <Card title="Deployment" href="/docs/deployment">Publish it, on Appwrite or your own server.</Card>
+  <Card title="Help out" href="/docs/contributing">Translate, share ideas, test or write code.</Card>
+  <Card title="Using the app" href="/docs/use">The docs for the people who use it.</Card>
+</Cards>

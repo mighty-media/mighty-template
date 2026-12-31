@@ -22,3 +22,14 @@ test("the 3D scene on the home page is live on phones", async ({ page }) => {
   const first = await scene.screenshot();
   await expect.poll(async () => first.equals(await scene.screenshot())).toBe(false);
 });
+
+test("the docs have a tab for builders, in groups, and one for users", async ({ page }) => {
+  await page.goto("/docs");
+  const sidebar = page.locator("#nd-sidebar");
+  await expect(sidebar.getByText("Contribute", { exact: true })).toBeVisible();
+  await sidebar.getByRole("button", { name: /Build/ }).click();
+  await page.getByRole("link", { name: /Use/ }).filter({ hasText: "For users of the app" }).click();
+  await expect(page).toHaveURL(/\/docs\/use$/);
+  await expect(sidebar.getByRole("link", { name: "Guides" })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Architecture" })).toHaveCount(0);
+});

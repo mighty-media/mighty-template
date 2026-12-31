@@ -9,7 +9,7 @@ for someone. 💛
 ## 🌍 Translate
 
 Translators are among the most valuable helpers: every language opens the app to more people.
-You translate in the browser, without programming: [how to translate](/docs/languages). Or tell us
+You translate in the browser, without programming: [how to translate](/docs/translate). Or tell us
 in the [support portal](https://support.example.com) which language you can help with.
 
 Every translation is checked by the AI reviewers for meaning and tone, and a person corrects what
@@ -50,3 +50,12 @@ the [project board](https://github.com/mighty-media/mighty-template/projects) an
 
 [Pull requests and merging](/docs/pull-requests) says which checks run, how the AI review works
 and who merges. By contributing you accept the [licence terms](/docs/licence).
+
+## 📝 Write docs
+
+A page is one `.mdx` file in `apps/website/content/docs` with a `title` and one sentence on what it
+is for (`description`). Add it to a group in `(build)/meta.json`, or to `use/meta.json` for the
+people who use the app. Number the steps where something is done, and link the next page.
+
+A topic that outgrows one page becomes a folder with **Overview**, **Quick start**, **Guides** and
+**Reference**, in this order. Write each fact once and link to it.

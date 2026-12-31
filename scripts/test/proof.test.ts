@@ -114,23 +114,26 @@ test("the key of the app is for main alone", () => {
   expect(ENVIRONMENTS).toContainEqual({ name: "proof", branch: "main" });
 });
 
+const isTrusted = (job: Job) =>
+  job.environment !== undefined || Object.values(job.permissions ?? {}).includes("write");
+
+function restoresCache(step: Step): boolean {
+  const cached = /actions\/cache|rust-cache/.test(step.uses ?? "");
+  const bun = step.uses?.includes("setup-bun") === true && step.with?.["no-cache"] !== true;
+  return cached || bun;
+}
+
 test("no job that holds a key or may write restores a cache", async () => {
   const folder = join(root, ".github", "workflows");
   const unsafe: string[] = [];
   for await (const file of new Bun.Glob("*.yml").scan(folder)) {
+    // ci.yml turns its caches off when Verify runs it, and its own runs hold no key.
+    if (file === "ci.yml" || file === "verify.yml") continue;
     const { jobs } = Bun.YAML.parse(await Bun.file(join(folder, file)).text()) as {
       jobs: Record<string, Job>;
     };
     for (const [name, job] of Object.entries(jobs)) {
-      const trusted =
-        job.environment !== undefined || Object.values(job.permissions ?? {}).includes("write");
-      // ci.yml turns its caches off when Verify runs it, and its own runs hold no key.
-      if (!trusted || file === "ci.yml" || file === "verify.yml") continue;
-      for (const step of job.steps ?? []) {
-        const cached = /actions\/cache|rust-cache/.test(step.uses ?? "");
-        const bun = step.uses?.includes("setup-bun") && step.with?.["no-cache"] !== true;
-        if (cached || bun) unsafe.push(`${file}: ${name}`);
-      }
+      if (isTrusted(job) && (job.steps ?? []).some(restoresCache)) unsafe.push(`${file}: ${name}`);
     }
   }
   expect(unsafe).toEqual([]);

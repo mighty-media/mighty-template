@@ -117,6 +117,9 @@ decision and its reason as a comment at the code.
 - Database writes are idempotent. Migrations are append-only and stay compatible with the
   previous release, because installed apps update late.
 - Features do not import each other.
+- React and TypeScript only show data and react to input. Work that must be trusted runs in the
+  function, work the database can do runs there, and heavy work runs in Rust.
+  [How we write code](apps/website/content/docs/code.mdx) says which place and what counts as heavy.
 
 ## Clean code
 
@@ -147,7 +150,9 @@ Code is read far more often than it is written. These principles apply to every 
   that users see go through `messages/` in every language.
 - Strict TypeScript, no `any` in product code. Rust passes `clippy -D warnings`.
 - Errors are values with fixed codes. Check input at the border. No magic numbers.
-- Comments say **why**.
+- Comments say **why**, and what the code cannot show: what a caller must ensure, edge cases,
+  invariants and cost that grows faster than the data.
+- Choose data structures by how the data is accessed. A result that can grow has a limit or pages.
 - Read the docs of the installed version before using a library API.
 - A new library needs a reason: official registry, exact spelling, maintained, licence compatible
   with EUPL 1.2. Pin versions; adopt a release after 14 days unless it closes a security hole.

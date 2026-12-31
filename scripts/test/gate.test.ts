@@ -68,6 +68,18 @@ describe("spec gate", () => {
     expect(parseSpec("").empty).toEqual(SECTIONS);
   });
 
+  test("wants the data section from spec 0136 on, counted by the file name", async () => {
+    const body = "Spec: `specs/0136-search.md`";
+    const later = complete.replace("issue: 12", "issue: 136");
+    expect(await gate(input({ body, readBase: base(later) }))).toEqual([
+      "specs/0136-search.md has empty sections: Data.",
+    ]);
+    expect(await gate(input({ body, readBase: base(`${later}\n\n## Data\n\nNone.`) }))).toEqual([]);
+    expect(await gate(input({ body, readBase: base(`${complete}\n\n## Data\n\nNone.`) }))).toEqual([
+      "specs/0136-search.md names issue 12, not 136 as its file name does.",
+    ]);
+  });
+
   test("wants an approved design for visible changes", async () => {
     const files = ["apps/app/src/routes/index.tsx", "apps/website/content/docs/index.mdx"];
     expect((await gate(input({ files })))[0]).toContain("design: approved");

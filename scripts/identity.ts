@@ -15,6 +15,7 @@ const DOCS = "apps/website/content/docs";
 const LINKING_PAGES = [
   "app-map",
   "automation",
+  "code",
   "design",
   "licence",
   "new-app",

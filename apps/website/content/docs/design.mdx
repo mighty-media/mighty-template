@@ -10,8 +10,8 @@ finished code.
 
 1. Write down what it should do, with its empty, loading, error and offline cases
    ([specs](https://github.com/mighty-media/mighty-template/tree/dev/specs)).
-2. Draw it in [OpenPencil](https://openpencil.dev), in the document `<App> · Dev`. The issue gets the
-   label `status: design`.
+2. Draw it in [OpenPencil](https://openpencil.dev), in the [design file](#-the-design-file) of the
+   app. The issue gets the label `status: design`.
 3. The owner looks and approves with the label `design: approved`.
 4. Complete the spec; a person approves it.
 5. Build what was approved, and compare the result with the design.
@@ -23,21 +23,17 @@ keep.
 
 ## 🗂️ The design file
 
-| Page | Holds |
-| --- | --- |
-| 00 Start here | what is where, how to change something, the state of each screen |
-| 01 Foundations | variables, type, spacing, radius, shadows, motion, icons |
-| 02 Components | every component with all its states |
-| 03 Patterns | header, footer, sign-in card, forms, empty, loading, error |
-| 10 Website | every website page |
-| 11 Docs | the docs layout and one page of each kind |
-| 20 Sign in | every way to sign in and every account flow |
-| 21 App | every app screen |
-| 22 Overlays and states | dialogs, sheets, menus, toasts, banners |
-| 30 Languages | screens in every test language, right to left included |
-| 31 Themes and feasts | the accent colours and the Bible moments in light, dim and dark |
-| 32 Sizes | phone, tablet and desktop widths |
-| 90 Prototype | clickable flows, built from instances only |
+One file holds the whole design of an app, so every screen uses the same components. It needs a
+server that holds it: a self-hosted OpenPencil Cloud takes documents up to 256 MB, the hosted one
+24 MB. Divider pages group the page list, and numbers leave room for new pages in each group.
+
+| Group            | Pages                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Start            | `00 Start here`: what is where and how to add something                                                                         |
+| Design system    | `01 Foundations`, `02 Components` (with all states), `03 Patterns`, `04 Themes and feasts`                                      |
+| Website and docs | `10` desktop, `11` phone, `12` sizes, `13` languages (right to left included), `15 Docs`                                        |
+| App              | `20 Sign in`, `21 App`, `22` phone, `23` overlays and states, `24` languages, `25` themes, `26` consent, `27` legal and reading |
+| Prototypes       | `90` website, `91` app, `92` sign-in: clickable, built from instances                                                           |
 
 ## 🧱 Built in layers
 
@@ -46,13 +42,13 @@ Each layer uses only the ones before it.
 1. **Variables.** Colours, corners, spacing and the strings of the main screens come from
    variables, so a frame changes look and language by switching a mode.
 
-   | Collection | Modes | Holds |
-   | --- | --- | --- |
-   | `Accent` | Default and the seven feast colours | brand colour and tint |
-   | `Color mode` | Light, Dim, Dark | surfaces, lines, text, brand on each surface |
-   | `Layout` | one | corner radii and spacing steps |
-   | `Language` | English, German, Hebrew, Arabic, Japanese | visible strings |
-   | `Context` | Default, Brand, OnBrand, Mute, OnDanger, Danger | the colour of an icon where it sits |
+   | Collection   | Modes                                           | Holds                                        |
+   | ------------ | ----------------------------------------------- | -------------------------------------------- |
+   | `Accent`     | Default and the seven feast colours             | brand colour and tint                        |
+   | `Color mode` | Light, Dim, Dark                                | surfaces, lines, text, brand on each surface |
+   | `Layout`     | one                                             | corner radii and spacing steps               |
+   | `Language`   | English, German, Hebrew, Arabic, Japanese       | visible strings                              |
+   | `Context`    | Default, Brand, OnBrand, Mute, OnDanger, Danger | the colour of an icon where it sits          |
 
 2. **Components.** Named like the code: shadcn/ui names for the basic parts, Tabler names for icons.
    States are variants. Anything used twice is a component, and components nest.

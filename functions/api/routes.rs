@@ -12,6 +12,8 @@ pub struct Request<'a> {
     pub method: &'a str,
     pub path: &'a str,
     pub body: &'a str,
+    /// How Appwrite started the execution: `http` or `schedule`.
+    pub trigger: &'a str,
     /// Short lived key with the function's scopes, set by Appwrite.
     pub api_key: &'a str,
 }
@@ -78,6 +80,14 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
         db::release(database);
         return Ok(json!({ "ok": true }));
     }
+    // The daily run set in scripts/appwrite-deploy.ts. It only removes what has expired, so it
+    // would be harmless even if somebody else could start it.
+    if request.user.is_empty() && request.trigger == "schedule" {
+        let database = database().await?;
+        store::forget_deleted(&database).await?;
+        db::release(database);
+        return Ok(json!({ "ok": true }));
+    }
     if request.user.is_empty() {
         return Err(Failure::client(401, "not_signed_in"));
     }
@@ -103,7 +113,7 @@ pub async fn handle(request: Request<'_>) -> Result<Value, Failure> {
             serde_json::to_value(page).map_err(|error| Failure::internal(error.to_string()))?
         }
         _ => {
-            store::delete_owner(&database, request.user).await?;
+            store::delete_owner(&mut database, request.user).await?;
             // The account goes last, so that a failed run can simply be repeated.
             delete_account(request.user, request.api_key).await?;
             json!({ "deleted": true })

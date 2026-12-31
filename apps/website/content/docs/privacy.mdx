@@ -10,6 +10,7 @@ description: Rules every app built from this template follows.
 - A chosen language is kept on the device and in a cookie, so that pages arrive in it. The app and
   the website set no other cookie of their own, and only once a language was chosen.
 - The server only ever reads and writes the data of the signed-in user.
-- Users can delete their account and data inside the app.
+- Users can delete their account and data inside the app. Only a hash of the deleted account's id
+  stays behind, for at most two days, to refuse data that is still on its way.
 - Secrets never enter the repository or the client bundle.
 - Logs contain no personal data.

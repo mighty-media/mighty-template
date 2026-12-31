@@ -22,6 +22,11 @@ The function takes the user only from the session that Appwrite verified
 reach the database themselves. Appwrite and whoever runs the server can read the data: it is
 encrypted in transit, not end to end.
 
+Deleting an account removes its history first and the account last, so that a failed run can simply
+be repeated. In between, and for a day, pushes of that account are refused: the database keeps a
+hash of its id. A daily scheduled run of the function removes it, so it is gone after two days at
+the latest.
+
 ## 🔁 One command keeps it up to date
 
 ```bash

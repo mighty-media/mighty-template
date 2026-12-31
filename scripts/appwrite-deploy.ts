@@ -75,6 +75,8 @@ async function ensureFunction() {
     execute: ["users"],
     entrypoint: "main.rs",
     scopes: [ProjectKeyScopes.UsersWrite],
+    // Daily: forgets deleted accounts (functions/api), at the latest two days after the deletion.
+    schedule: "17 3 * * *",
     // Off by default, which hides the reason of every failure.
     logging: true,
   };

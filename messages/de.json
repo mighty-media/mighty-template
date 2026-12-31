@@ -53,7 +53,7 @@
   "privacy_device": "Auf deinem Gerät gespeichert: dein Profil, sein Verlauf, deine Einstellungen und deine Sprache (auch in einem Cookie).",
   "privacy_server": "Nach der Anmeldung auf unserem Server gespeichert: E-Mail-Adresse und dein Profil. Zweck: Synchronisation.",
   "privacy_no_tracking": "Kein Tracking, keine Werbung, keine Schriften oder Skripte von Dritten.",
-  "privacy_delete": "In den Einstellungen kannst du dein Konto und alle Daten löschen.",
+  "privacy_delete": "In den Einstellungen kannst du dein Konto und alle Daten löschen. Höchstens zwei Tage bleibt ein Fingerabdruck der Kontonummer zurück, damit ein Gerät, das noch sendet, keine Daten zurückbringt.",
   "site_description": "[[Ein Satz, der sagt, was das Produkt macht]]",
   "site_docs": "Doku",
   "site_open_app": "App öffnen",

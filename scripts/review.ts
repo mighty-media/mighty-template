@@ -15,6 +15,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ANSWER_MS, chat } from "./lib/chat.ts";
 import { github } from "./lib/github.ts";
 import {
   blockedMeanwhile,
@@ -25,7 +26,6 @@ import {
   discussionPrompt,
   englishSources,
   escalation,
-  failure,
   fingerprint,
   fitDiff,
   fitSources,
@@ -52,7 +52,6 @@ import {
   VERDICT_SCHEMA,
   VERDICTS_NEEDED,
   type Verdict,
-  waitSeconds,
 } from "./lib/review.ts";
 import {
   freeServices,
@@ -71,13 +70,6 @@ const api = github(repo);
 
 /** How much of the review rules fits into a request that has to stay small. */
 const SHORT_RULES_CHARS = 3_000;
-const ATTEMPTS = 3;
-const MAX_WAIT_S = 90;
-/**
- * How long one answer may take, waits and retries included. Four in a row (the first two reviewers,
- * the reserve, their discussion, Claude) stay within the job's timeout.
- */
-const ANSWER_MS = 8 * 60_000;
 const BODY_CHARS = 4000;
 
 interface Pull {
@@ -89,38 +81,6 @@ interface Pull {
 }
 
 const read = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : "");
-
-interface Completion {
-  model?: string;
-  choices?: { message?: { content?: string } }[];
-  error?: { message?: string };
-}
-
-/** A chat completion of an OpenAI-compatible service; waits out its per-minute limit. */
-async function chat(service: string, url: string, key: string, body: object): Promise<Completion> {
-  const deadline = Date.now() + ANSWER_MS;
-  for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-      body: JSON.stringify(body),
-    });
-    const answer = await response.text();
-    if (response.ok) {
-      const data = JSON.parse(answer) as Completion;
-      // A provider can fail after the status line was sent.
-      if (data.error) throw new Error(failure(service, response.status, answer));
-      return data;
-    }
-    // The per-minute limit resets quickly, so waiting is enough; a used-up quota does not.
-    const wait = waitSeconds(response.status, response.headers.get("retry-after"), MAX_WAIT_S);
-    if (wait === null || attempt === ATTEMPTS || Date.now() + wait * 1000 >= deadline) {
-      throw new Error(failure(service, response.status, answer));
-    }
-    await Bun.sleep(wait * 1000);
-  }
-}
 
 const messages = (system: string, prompt: string) => [
   { role: "system", content: system },

@@ -9,6 +9,7 @@ description: Every AI and every workflow that acts on the repository, and how to
 | -- | ------------ | ----------------- |
 | Coding agents, such as Claude Code | Write changes on their own branches when a person asks, and follow `AGENTS.md` | Change the foundation on their own or merge into `main` |
 | AI review (Groq, OpenRouter and Cloudflare for free, Claude when needed) | Reads pull requests that passed CI, except drafts, and sets `ai-consensus`, see [the review](/docs/pull-requests#the-ai-review) | Change code or use any tool: it can only answer |
+| Issue placing (the same free reviewers) | Chooses the [milestone](/docs/issues-and-releases#milestones) of a new issue | Change anything but that milestone, one label and one comment |
 | Sourcery and AccessLint | Comment on code and accessibility | Block or merge |
 
 ## The workflows
@@ -25,7 +26,8 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
 | Auto merge | a check finished, an approval or hold, and hourly | merges into `dev`, or tells the merge queue what it may merge |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
-| Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
+| Board | issues and pull requests change, and every three hours | status labels and patch milestones, places new issues; project board, public roadmap and changelog also on the timer |
+| Release ready | the release flow and the board start it | the required check on `main`: the next version is [complete](/docs/releases) |
 | Release | a merge into `main` | draft, images and app files, tests, then publishes |
 | Stores | a release was published, or by hand | sends it to every [store](/docs/native#-stores) that is switched on |
 | App builds | a release, a change to the builds, or by hand | builds and tests every app file for Linux, Windows, macOS and Android |

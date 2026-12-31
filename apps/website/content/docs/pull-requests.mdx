@@ -180,8 +180,8 @@ against the newer `dev`, and the live tests catch what only breaks in combinatio
 
 ### Into main
 
-Only an owner merges into `main`, only from `dev`, with a merge commit. `approval`, `ai-consensus`
-and `live-tests` must be green, and nobody can skip them. Nothing is committed on `main` directly,
+Only an owner merges into `main`, only from `dev`, with a merge commit. `approval`, `ai-consensus`,
+`live-tests` and [`release ready`](/docs/releases) must be green, and nobody can skip them. Nothing is committed on `main` directly,
 not even by an owner. The release pull request lists changed rules, checks, tests and migrations for
 a closer look; merging it is the owner's review.
 

@@ -29,11 +29,11 @@ Versions:
 
 Milestones:
 
-2. Every open version milestone states one goal in its description. The milestone `Später` holds
+2. Every open version milestone states one goal in its description. The milestone `Later` holds
    what is not planned; it is no version and never released.
 3. A new issue without a milestone is placed in the open milestone whose goal it serves, with a
    one-sentence reason as a comment. If no goal fits, the choice is unsure or the answer is
-   unreadable, it goes to `Später` with the label `needs: human`.
+   unreadable, it goes to `Later` with the label `needs: human`.
 4. A milestone that is already set is never changed by this choice.
 5. A bug in a released version goes to the patch milestone; a bug in an unreleased feature goes to
    that feature's milestone. If the report does not show which, the choice counts as unsure.
@@ -61,7 +61,7 @@ Releasing:
 Texts:
 
 13. `AGENTS.md` says: who opens an issue for a person picks the milestone by its goal and says why;
-    keeping goals, order and `Später` tidy is part of planning; `Später` is the one milestone that
+    keeping goals, order and `Later` tidy is part of planning; `Later` is the one milestone that
     is no release.
 14. The pages Releases and Issues and milestones describe these rules, and no longer the old ones,
     in the same change as the code.
@@ -87,7 +87,7 @@ a milestone, oldest first, at most 5 a run and 20 in 24 hours (counted by the ma
 3. The request holds the title, the labels, the text (if longer than 4,000 characters, its first
    3,000 and last 1,000), the released version and the open milestones with their goals. The answer
    is `{ milestone, sure, reason }`.
-4. Accept only a `milestone` that is in the list. Unreadable, unsure or unknown means `Später` and
+4. Accept only a `milestone` that is in the list. Unreadable, unsure or unknown means `Later` and
    `needs: human`.
 5. Read the issue again and stop if it has a milestone by now.
 6. Write or update the marked comment (reason cleaned, at most 300 characters), then set the

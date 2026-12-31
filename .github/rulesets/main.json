@@ -49,6 +49,10 @@
           {
             "context": "live-tests",
             "integration_id": 15368
+          },
+          {
+            "context": "release ready",
+            "integration_id": 15368
           }
         ]
       }

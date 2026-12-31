@@ -3,7 +3,8 @@ name: Gate
 on:
   pull_request:
     branches: [dev]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # A label change makes Auto merge judge again (auto-merge.yml).
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled, unlabeled]
   # For pull requests that workflows open: they do not start this one by themselves.
   # Verify runs it from main (specs/0140). It reads the pull request over the API, never its code.
   workflow_call:

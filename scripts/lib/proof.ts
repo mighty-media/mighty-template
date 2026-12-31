@@ -109,3 +109,23 @@ export async function statusToken(
   });
   return token;
 }
+
+/** A status that a run on a branch worked out and a job of `main` writes again as the App. */
+export interface Relayed {
+  readonly sha: string;
+  readonly context: string;
+  readonly state: string;
+  readonly description?: string;
+}
+
+const STATES: readonly string[] = ["success", "failure", "error", "pending"];
+
+/** Checks what another job handed over: only commits, known states and the contexts it may say. */
+export function relayed(json: string, contexts: readonly string[]): Relayed[] {
+  return (JSON.parse(json) as Relayed[]).map(({ sha, context, state, description }) => {
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Not a commit: ${sha}`);
+    if (!contexts.includes(context)) throw new Error(`Not a status of this job: ${context}`);
+    if (!STATES.includes(state)) throw new Error(`Not a state: ${state}`);
+    return { sha, context, state, description };
+  });
+}

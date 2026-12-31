@@ -37,18 +37,46 @@ export function status(run: Run): "success" | "failure" | "error" {
   return untestedJobs(run).length > 0 ? "error" : "success";
 }
 
+const describe = (run: Run): string =>
+  ({
+    success: "All live tests passed",
+    failure: `Failed: ${failedJobs(run).join(", ")}`,
+    error: `Not tested: ${untestedJobs(run).join(", ")}`,
+  })[status(run)].slice(0, 140);
+
+/** The jobs of `live.yml` that only act on the results of the others. */
+const AFTER_THE_TESTS: readonly string[] = ["report", "release-pr"];
+
+/**
+ * The status of a finished live test run, read from its jobs as GitHub lists them, so that
+ * `proof-live.yml` need not believe any status that the run or a branch wrote.
+ */
+export function liveStatus(
+  sha: string,
+  jobs: readonly { name: string; conclusion: string | null }[],
+): { sha: string; context: "live-tests"; state: string; description: string } {
+  const tested = jobs.filter((job) => !AFTER_THE_TESTS.includes(job.name));
+  const run: Run = {
+    sha,
+    url: "",
+    jobs: Object.fromEntries(
+      tested.map((job) => [job.name, { result: (job.conclusion ?? "cancelled") as JobResult }]),
+    ),
+  };
+  // A run without any job tested nothing.
+  if (tested.length === 0) {
+    return { sha, context: "live-tests", state: "error", description: "Not tested" };
+  }
+  return { sha, context: "live-tests", state: status(run), description: describe(run) };
+}
+
 export async function report(github: GitHub, run: Run): Promise<void> {
   const state = status(run);
   const failed = failedJobs(run);
-  const description = {
-    success: "All live tests passed",
-    failure: `Failed: ${failed.join(", ")}`,
-    error: `Not tested: ${untestedJobs(run).join(", ")}`,
-  }[state];
   await github.send("POST", `statuses/${run.sha}`, {
     state,
     context: "live-tests",
-    description: description.slice(0, 140),
+    description: describe(run),
     target_url: run.url,
   });
   if (state === "error") return;

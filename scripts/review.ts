@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ANSWER_MS, chat } from "./lib/chat.ts";
 import { github } from "./lib/github.ts";
+import { handover } from "./lib/handover.ts";
 import {
   blockedMeanwhile,
   CONSENSUS,
@@ -193,13 +194,17 @@ async function overruledBy(number: number, pull: Pull): Promise<string | null> {
   return role_name === "admin" || role_name === "maintain" ? login : null;
 }
 
-const post = (sha: string, state: string, description: string) =>
-  api.send("POST", `statuses/${sha}`, {
+const handOver = handover();
+
+const post = async (sha: string, state: string, description: string) => {
+  await api.send("POST", `statuses/${sha}`, {
     state,
     context: CONSENSUS,
     description,
     target_url: env.RUN_URL,
   });
+  await handOver({ sha, context: CONSENSUS, state, description });
+};
 
 /**
  * Keeps the pass of the commit before an update that only brought in the base branch, such as one of

@@ -23,7 +23,8 @@ their rules are small tested scripts in `scripts/`, and every run is visible und
 | Gate | a pull request into `dev` | asks features for spec, design and docs, and every change for what belongs together |
 | Verify | CI or Gate starts on a pull request into `dev` | runs their jobs [as `main` defines them](/docs/pull-requests#checks-a-pull-request-cannot-change), once its app exists |
 | AI review | CI passed on a pull request | one comment and the status `ai-consensus` |
-| Auto merge | a check finished, an approval or hold, and hourly | merges into `dev`, or tells the merge queue what it may merge |
+| Live proof | the live tests on `dev` finished | writes `live-tests` as the Verify app |
+| Auto merge | a check finished (also after an approval or hold), and hourly | merges into `dev`, or tells the merge queue what it may merge |
 | Live tests | a merge into `dev` | tests the running system, opens an issue on failure, proposes the release |
 | Board | issues and pull requests change, and every three hours | status labels on events; project board, public roadmap and changelog also on the timer |
 | Release | a merge into `main` | draft, images and app files, tests, then publishes |

@@ -11,8 +11,12 @@ export interface Ruleset {
   readonly name: string;
   readonly rules: readonly {
     readonly type: string;
-    readonly parameters?: { required_status_checks?: { context: string }[] };
+    readonly parameters?: {
+      required_status_checks?: { context: string; integration_id?: number }[];
+      strict_required_status_checks_policy?: boolean;
+    };
   }[];
+  readonly bypass_actors?: readonly unknown[];
 }
 
 /**
@@ -138,6 +142,57 @@ export function withoutReview(ruleset: Ruleset): Ruleset {
   return { ...ruleset, rules };
 }
 
+/** What only the App of verify.yml may report, per rule set (specs/0140). */
+const PROVEN: Readonly<Record<string, readonly string[]>> = {
+  dev: ["approval", "gate", "ai-consensus", "merge-rules"],
+  main: ["ai-consensus", "live-tests"],
+};
+
+/**
+ * The rules once the App exists: its results alone count, and on `dev` also "merge-rules", an
+ * up-to-date branch and no bypass for anyone.
+ */
+export function withProof(ruleset: Ruleset, appId: number): Ruleset {
+  const proven = PROVEN[ruleset.name];
+  if (!proven) return ruleset;
+  const dev = ruleset.name === "dev";
+  const rules = ruleset.rules.map((rule) => {
+    const checks = rule.parameters?.required_status_checks;
+    if (!checks) return rule;
+    const missing = proven.filter((context) => !checks.some((check) => check.context === context));
+    const required_status_checks = [...checks, ...missing.map((context) => ({ context }))].map(
+      (check) => (proven.includes(check.context) ? { ...check, integration_id: appId } : check),
+    );
+    return {
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        ...(dev && { strict_required_status_checks_policy: true }),
+        required_status_checks,
+      },
+    };
+  });
+  return { ...ruleset, rules, ...(dev && { bypass_actors: [] }) };
+}
+
+/**
+ * The id of the App, `null` while the repository has none. It needs the variable with its name too,
+ * without which the workflows do not count its results. Any other failure to read stops the rules:
+ * they would be written without the App's protection.
+ */
+async function proofAppId(github: GitHub): Promise<number | null> {
+  const read = async (name: string) => {
+    try {
+      return (await github.get<{ value?: string }>(`actions/variables/${name}`)).value;
+    } catch (error) {
+      if ((error as Error).message.includes("HTTP 404")) return undefined;
+      throw error;
+    }
+  };
+  const id = Number(await read("PROOF_APP_ID")) || null;
+  return id && (await read("PROOF_APP_SLUG")) ? id : null;
+}
+
 async function ensureRuleset(github: GitHub, ruleset: Ruleset): Promise<void> {
   const existing = await github.get<{ id: number; name: string }[]>("rulesets");
   const found = existing.find((candidate) => candidate.name === ruleset.name);
@@ -184,9 +239,14 @@ export async function bootstrap(github: GitHub, rulesets: readonly Ruleset[]): P
   }
   const review = await hasReviewers(github);
   if (!review) manual.push("Add two reviewer keys as secrets, then run this again");
-  let protectedBranches = true;
-  for (const ruleset of rulesets) {
-    const rules = review ? ruleset : withoutReview(ruleset);
+  let appId: number | null = null;
+  const known = await step("The App of Verify", async () => {
+    appId = await proofAppId(github);
+  });
+  let protectedBranches = known;
+  for (const ruleset of known ? rulesets : []) {
+    const proven = appId ? withProof(ruleset, appId) : ruleset;
+    const rules = review ? proven : withoutReview(proven);
     const done = await step(`Branch rules of ${ruleset.name}`, () => ensureRuleset(github, rules));
     protectedBranches &&= done;
   }

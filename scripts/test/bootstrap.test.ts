@@ -22,6 +22,7 @@ interface Options {
   refused?: string;
   existing?: boolean;
   portal?: boolean;
+  app?: Record<string, string>;
 }
 
 /** A repository that answers like GitHub and records every change. */
@@ -31,6 +32,7 @@ function fake({
   refused = "never",
   existing = false,
   portal = true,
+  app = {},
 }: Options = {}) {
   const writes: { call: string; body: Record<string, unknown> }[] = [];
   const read = (path: string) => {
@@ -38,6 +40,7 @@ function fake({
     if (path.endsWith("environments/roadmap/variables")) {
       return { variables: portal ? [{ name: "QUACKBACK_URL" }] : [] };
     }
+    if (path.includes("actions/variables/")) return { value: app[path.split("/").at(-1) ?? ""] };
     if (path.includes("git/ref/heads/")) {
       return path.endsWith("main") || existing ? { object: { sha: "abc" } } : null;
     }
@@ -110,6 +113,22 @@ describe("bootstrap", () => {
         return `DELETE environments/${name}/deployment-branch-policies/${other}`;
       }),
     );
+  });
+
+  test("asks for the App's results only with both of its variables", async () => {
+    const written = async (options: Options) => {
+      const { api, writes } = fake({ secrets: ["GROQ_API_KEY", "OPENROUTER_API_KEY"], ...options });
+      const manual = await bootstrap(api, rulesets);
+      return { manual, rules: writes.find((write) => write.call === "POST rulesets")?.body };
+    };
+    const both = await written({ app: { PROOF_APP_ID: "9", PROOF_APP_SLUG: "proof" } });
+    expect(JSON.stringify(both.rules)).toContain('"integration_id":9');
+    const idOnly = await written({ app: { PROOF_APP_ID: "9" } });
+    expect(JSON.stringify(idOnly.rules)).not.toContain("integration_id");
+    // Rules written without knowing about the App would drop its protection.
+    const unread = await written({ refused: "actions/variables" });
+    expect(unread.rules).toBeUndefined();
+    expect(unread.manual).toContain("The App of Verify");
   });
 
   test("keeps public issues open while there is no support portal", async () => {

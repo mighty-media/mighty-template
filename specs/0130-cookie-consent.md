@@ -33,7 +33,7 @@ integrations themselves.
 3. Otherwise a first visit shows every visitor, wherever they are, a small pop-up with "No", "Yes"
    and "Details". "No" and "Yes" have the same size and style. Nothing is preselected, closing the
    pop-up is not consent, and the whole app, with its privacy and imprint pages, stays usable
-   without consent.
+   without consent. Without an answer, the next visit asks again.
 4. The pop-up names the purpose and who receives the data, in as few words as possible. "Details"
    opens the dialog, which says what is counted, the recipient's country and that nothing else is
    asked for, and links to the privacy and imprint pages. It shows only two things: "Necessary"
@@ -42,8 +42,8 @@ integrations themselves.
 6. "Your privacy choices" in the website footer and in the app's settings opens the dialog at any
    time, with "No" one step away. Withdrawing consent stops the part in every open tab,
    also while the part is still loading.
-7. The choice survives a restart, also without network. After 6 months, or when its description
-   changes, the pop-up asks again, and not earlier after a refusal.
+7. The choice survives a restart, also without network. After 6 months, or when its description or
+   analytics settings change, the pop-up asks again, and not earlier after a refusal.
 8. A browser that sends Global Privacy Control or Do Not Track counts as a refusal of
    `measurement`, also against an earlier consent stored on the device.
 9. Every "Yes" and every withdrawal is recorded on the app's own server, so that consent can be
@@ -75,8 +75,9 @@ its two entries; light and dark, one right-to-left view, and the two places that
 2. Otherwise stop.
 3. Else load c15t lazily, after the page is usable, with one opt-in rule for every visitor. There
    is no location lookup. A `custom()` transport resolves the rule on the device and saves choices.
-4. For a "Yes" or a withdrawal the record is first put in a queue on the device, and only then is
-   the choice saved and applied, so that no consent exists without its record. It is sent to the
+4. For a "Yes" the record is first put in a queue on the device, and only then is the choice saved
+   and applied, so that no consent exists without its record. A withdrawal applies at once, even if
+   its record cannot be queued: stopping matters more than its proof. The record is sent to the
    Rust function: random id of the choice, time, the answer, version, language, platform. The
    function stores it once (the id makes a repeat harmless) and deletes records after 3 years, the
    German limitation period. The version is derived from the description and the analytics settings
@@ -114,8 +115,8 @@ interface below, so removing c15t changes one folder; stored choices are then as
 - One new third-party dependency: `@c15t/react` (Apache 2.0, compatible with EUPL 1.2), pinned to
   3.3.0, or a later version once it is 14 days old. No new package in this repository and no new
   service.
-- Not generalised: no category system, no regional rules, no vendor list, no second consent library behind an
-  interface.
+- Not generalised: no category system, no regional rules, no vendor list, no second consent library
+  behind an interface.
 
 ## Security
 

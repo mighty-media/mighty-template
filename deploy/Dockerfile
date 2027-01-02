@@ -6,7 +6,7 @@
 # The build output is the same for every CPU, so it is built once, on the builder's own CPU
 # instead of emulating the others. That is what $BUILDPLATFORM is for, which the rule misses.
 # nosemgrep: rules.dockerfile.best-practice.avoid-platform-with-from
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS source
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS source
 WORKDIR /repo
 COPY . .
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
@@ -30,7 +30,7 @@ FROM source AS setup-build
 RUN bun build --target=bun --outfile=/out/setup.js scripts/appwrite-deploy.ts
 
 # The app: server rendering and the files of the installable web app.
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS app
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS app
 WORKDIR /app
 COPY --from=app-build /repo/apps/app/.output ./
 ARG COMMIT_SHA=""
@@ -48,7 +48,7 @@ COPY --chmod=755 deploy/website-config.sh /docker-entrypoint.d/40-app-config.sh
 EXPOSE 8080
 
 # Runs once: database migrations and the Appwrite function.
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS setup
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS setup
 WORKDIR /app
 COPY --from=setup-build /out/setup.js scripts/setup.js
 COPY appwrite/migrations appwrite/migrations
